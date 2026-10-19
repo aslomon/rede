@@ -8,14 +8,20 @@ struct DeleteModelButton: View {
   let displayName: String
   /// Already-formatted freed size for the confirmation message (e.g. "2,1 GB" or "598 MB").
   let freedSizeText: String?
+  /// Replaces the default consequence text, e.g. when removal only moves the files to the Trash.
+  let message: String?
   /// The destructive action to run when the user confirms.
   let onDelete: () -> Void
 
   @State private var confirming = false
 
-  init(displayName: String, freedSizeText: String?, onDelete: @escaping () -> Void) {
+  init(
+    displayName: String, freedSizeText: String?, message: String? = nil,
+    onDelete: @escaping () -> Void
+  ) {
     self.displayName = displayName
     self.freedSizeText = freedSizeText
+    self.message = message
     self.onDelete = onDelete
   }
 
@@ -37,7 +43,9 @@ struct DeleteModelButton: View {
       Button("entfernen", role: .destructive) { onDelete() }
       Button("abbrechen", role: .cancel) {}
     } message: {
-      if let freedSizeText {
+      if let message {
+        Text(message)
+      } else if let freedSizeText {
         Text(
           "gibt \(freedSizeText) auf der disk frei. "
             + "du kannst das modell später jederzeit neu laden.")
