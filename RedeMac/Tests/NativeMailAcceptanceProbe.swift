@@ -23,18 +23,22 @@
       guard environment["REDE_MAIL_PROBE"] == "1" else {
         throw XCTSkip("Dedicated synthetic Mail acceptance is not enabled")
       }
-      executionTimeAllowance = 10
+      executionTimeAllowance = 25
       do {
         try require(environment["REDE_MAIL_PROBE_CANARY"] == Self.canary, "Fixture canary missing")
         let evidence = try evidenceURL(environment: environment, phase: "mail-s2")
         try require(AXIsProcessTrusted(), "AX permission absent; refusing without a prompt")
-        let target = try guardedViewer()
         let permission = await MailBoundedWait.race(deadline: .seconds(1)) {
           await SystemMailAutomationPermission().state(askUser: false)
         }
+        if case .cancelled = permission { throw CancellationError() }
         guard case .value(.granted) = permission else {
           throw Refusal.failedAcceptance
         }
+        // The operator restores the synthetic fixture after the test host takes focus.
+        try await Task.sleep(for: .seconds(12))
+        try Task.checkCancellation()
+        let target = try guardedViewer()
         let facts = AXMailWindowFacts.capture(pid: target.pid, expectedTitle: Self.canary, quote: "")
         try require(facts.kind == .viewer, "Actual product AX facts are not viewer-bound")
         let counter = CallCounter()
@@ -49,6 +53,8 @@
         let report = try await storeProof(snapshot: snapshot, evidence: evidence, counter: counter)
         try JSONSerialization.data(withJSONObject: report, options: [.sortedKeys])
           .write(to: evidence, options: .withoutOverwriting)
+      } catch let cancellation as CancellationError {
+        throw cancellation
       } catch {
         XCTFail("Synthetic Mail S2 refused or failed; no raw error or captured content is logged")
         throw Refusal.failedAcceptance
