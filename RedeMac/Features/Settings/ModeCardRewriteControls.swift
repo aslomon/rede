@@ -67,8 +67,10 @@ struct RewriteEffortControl: View {
   }
 }
 
-/// Per-mode Automatik switch. Visible for rewriting modes only; disabled (with the reason)
-/// whenever the global switch is off, secure-local is on, or the rewrite runs locally.
+/// Per-mode Automatik switch. Visible for rewriting modes only, and only under the online
+/// processing path (`ModeCardView` hides it under secure-local; the mode's stored value is kept).
+/// Disabled (with the reason) whenever the global switch is off, the key is missing, or the rewrite
+/// runs locally; the secure-local state below is defence in depth.
 struct AutomatikModeToggle: View {
   let routing: PurposeRoutingSettingsModel
   let config: ModeConfig

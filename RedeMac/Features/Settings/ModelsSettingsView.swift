@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// Tab "modelle": the engines that power rede as a FLAT card list — processing choice, the OpenAI
-/// key, the local Whisper transcription engine and the local llama.cpp rewrite model. Models that
-/// are already on disk show as directly selectable rows (one tap = active); downloading more lives
-/// behind a disclosure so the card stays calm. Status pills live in the card headers (DESIGN.md);
-/// only the cards matching the chosen processing path are visible — except "lokale spracherkennung"
-/// (engine choice + local live), which shows under both paths: the "rede Lokal" mode and local live
-/// run on the local backend even while the global switch is online.
+/// Tab "modelle": the engines that power rede as a FLAT card list — processing choice, then EITHER
+/// the online cards (OpenAI key, online-extras) OR the local cards (speech recognition, Whisper,
+/// llama.cpp rewrite model). The processing choice is strict: online means everything runs through
+/// OpenAI, local means local models only, so the cards of the other path are hidden, never
+/// dimmed. `ProcessingPath.modelsCards` decides which cards show; what the user stored for the
+/// hidden path stays untouched. Models that are already on disk show as directly selectable rows
+/// (one tap = active); downloading more lives behind a disclosure so the card stays calm. Status
+/// pills live in the card headers (DESIGN.md).
 struct ModelsSettingsView: View {
   @Bindable var appState: AppState
   /// Reserved for cross-tab navigation from empty-state CTAs (kept for parity with Modi tab).
@@ -22,7 +23,12 @@ struct ModelsSettingsView: View {
   /// card reads as "your models" first.
   @State private var showWhisperDownloadRow = false
 
-  private var isLocal: Bool { appState.appSettings.secureLocalModeEnabled }
+  private var path: ProcessingPath { ProcessingPath(settings: appState.appSettings) }
+
+  /// Same predicate that rejects a second workflow start (`blocksNewWorkflowStart`).
+  private var selectorIsLocked: Bool {
+    ProcessingPath.selectorIsLocked(during: appState.currentPhase)
+  }
 
   /// Whisper is the ACTIVE local engine only while no Apple Speech / Moonshine engine is chosen.
   private var usesWhisper: Bool { appState.appSettings.selectedLocalASR == nil }
@@ -39,37 +45,40 @@ struct ModelsSettingsView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 20) {
-      processingCard
-
-      OnlineExtrasSection(appState: appState)
-
-      if isLocal {
-        // The Whisper card below carries the link to the full model window.
-        LocalASRSettingsSection(appState: appState, onManageModels: nil)
-        whisperCard
-        localLLMCard
-      } else {
-        openAICard
-        RecommendedModelOfferBanner(appState: appState)
-        LocalASRSettingsSection(appState: appState, onManageModels: openLocalModelsWindow)
+      ForEach(path.modelsCards, id: \.self) { card in
+        cardView(card)
       }
     }
     .padding(16)
-    .animation(.easeInOut(duration: 0.2), value: isLocal)
-    .task {
+    .animation(.easeInOut(duration: 0.2), value: path)
+    // Local model state is read (and adopted) only while the local path is chosen: an online
+    // session shows no local card, so it never touches the local choices stored for later.
+    .task(id: path) {
+      guard path == .local else { return }
       await appState.localModelManager.refresh()
       // Downloaded models should be selected/usable without a manual pick.
       appState.adoptInstalledLocalModelsIfNeeded()
     }
     // Reads state only: no network, no download. Preparation stays an explicit tap.
-    .task {
+    .task(id: path) {
+      guard path == .local else { return }
       await appState.localASRManager.refresh(
         language: LocalASRSettingsModel.asrLanguage(appState.transcriptionSettings.language))
     }
   }
 
-  private func openLocalModelsWindow() {
-    NotificationCenter.default.post(name: .openLocalModelsWindow, object: nil)
+  @ViewBuilder
+  private func cardView(_ card: ProcessingPath.ModelsCard) -> some View {
+    switch card {
+    case .processing: processingCard
+    case .onlineExtras: OnlineExtrasSection(appState: appState)
+    case .openAIKey: openAICard
+    case .modelOffer: RecommendedModelOfferBanner(appState: appState)
+    case .localSpeech: LocalASRSettingsSection(appState: appState)
+    // The Whisper card carries the link to the full model window.
+    case .whisper: whisperCard
+    case .localLanguageModel: localLLMCard
+    }
   }
 
   // MARK: - Processing mode (online OpenAI vs. secure local)
@@ -83,27 +92,30 @@ struct ModelsSettingsView: View {
       .pickerStyle(.segmented)
       .controlSize(.small)
       .labelsHidden()
-      .onChange(of: appState.appSettings.secureLocalModeEnabled) { _, newValue in
-        // With Apple Speech / Moonshine chosen, switching to secure-local must not pull a Whisper
-        // model in the background: downloads stay explicit taps on the engine rows.
-        if newValue && usesWhisper && !appState.selectedLocalModelIsInstalled {
-          appState.installSelectedLocalModel()
-        }
-      }
+      // The selector edits `secureLocalModeEnabled` and nothing else: it never starts a download
+      // (loading a model is an explicit tap on its card) and never touches a stored choice. It is
+      // locked while a dictation runs, because the switch also closes / opens the OpenAI gate for
+      // the very next request of that run.
+      .disabled(selectorIsLocked)
       // Data-flow note stays permanently visible (DESIGN.md: sensible Hinweise als Caption).
-      Text(processingCaption)
+      Text(path.caption(in: appState.appSettings))
         .font(.system(size: 10.5))
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
+      if selectorIsLocked {
+        Text(ProcessingPath.selectorLockedHint)
+          .font(.system(size: 10.5))
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      // Only when the other path holds stored choices: they are kept, they just do not apply here.
+      if let note = path.storedChoicesNote(in: appState.appSettings) {
+        Text(note)
+          .font(.system(size: 10.5))
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
     }
-  }
-
-  private var processingCaption: String {
-    guard isLocal else {
-      return
-        "nutzt die OpenAI-API mit deinem eigenen key. leistungsfähiger, aber audio/text gehen online."
-    }
-    return LocalASRSettingsCopy.secureLocalProcessing(usesWhisper: usesWhisper)
   }
 
   // MARK: - OpenAI key

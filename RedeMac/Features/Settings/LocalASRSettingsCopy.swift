@@ -9,10 +9,9 @@ enum LocalASRTone: Equatable {
 /// every line for forbidden claims. No line promises accuracy: the engines produce German live text
 /// but still get names and e-mail addresses wrong, and they take vocabulary hints unreliably (the
 /// app's own vocabulary correction still runs afterwards and helps with some names, not all).
+/// The card only exists under the local processing path, so no line explains when it applies.
 enum LocalASRSettingsCopy {
-  static let caption =
-    "gilt, wenn rede lokal transkribiert (modus „rede Lokal“ oder verarbeitung lokal). "
-    + "das audio bleibt auf deinem Mac."
+  static let caption = "das audio bleibt auf deinem Mac."
 
   /// Always visible under the live switch: the ordinary local file pass is the safety net.
   static let liveFallback =
@@ -38,11 +37,11 @@ enum LocalASRSettingsCopy {
     "endet live sauber, übernimmt rede diesen text und spart die zweite transkription. „sauber“ "
       + "heißt nur: vollständig beendet — nicht, dass jedes wort stimmt. sonst transkribiert rede "
       + "die aufnahme danach lokal.",
-    "der OpenAI-schalter bei den online-extras bleibt getrennt: er gilt für online-modi und ist in "
-      + "„lokal · sicher“ aus. live-text lokal schickt nie etwas an OpenAI.",
+    "der OpenAI-live-text gehört zu „online · OpenAI“ und erscheint hier nicht. sein gespeicherter "
+      + "wert bleibt erhalten. live-text lokal schickt nie etwas an OpenAI.",
   ]
 
-  /// The link out of the card goes to the "lokale modelle" window (Whisper, text models,
+  /// The link on the Whisper card goes to the "lokale modelle" window (Whisper, text models,
   /// embedding). It does not list Apple Speech or Moonshine, so it must not say "alle".
   static let moreModels = "weitere modelle"
 

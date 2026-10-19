@@ -186,10 +186,10 @@ hotkey-modus, aufnahmelänge, enrichment, verarbeitung online/lokal) — immer t
   Info-Banner mit maximal zwei konkreten Hinweisen und CTA „modelle".
 - **OpenAI-Key-Hilfe**: Die Key-Karte erklärt knapp, dass ein ChatGPT-Abo nicht reicht, nennt die
   vier Schritte zur OpenAI Platform und verlinkt Platform, API-Key-Seite, Quickstart und Preise.
-- **Exklusive Modellpfade**: Im Modelle-Tab werden nur die Karten des aktiven Pfads gezeigt.
-  Online zeigt OpenAI-Key/Online-Modelle; lokal zeigt Whisper + lokales Sprachmodell. Keine
-  gedimmten oder optionalen lokalen Modellkarten im Online-Pfad. Einzige Ausnahme: die Karte
-  „lokale spracherkennung“ (siehe „Lokale Spracherkennung“) zeigt sich in beiden Pfaden.
+- **Exklusive Modellpfade**: Im Modelle-Tab werden nur die Karten des aktiven Pfads gezeigt —
+  ausgeblendet, nie gedimmt oder deaktiviert, und ohne Ausnahme. Online zeigt `online-extras`,
+  OpenAI-Key und Modell-Angebot; lokal zeigt `lokale spracherkennung`, Whisper + lokales
+  Sprachmodell. Siehe „Strict processing path“ unten.
 - **Einheitliche Modellverwaltung**: Das „Lokale Modelle"-Fenster (`LocalModelsView`) verwaltet alle
   drei lokalen Modelltypen an einem Ort — Transkription (Whisper, `WhisperModelsSection`),
   Umschreiben (llama.cpp/GGUF) und Embedding. Jede Modellzeile folgt demselben Muster: grün/blau-Badge +
@@ -234,20 +234,22 @@ rendern sie nur und halten die deutsche Copy.
   transkribiere danach.“ (ruhig, `.secondary`, KEIN Rot: die Aufnahme wird ja weiterverarbeitet).
   Reduce Motion: keine Hover-Animation. VoiceOver: Wert bleibt während des Sprechens konstant
   („läuft“), der Text wird erst nach Live-Ende vorgelesen — nie pro Delta.
-- **Online-Extras** (Modelle-Tab, direkt unter „verarbeitung“): eine `SettingsSection` mit zwei
-  Schaltern (live-text, automatik) + Unter-Schalter „text aus dem aktuellen feld mitsenden“.
-  Beides standardmäßig AUS. Im Lokalmodus bleiben die Schalter sichtbar, aber **deaktiviert mit
-  Grund-Zeile** („im lokalmodus aus: nichts verlässt deinen Mac.“); ein früher gespeicherter
-  An-Wert bleibt gespeichert, ist aber wirkungslos. Datenfluss steht hinter `InfoDisclosure`
-  „was wird gesendet?“ (kein Dauertext). Status-Pille im Header: `.local` „im lokalmodus aus“ ·
-  `.online` „an“ · `.muted` „aus“.
+- **Online-Extras** (Modelle-Tab, direkt unter „verarbeitung“, **nur im Pfad „online · OpenAI“**):
+  eine `SettingsSection` mit zwei Schaltern (live-text, automatik) + Unter-Schalter „text aus dem
+  aktuellen feld mitsenden“. Beides standardmäßig AUS. Im Pfad „lokal · sicher“ ist die Karte
+  **ausgeblendet** (nicht deaktiviert); ein früher gespeicherter An-Wert bleibt gespeichert und
+  gilt wieder, sobald online gewählt wird. Datenfluss steht hinter `InfoDisclosure` „was wird
+  gesendet?“ (kein Dauertext). Status-Pille im Header: `.online` „an“ · `.muted` „aus“.
+  (`OnlineExtrasContent` rendert mit `secureLocal: true` weiterhin einen inerten, deaktivierten
+  Zustand „im lokalmodus aus“ — nur als Absicherung, produktiv nie sichtbar.)
 - **Automatik pro Modus**: ein Schalter „zweck automatisch erkennen“ in jedem Modus mit
   Umschreib-Schritt (E-Mail, Prompt, Social, eigene Rewrite-Modi — `ModeKind.rewritesText`), nie im
   Diktat (kein Umschreiben, nichts zu formatieren). Standard AUS, pro Modus bewusst einzuschalten.
   Bei Social hängt das Overlay HINTER dem ganzen Emoji-Prompt („Ton und Emoji-Einstellungen des
   Modus bleiben“); Auswahl und Feldtext gehen dort nie mit, weil der Social-Rewrite sie selbst
-  nicht liest. Deaktiviert mit Grund, solange der globale Schalter aus ist, Lokalmodus an ist oder
-  das Rewrite lokal läuft. Automatik schaltet NIE einen anderen Datenschutz-Schalter (Feldkontext,
+  nicht liest. Im Pfad „lokal · sicher“ ist der Schalter **ausgeblendet** (der gespeicherte Wert
+  bleibt); online ist er deaktiviert mit Grund, solange der globale Schalter aus ist oder der
+  OpenAI-Key fehlt. Automatik schaltet NIE einen anderen Datenschutz-Schalter (Feldkontext,
   Memory, E-Mail-Memory) ein.
 - **Ergebnis-Zeile** (`PurposeRoutingNoteView`): eine leise 10.5pt-Zeile unter „sitzt.“ — „als
   e-mail erkannt — umschreiben angepasst.“ / „kein besonderer zweck erkannt — wie gewohnt
@@ -291,6 +293,45 @@ rendern sie nur und halten die deutsche Copy.
   („wie gewohnt“), nie nach Fehler. Gesendet-Audio ist nicht zurückholbar — das steht beim
   Live-Schalter.
 
+## Strict processing path (one provider at a time)
+
+The „verarbeitung“ switch in the Modelle tab (`AppSettings.secureLocalModeEnabled`; „online · OpenAI“
+/ „lokal · sicher“) is the ONE provider choice. No per-mode, per-feature or per-slot override exists
+and no state is mixed. Pure source of truth: `ProcessingPath` (`Features/Shared/Controls/`); views
+render it and hold no provider logic.
+
+- **Online** = transcription, live text, rewriting and the Automatik classifier all go through
+  OpenAI; nothing offers or runs local recognition (Whisper, Apple Speech, Moonshine), local live
+  text or llama.cpp. **Local** = exclusively local models; nothing sends a request to OpenAI. There
+  is no fallback from one provider to the other — a failure shows as the existing error / copy-only
+  flow. Scope: transcription, live text, rewriting and the classifier. The local Memory retrieval /
+  embedding pipeline is a separate pipeline and unchanged; online may still use Memory and field
+  context as configured, and no copy claims that every local background process is gone.
+- **Hide, never dim.** A control belongs to exactly one path and is absent on the other: online-extras,
+  OpenAI key, model offer and the per-mode Automatik switch are online-only; „lokale
+  spracherkennung“ (engine rows + local live), Whisper and the language model are local-only.
+  `ProcessingPath.modelsCards` is the single card list per path.
+- **Stored choices survive.** Hiding edits nothing: the Apple Speech / Moonshine choice, local live,
+  the Whisper id, the language model, OpenAI live text, Automatik and every mode keep their exact
+  stored value and apply again when their path is chosen. When the OTHER path holds something, one
+  calm 10.5pt line under the processing caption says so („gespeicherte lokale einstellungen … gelten
+  nur bei „lokal · sicher“.“ / „gespeicherte online-extras … gelten nur bei „online · OpenAI“.“);
+  settings without stored choices show no such line.
+- **The selector only selects.** It edits `secureLocalModeEnabled` and nothing else: no download
+  starts (a missing Whisper model shows its explicit „laden“ card), no stored choice changes, and
+  local model state is not even read while online. While a dictation runs (`blocksNewWorkflowStart`)
+  the selector is disabled and one calm line says „wechsel möglich, sobald dein diktat fertig ist.“
+- **Legacy slot `localTranscription` („rede Lokal“).** Hidden from every list, it keeps its raw slot,
+  history entries, stored mode and hotkey. It has no provider of its own: it is a hidden alias of the
+  generic dictation mode and follows the global choice. A display-only mapping shows the generic name
+  instead of the legacy default „Diktat (lokal)“; a custom user name is preserved. No copy calls it
+  „nur lokal“.
+- **Status names the active provider only.** The mode cards' „verarbeitung“ row names the engine that
+  really runs (Whisper, or „lokale spracherkennung“ when Apple Speech / Moonshine is chosen); online
+  says „OpenAI-Transkription“ and never names a transcription model, because the API default is
+  not the UI's to claim. Under online no pill or subtitle depends on a local model; under local none
+  depends on the OpenAI key.
+
 ## Local speech recognition („Lokale Spracherkennung“): engine choice · local live (additive)
 
 No new visual language: `SettingsSection`, `ModelSelectRow`, `RedeStatusPill`, `.tokenCard`,
@@ -298,13 +339,15 @@ No new visual language: `SettingsSection`, `ModelSelectRow`, `RedeStatusPill`, `
 (`LocalASRSettingsModel`, `LocalASRSettingsCopy`); views only render. New icon:
 `waveform.and.mic` (local speech recognition).
 
-- **Card „lokale spracherkennung“** (local speech recognition; Modelle tab) appears in BOTH
-  processing paths: the mode „rede Lokal“ and local live also run locally when the global setting
-  is online. In the local path it sits above the Whisper card, in the online path below the key /
-  model offer (with „weitere modelle“, more models). The link opens the „Lokale Modelle“ (local
-  models) window (Whisper, language models, embedding) and is never labelled „alle“ (all), because
-  the new engines are missing there; the Whisper card uses the same link text. Header pill = state
-  of the selected engine.
+- **Card „lokale spracherkennung“** (local speech recognition; Modelle tab) exists ONLY in the
+  local processing path „lokal · sicher“, above the Whisper card. Under „online · OpenAI“ it is
+  hidden together with the Whisper and language-model cards: online means every transcription and
+  live text runs through OpenAI, so no local recognition is offered. The engine choice and the
+  local-live switch stay stored while it is hidden and apply again once the local path is chosen.
+  The card has no link of its own; the Whisper card (and the language-model card) link to the
+  „Lokale Modelle“ (local models) window (Whisper, language models, embedding) as „weitere modelle“
+  (more models), never „alle“ (all), because the new engines are missing there. Header pill =
+  state of the selected engine.
 - **Data-flow caption** under „verarbeitung“ (processing) in „lokal · sicher“ (local · secure):
   content stays on the Mac; only the update check and model downloads the user starts themselves
   need the internet, both without content (no longer „nur die Update-Prüfung“, only the update
@@ -325,8 +368,8 @@ No new visual language: `SettingsSection`, `ModelSelectRow`, `RedeStatusPill`, `
 - **Live local**: the switch „live-text lokal beim sprechen“ (live text locally while speaking;
   `waveform.badge.mic`) is never disabled. A status line with an availability icon names the reason
   (no engine · not loaded · not verified · unavailable · no microphone), even when the switch is
-  off. Applies in „lokal · sicher“ AND in the normal privacy setting; the OpenAI live switch stays
-  separate. The line „klappt live nicht, transkribiert rede die aufnahme danach lokal wie gewohnt.“
+  off. Applies in „lokal · sicher“ only; the OpenAI live switch belongs to „online · OpenAI“ and is
+  not shown here. The line „klappt live nicht, transkribiert rede die aufnahme danach lokal wie gewohnt.“
   (if live does not work, rede transcribes the recording locally afterwards as usual) stays
   visible.
 - **Copy limits**: German live text, but not error-free (names, e-mail addresses); the engines do
@@ -515,10 +558,10 @@ Chips (RecognizeChip) **innerhalb GroupBox** nutzen `ChipBackgroundModifier` aus
 - Lange Erklärungen: ausschließlich hinter `InfoDisclosure`. Kein dauerhafter Erklärungstext.
 - `setupNudgeBanner`: nur auf Tab 0 (Modi), nicht tabs-übergreifend.
 - `workflowHeader`: Modus-Name auf `.semibold` 13pt, Akzentfarbe auf Icon.
-- **Modelle-Tab = flache Kartenliste**: verarbeitung → OpenAI API Key → lokale transkription
-  (Whisper) → lokales sprachmodell. Status-Pills sitzen in den Karten-Headern; die zum gewählten
-  Verarbeitungspfad nicht passende Karte wird auf 0.45 gedimmt, bleibt aber bedienbar. Das lokale
-  Sprachmodell wird nie gedimmt (per-Modus-Rewrite funktioniert in beiden Pfaden). Keine
+- **Modelle-Tab = flache Kartenliste, ein Pfad**: verarbeitung → entweder (online) online-extras →
+  OpenAI API Key → Modell-Angebot oder (lokal) lokale spracherkennung → lokale transkription
+  (Whisper) → lokales sprachmodell. Status-Pills sitzen in den Karten-Headern; Karten des anderen
+  Pfads fehlen ganz — nie gedimmt, nie deaktiviert (`ProcessingPath.modelsCards`). Keine
   Band-Zwischenüberschriften mehr.
 - **Installierte Modelle sind direkt wählbar**: Bereits geladene Modelle (Whisper UND GGUF)
   erscheinen im Modelle-Tab als `ModelSelectRow`-Reihen (grüner Check + „aktiv"-Pille bzw.

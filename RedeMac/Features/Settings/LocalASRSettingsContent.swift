@@ -3,6 +3,8 @@ import SwiftUI
 /// Pure rendering of the "lokale spracherkennung" card: the engine choice (Whisper as before, Apple
 /// Speech, Moonshine) and the local live switch. Every change leaves through a closure;
 /// `LocalASRSettingsSection` binds them to AppState and the manager. Logic: `LocalASRSettingsModel`.
+/// The card exists only under the local processing path; its link to the model window is the one on
+/// the Whisper card below it.
 struct LocalASRSettingsContent: View {
   let model: LocalASRSettingsModel
   let lastError: LocalASRFailure?
@@ -12,8 +14,6 @@ struct LocalASRSettingsContent: View {
   let onRemove: (LocalASRModelDescriptor) -> Void
   let onLive: (Bool) -> Void
   let onDismissFallback: () -> Void
-  /// Non-nil only where no Whisper card (which carries its own link) sits below this one.
-  let onManageModels: (() -> Void)?
 
   var body: some View {
     SettingsSection(
@@ -26,12 +26,6 @@ struct LocalASRSettingsContent: View {
         feedback
         Divider().opacity(0.4)
         liveRow
-        if let onManageModels {
-          Button(action: onManageModels) {
-            Label(LocalASRSettingsCopy.moreModels, systemImage: "square.stack.3d.up")
-          }
-          .buttonStyle(PopoverActionButtonStyle(.secondary))
-        }
       })
   }
 
@@ -86,7 +80,7 @@ struct LocalASRSettingsContent: View {
   // MARK: - Local live
 
   /// Never disabled: with live off the line still names what is missing, so the option stays
-  /// discoverable. Works in secure-local AND ordinary privacy; OpenAI live is a separate switch.
+  /// discoverable. Local path only; the OpenAI live switch belongs to the online path.
   private var liveRow: some View {
     VStack(alignment: .leading, spacing: 6) {
       Toggle(isOn: Binding(get: { model.localLiveEnabled }, set: onLive)) {

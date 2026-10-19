@@ -1,17 +1,17 @@
 import SwiftUI
 
 /// Modelle tab → "lokale spracherkennung": which engine transcribes locally (Whisper as before,
-/// Apple Speech, Moonshine) plus the local live switch. Shown under BOTH processing paths because
-/// the "rede Lokal" mode and local live run on the local backend even while the global switch is
-/// online. This view only binds `AppState` and `LocalASRManager` to `LocalASRSettingsContent`.
+/// Apple Speech, Moonshine) plus the local live switch. Shown ONLY under the local processing path
+/// (`ProcessingPath.modelsCards`): online means every transcription and live text runs through
+/// OpenAI, so no local recognition is offered there. The engine choice and the local-live switch
+/// stay stored while the card is hidden and apply again once the local path is chosen. This view
+/// only binds `AppState` and `LocalASRManager` to `LocalASRSettingsContent`.
 ///
 /// Nothing here downloads on its own: choosing an engine stores a preference, and the manager only
 /// prepares (downloads) an engine after an explicit "laden" / "vorbereiten" tap. "prüfen" calls the
 /// offline-only `verifyInstalled`.
 struct LocalASRSettingsSection: View {
   @Bindable var appState: AppState
-  /// Opens the "lokale modelle" window. nil where the Whisper card below already links to it.
-  let onManageModels: (() -> Void)?
 
   var body: some View {
     let manager = appState.localASRManager
@@ -36,8 +36,7 @@ struct LocalASRSettingsSection: View {
       onLive: {
         appState.appSettings = LocalASRSettingsModel.settingLocalLive($0, in: appState.appSettings)
       },
-      onDismissFallback: { manager.recordFallback(nil) },
-      onManageModels: onManageModels)
+      onDismissFallback: { manager.recordFallback(nil) })
   }
 
   private func perform(

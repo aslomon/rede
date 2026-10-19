@@ -27,7 +27,8 @@ struct ModeCardView: View {
   }
 
   var config: ModeConfig { appState.modeConfig(for: modeID) ?? appState.modeConfig(for: type) }
-  private var isLocalProcessing: Bool { appState.appSettings.secureLocalModeEnabled }
+  private var processingPath: ProcessingPath { ProcessingPath(settings: appState.appSettings) }
+  private var isLocalProcessing: Bool { processingPath == .local }
   var effectiveBackend: RewriteBackend { appState.resolvedRewriteBackend(for: config) }
 
   /// Mirrors `ModeConfig.isAdvancedNonDefault` for the live config — drives the "angepasst" dot.
@@ -413,18 +414,14 @@ struct ModeCardView: View {
 
       HStack(spacing: 6) {
         RedeStatusPill(state: isLocalProcessing ? .local : .online, label: isLocalProcessing ? "lokal" : "online")
-        Text(isLocalProcessing ? "global: Whisper + llama.cpp" : "global: OpenAI Whisper + OpenAI-Modell")
+        Text(processingPath.routeSummary(in: appState.appSettings))
           .font(.system(size: 10.5))
           .foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
       }
 
       InfoDisclosure("datenfluss") {
-        Text(
-          isLocalProcessing
-            ? "globale verarbeitung steht auf lokal: diktat läuft über Whisper auf diesem Mac, umformung über llama.cpp."
-            : "globale verarbeitung steht auf online: Whisper und umformung laufen über die OpenAI-API."
-        )
+        Text(processingPath.routeDisclosure(in: appState.appSettings))
       }
     }
   }
@@ -483,11 +480,14 @@ struct ModeCardView: View {
           .fixedSize(horizontal: false, vertical: true)
       }
 
-      AutomatikModeToggle(
-        routing: routingModel, config: config, rewriteBackend: effectiveBackend
-      ) { mode in
-        let routing = routingModel
-        appState.updateMode(id: modeID) { $0 = routing.settingMode(mode, on: $0) }
+      // Automatik sends text to OpenAI: an online-path choice, hidden (not disabled) under local.
+      if processingPath.showsAutomatikModeToggle {
+        AutomatikModeToggle(
+          routing: routingModel, config: config, rewriteBackend: effectiveBackend
+        ) { mode in
+          let routing = routingModel
+          appState.updateMode(id: modeID) { $0 = routing.settingMode(mode, on: $0) }
+        }
       }
     }
   }

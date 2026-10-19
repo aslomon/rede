@@ -1,9 +1,12 @@
 import SwiftUI
 
 /// Models tab → "online-extras": the two opt-in features that send data to OpenAI while you work.
-/// Both are OFF by default, both stay visible (but disabled, with the reason) in secure-local mode,
-/// and a value stored earlier stays stored but inert there. Logic: `LiveSettingsModel` and
-/// `PurposeRoutingSettingsModel`; this view renders them and holds the German copy.
+/// Both are OFF by default. The card is shown ONLY under the online processing path
+/// (`ProcessingPath.modelsCards`); under secure-local it is hidden, and a value stored earlier stays
+/// stored and applies again once online is chosen. `OnlineExtrasContent` still renders an inert,
+/// disabled state when handed `secureLocal: true`, as defence in depth for any future embedding.
+/// Logic: `LiveSettingsModel` and `PurposeRoutingSettingsModel`; this view renders them and holds
+/// the German copy.
 struct OnlineExtrasSection: View {
   @Bindable var appState: AppState
 
