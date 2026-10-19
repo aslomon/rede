@@ -32,9 +32,8 @@ extension AppState {
     if !localWhisperModes.isEmpty {
       issues.append(
         MainPageReadinessIssue(
-          id: "local-whisper",
-          message:
-            "\(Self.readinessModeList(localWhisperModes)) läuft lokal, aber Whisper „\(selectedLocalModelDisplayName)“ ist nicht geladen."
+          id: appSettings.selectedLocalASR == nil ? "local-whisper" : "local-asr",
+          message: "\(Self.readinessModeList(localWhisperModes)): \(localTranscriptionSubtitle)"
         ))
     }
     if !localLLMModes.isEmpty {
@@ -62,19 +61,11 @@ extension AppState {
     localWhisperModes: inout [String],
     openAIModes: inout [String]
   ) {
-    switch config.slot {
-    case .localTranscription:
-      if !selectedLocalModelIsInstalled {
-        localWhisperModes.append(modeName)
-      }
-    case .transcription, .textImprover, .dampfAblassen, .emojiText:
-      if appSettings.secureLocalModeEnabled {
-        if !selectedLocalModelIsInstalled {
-          localWhisperModes.append(modeName)
-        }
-      } else if !hasOpenAIKey {
-        openAIModes.append(modeName)
-      }
+    switch resolvedTranscriptionBackend(for: config) {
+    case .local:
+      if !localTranscriptionReady { localWhisperModes.append(modeName) }
+    case .remote:
+      if !hasOpenAIKey { openAIModes.append(modeName) }
     }
   }
 

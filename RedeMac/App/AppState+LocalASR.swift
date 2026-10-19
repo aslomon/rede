@@ -1,10 +1,11 @@
 import Foundation
 
 extension AppState {
-    var localASRManager: LocalASRManager { .shared }
-
     func localLiveAvailability(backend: TranscriptionBackend) -> LocalLiveAvailability {
-        LocalLiveAvailability.resolve(
+        guard appSettings.secureLocalModeEnabled, backend == .local else {
+            return .unavailable(.remoteBackend)
+        }
+        return LocalLiveAvailability.resolve(
             featureEnabled: appSettings.localLiveEnabled,
             backendIsLocal: backend == .local,
             readiness: localASRManager.state(for: appSettings.selectedLocalASR),
@@ -17,19 +18,23 @@ extension AppState {
         guard localLiveAvailability(backend: backend) == .available,
               let selection = appSettings.selectedLocalASR else { return nil }
         let readiness = localASRManager.state(for: selection)
+        let gate = remoteGate
         return WorkflowLiveSupport(finalTextTrusted: readiness.finalTextTrusted) {
             LocalLiveSession { configuration in
-                try await LocalASRService.shared.makeLiveStream(selection: selection, configuration: configuration)
+                guard gate.isSecureLocal else { throw LocalASRFailure.unsupported }
+                return try await LocalASRService.shared.makeLiveStream(
+                    selection: selection, configuration: configuration)
             }
         }
     }
 
     func configureLocalASR(_ context: inout WorkflowRemoteContext, backend: TranscriptionBackend) {
-        guard backend == .local else { return }
+        guard appSettings.secureLocalModeEnabled, backend == .local else { return }
         localASRManager.recordFallback(nil)
         context.selectedLocalASR = appSettings.selectedLocalASR
+        let manager = localASRManager
         context.localASRFallback = { failure in
-            Task { @MainActor in LocalASRManager.shared.recordFallback(failure) }
+            Task { @MainActor in manager.recordFallback(failure) }
         }
         context.live = localWorkflowLiveSupport(backend: backend)
     }

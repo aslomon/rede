@@ -55,6 +55,7 @@ final class AppState {
   private(set) var localModelPreparing = false
   /// Tracks the in-flight prewarm so switching models cancels the previous one's bookkeeping.
   @ObservationIgnored private var localModelPrewarmTask: Task<Void, Never>?
+  @ObservationIgnored private var localASRReadinessTask: Task<Void, Never>?
   /// True while the bundled llama.cpp server is starting + loading the selected local rewrite model
   /// at launch, so the UI can show the local-rewrite engine is getting ready (mirrors
   /// `localModelPreparing` for Whisper). The server is otherwise started lazily on the first
@@ -107,9 +108,7 @@ final class AppState {
       if oldValue.selectedLocalTranscriptionModelName
         != appSettings.selectedLocalTranscriptionModelName
       {
-        // The user explicitly switched the Whisper model — preload the new one now (even outside
-        // secure-local mode), so its slow first load happens here with visible status instead of
-        // blocking the next dictation.
+        // Preload an explicitly changed Whisper model only while its processing path is active.
         prepareLocalModel(resolvedLocalModelName)
       } else {
         prewarmLocalTranscriptionIfNeeded()
@@ -121,7 +120,12 @@ final class AppState {
       {
         prewarmLocalRewriteIfNeeded()
       }
-      if oldValue.selectedLocalASR != appSettings.selectedLocalASR { refreshLocalASRReadiness() }
+      if oldValue.secureLocalModeEnabled != appSettings.secureLocalModeEnabled {
+        refreshLocalASRReadiness()
+        prewarmLocalRewriteIfNeeded()
+      } else if oldValue.selectedLocalASR != appSettings.selectedLocalASR {
+        refreshLocalASRReadiness()
+      }
       reloadHotkeys()
       applyRecordingSettings()
     }
@@ -149,6 +153,8 @@ final class AppState {
   let emailSemanticMemoryStore = EmailSemanticMemoryStore()
   private let emailMemoryWarmup = EmailMemoryWarmup()
   private let prewarmEnginesEnabled: Bool
+  let localASRManager: LocalASRManager
+  @ObservationIgnored private let localModelDownloader: LocalModelDownloader
   let memoryCoordinator: MemoryCoordinator
 
   // MEM-1: on-device "Office Memory" — where dictations land. Metadata only, logged with the
@@ -216,9 +222,15 @@ final class AppState {
     prewarmEnginesAtLaunch: Bool = true,
     credentialPresence: @escaping (KeychainKey) -> Bool = { KeychainService.load(key: $0) != nil },
     settingsFileURL: URL? = nil,
-    lifecycleCenter: NotificationCenter = .default
+    lifecycleCenter: NotificationCenter = .default,
+    localASRManager: LocalASRManager? = nil,
+    localModelDownloader: @escaping LocalModelDownloader = { name, progress in
+      try await LocalTranscriptionService.shared.downloadAndInstall(modelName: name, progressHandler: progress)
+    }
   ) {
     self.prewarmEnginesEnabled = prewarmEnginesAtLaunch
+    self.localASRManager = localASRManager ?? .shared
+    self.localModelDownloader = localModelDownloader
     self.credentialPresence = credentialPresence
     self.settingsFileURL = settingsFileURL ?? Self.settingsURL
     let resolvedModelManager = localModelManager ?? LocalModelManager()
@@ -228,12 +240,12 @@ final class AppState {
     let isExistingInstallation =
       appSettings.map(\.wasDecodedFromStorage) ?? (Self.loadContainer() != nil)
     var loadedSettings = appSettings ?? Self.loadAppSettings()
-    // Validated in memory only (no didSet, no write): a stale id such as a removed Ollama tag is
-    // dropped, while an installed Hugging-Face/custom model — unknown to the curated catalog —
-    // keeps its selection. Persistence stays with the next user-driven save.
-    loadedSettings.selectedLocalLLM = LocalLLMSelectionValidator.validated(
-      loadedSettings.selectedLocalLLM,
-      installedModelIDs: Set(resolvedModelManager.llamaCppInstalled.map(\.id)))
+    // Validate only the active local path. Online preserves inactive local choices verbatim.
+    if loadedSettings.secureLocalModeEnabled {
+      loadedSettings.selectedLocalLLM = LocalLLMSelectionValidator.validated(
+        loadedSettings.selectedLocalLLM,
+        installedModelIDs: Set(resolvedModelManager.llamaCppInstalled.map(\.id)))
+    }
     self.appSettings = loadedSettings
     remoteGate.update(secureLocalEnabled: loadedSettings.secureLocalModeEnabled)
     mailContextServices.flags.update(connector: loadedSettings.appleMailConnectorEnabled,
@@ -962,8 +974,7 @@ final class AppState {
     appSettings.secureLocalModeEnabled ? .local : .openai
   }
 
-  /// Transcription backend for the rewrite modes — local in secure offline mode so audio never
-  /// leaves the device, otherwise OpenAI Whisper. Mirrors the plain transcription mode.
+  /// The global speech route; retained for existing archive and rewrite callers.
   var rewriteTranscriptionBackend: TranscriptionBackend {
     appSettings.secureLocalModeEnabled ? .local : .remote
   }
@@ -994,7 +1005,7 @@ final class AppState {
         && selection.runtime == .llamaCpp
         && localModelManager.isLlamaCppInstalled(selection.modelID)
     case .openai:
-      return KeychainService.isConfigured
+      return hasOpenAIKey
     }
   }
 
@@ -1174,6 +1185,7 @@ final class AppState {
 
   func displayName(for config: ModeConfig) -> String {
     let name = config.userName.trimmingCharacters(in: .whitespaces)
+    if config.slot == .localTranscription, name == "Diktat (lokal)" { return "Diktat" }
     return name.isEmpty ? ModeConfig.defaultUserName(for: config.slot) : name
   }
 
@@ -1203,21 +1215,14 @@ final class AppState {
         return type.subtitle
       }
     }
-    return type.subtitle
+    return workflowSubtitle(for: type)
   }
 
   func workflowSubtitle(for type: WorkflowType) -> String {
     switch type {
-    case .transcription:
-      if appSettings.secureLocalModeEnabled {
-        let modelName = selectedLocalModelName
-        return LocalTranscriptionService.isModelInstalled(modelName)
-          ? "lokal: \(LocalTranscriptionModel.displayName(for: modelName))."
-          : "lokales WhisperKit-Modell fehlt."
-      }
-      return "online: Whisper über OpenAI."
-    case .localTranscription:
-      return "nur lokal. kein server."
+    case .transcription, .localTranscription:
+      if appSettings.secureLocalModeEnabled { return localTranscriptionSubtitle }
+      return "online · OpenAI"
     case .textImprover, .dampfAblassen, .emojiText:
       switch resolvedRewriteBackend(for: type) {
       case .local:
@@ -1347,32 +1352,17 @@ final class AppState {
       automaticContext: automaticContext
     )
 
+    let transcriptionBackend = resolvedTranscriptionBackend(for: config)
     switch config.slot {
-    case .transcription:
-      let remote = trackedRemoteContext(
-        backend: appSettings.secureLocalModeEnabled ? .local : .remote)
+    case .transcription, .localTranscription:
+      let remote = trackedRemoteContext(backend: transcriptionBackend)
       let workflow = TranscriptionWorkflow(
+        type: config.slot,
         customTerms: effectiveCustomTerms,
         dictionary: appSettings.dictationDictionary,
         fuzzyTerms: effectiveFuzzyTerms,
         language: transcriptionSettings.language,
-        backend: appSettings.secureLocalModeEnabled ? .local : .remote,
-        localModelName: selectedLocalModelName,
-        remote: remote
-      )
-      configureWorkflowHandlers(workflow)
-      activeWorkflow = workflow
-      workflow.start()
-
-    case .localTranscription:
-      let remote = trackedRemoteContext(backend: .local)
-      let workflow = TranscriptionWorkflow(
-        type: .localTranscription,
-        customTerms: effectiveCustomTerms,
-        dictionary: appSettings.dictationDictionary,
-        fuzzyTerms: effectiveFuzzyTerms,
-        language: transcriptionSettings.language,
-        backend: .local,
+        backend: transcriptionBackend,
         localModelName: selectedLocalModelName,
         remote: remote
       )
@@ -1381,7 +1371,7 @@ final class AppState {
       workflow.start()
 
     case .textImprover:
-      let remote = trackedRemoteContext(backend: rewriteTranscriptionBackend)
+      let remote = trackedRemoteContext(backend: transcriptionBackend)
       let routingPlan = purposeRoutingPlan(
         for: config, targetIsSecureField: activePasteTarget?.isSecureField ?? false,
         appName: activePasteTarget?.appName, selection: selection,
@@ -1394,7 +1384,7 @@ final class AppState {
         dictionary: appSettings.dictationDictionary,
         fuzzyTerms: effectiveFuzzyTerms,
         language: transcriptionSettings.language,
-        backend: rewriteTranscriptionBackend,
+        backend: transcriptionBackend,
         localModelName: selectedLocalModelName,
         selection: selection,
         automaticContext: automaticContext,
@@ -1415,7 +1405,7 @@ final class AppState {
       workflow.start()
 
     case .dampfAblassen:
-      let remote = trackedRemoteContext(backend: rewriteTranscriptionBackend)
+      let remote = trackedRemoteContext(backend: transcriptionBackend)
       let routingPlan = purposeRoutingPlan(
         for: config, targetIsSecureField: activePasteTarget?.isSecureField ?? false,
         appName: activePasteTarget?.appName, selection: nil,
@@ -1428,7 +1418,7 @@ final class AppState {
         dictionary: appSettings.dictationDictionary,
         fuzzyTerms: effectiveFuzzyTerms,
         language: transcriptionSettings.language,
-        backend: rewriteTranscriptionBackend,
+        backend: transcriptionBackend,
         localModelName: selectedLocalModelName,
         automaticContext: automaticContext,
         memoryContext: memoryContext(for: config),
@@ -1447,7 +1437,7 @@ final class AppState {
       workflow.start()
 
     case .emojiText:
-      let remote = trackedRemoteContext(backend: rewriteTranscriptionBackend)
+      let remote = trackedRemoteContext(backend: transcriptionBackend)
       // Social reads no selection or field text for its rewrite, so routing sends none either.
       let routingPlan = purposeRoutingPlan(
         for: config, targetIsSecureField: activePasteTarget?.isSecureField ?? false,
@@ -1460,7 +1450,7 @@ final class AppState {
         dictionary: appSettings.dictationDictionary,
         fuzzyTerms: effectiveFuzzyTerms,
         language: transcriptionSettings.language,
-        backend: rewriteTranscriptionBackend,
+        backend: transcriptionBackend,
         localModelName: selectedLocalModelName,
         remote: remote,
         routing: routingPlan,
@@ -1516,20 +1506,12 @@ final class AppState {
   }
 
   func isWorkflowAvailable(_ config: ModeConfig) -> Bool {
-    guard config.isEnabled else { return false }
+    guard config.isEnabled, transcriptionBackendReady else { return false }
     switch config.slot {
-    case .localTranscription:
-      return selectedLocalModelIsInstalled
-    case .transcription:
-      return appSettings.secureLocalModeEnabled
-        ? selectedLocalModelIsInstalled
-        : KeychainService.isConfigured
+    case .transcription, .localTranscription:
+      return true
     case .textImprover, .dampfAblassen, .emojiText:
-      let transcriptionReady =
-        appSettings.secureLocalModeEnabled
-        ? selectedLocalModelIsInstalled
-        : KeychainService.isConfigured
-      return transcriptionReady && rewriteBackendReady(for: config)
+      return rewriteBackendReady(for: config)
     }
   }
 
@@ -1641,11 +1623,10 @@ final class AppState {
     }
   }
 
-  /// Download the currently selected Whisper model and switch the app into secure-local mode on
-  /// success — the "set up local transcription" entry point used by the Modelle tab and onboarding.
+  /// Download the selected Whisper model without changing the owner's processing path.
   func installSelectedLocalModel() {
     performLocalModelDownload(
-      named: selectedLocalModelName, selectOnSuccess: true, enableSecureOnSuccess: true)
+      named: selectedLocalModelName, selectOnSuccess: true, enableSecureOnSuccess: false)
   }
 
   /// Download a specific Whisper model from the unified model-management surface. Makes it the active
@@ -1661,6 +1642,7 @@ final class AppState {
   /// Covers both engines (Whisper transcription + llama.cpp rewrite). Skipped while a Whisper
   /// download runs so a deliberately chosen pending download is not flipped midway.
   func adoptInstalledLocalModelsIfNeeded() {
+    guard appSettings.secureLocalModeEnabled else { return }
     if !isDownloadingLocalModel, !selectedLocalModelIsInstalled,
       let firstInstalled = LocalTranscriptionService.installedModels().first
     {
@@ -1694,9 +1676,7 @@ final class AppState {
 
     Task {
       do {
-        let installedURL = try await LocalTranscriptionService.shared.downloadAndInstall(
-          modelName: normalizedName
-        ) { [weak self] progress in
+        let installedURL = try await localModelDownloader(normalizedName) { [weak self] progress in
           Task { @MainActor [weak self] in
             guard let self else { return }
             let clampedProgress = min(max(progress, 0), 1)
@@ -1716,7 +1696,7 @@ final class AppState {
           "\(LocalTranscriptionModel.displayName(for: normalizedName)) ist geladen."
         localModelDownloadErrorText = nil
 
-        try? await LocalTranscriptionService.shared.prepare(modelName: normalizedName)
+        prewarmLocalTranscriptionIfNeeded()
       } catch {
         localModelDownloadProgress = nil
         localModelDownloadStatusText = nil
@@ -1970,7 +1950,7 @@ final class AppState {
   }
 
   private func autoSelectFastLocalModelIfNeeded() {
-    guard !appSettings.hasAutoSelectedFastLocalModel,
+    guard appSettings.secureLocalModeEnabled, !appSettings.hasAutoSelectedFastLocalModel,
       LocalTranscriptionService.shouldAutoSelectRecommendedFastModel(
         currentModelName: appSettings.selectedLocalTranscriptionModelName
       )
@@ -1984,20 +1964,26 @@ final class AppState {
   }
 
   private func refreshLocalASRReadiness() {
-    guard prewarmEnginesEnabled else { return }
+    localASRReadinessTask?.cancel()
+    guard prewarmEnginesEnabled, appSettings.secureLocalModeEnabled else { return }
     let language = transcriptionSettings.language
     let selection = appSettings.selectedLocalASR
-    Task { [weak self] in
+    localASRReadinessTask = Task { [weak self] in
       guard let self else { return }
       await localASRManager.refresh(language: language)
-      guard appSettings.selectedLocalASR == selection, transcriptionSettings.language == language,
+      guard !Task.isCancelled, appSettings.secureLocalModeEnabled,
+        appSettings.selectedLocalASR == selection, transcriptionSettings.language == language,
         let selection, localASRManager.state(for: selection).state == .notVerified else { return }
       localASRManager.verifyInstalled(selection, language: language)
     }
   }
 
   private func prewarmLocalTranscriptionIfNeeded() {
-    guard appSettings.secureLocalModeEnabled else { return }
+    guard appSettings.secureLocalModeEnabled, appSettings.selectedLocalASR == nil else {
+      localModelPrewarmTask?.cancel()
+      localModelPreparing = false
+      return
+    }
     prepareLocalModel(resolvedLocalModelName)
   }
 
@@ -2006,6 +1992,11 @@ final class AppState {
   /// doing this when the model is chosen (not at dictation time) keeps the first dictation from
   /// blocking on a multi-minute ANE compilation. No-op when the model is not installed.
   func prepareLocalModel(_ modelName: String) {
+    guard prewarmEnginesEnabled, appSettings.secureLocalModeEnabled else {
+      localModelPrewarmTask?.cancel()
+      localModelPreparing = false
+      return
+    }
     let normalizedName = LocalTranscriptionService.normalizedModelName(modelName)
     guard LocalTranscriptionService.isModelInstalled(normalizedName) else {
       localModelPreparing = false
@@ -2026,7 +2017,8 @@ final class AppState {
   /// selected AND installed — so OpenAI-only users never spin up the server. Mirrors
   /// `prewarmLocalTranscriptionIfNeeded()` for Whisper.
   func prewarmLocalRewriteIfNeeded() {
-    guard appSettings.secureLocalModeEnabled else {
+    guard prewarmEnginesEnabled, appSettings.secureLocalModeEnabled else {
+      localRewritePrewarmTask?.cancel()
       localRewritePreparing = false
       return
     }
@@ -2239,14 +2231,7 @@ final class AppState {
   private func activeWorkflowLatencyContext() -> (mode: WorkflowType, backend: TranscriptionBackend)
   {
     let mode = activeWorkflow?.type ?? .transcription
-    switch mode {
-    case .localTranscription:
-      return (mode, .local)
-    case .transcription:
-      return (mode, appSettings.secureLocalModeEnabled ? .local : .remote)
-    case .textImprover, .dampfAblassen, .emojiText:
-      return (mode, rewriteTranscriptionBackend)
-    }
+    return (mode, resolvedTranscriptionBackend(for: modeConfig(for: mode)))
   }
 
   func dismissVariantChoice() {

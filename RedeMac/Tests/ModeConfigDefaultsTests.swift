@@ -11,7 +11,7 @@ final class ModeConfigDefaultsTests: XCTestCase {
 
   func testDefaultUserNames() {
     XCTAssertEqual(ModeConfig.defaultUserName(for: .transcription), "Diktat")
-    XCTAssertEqual(ModeConfig.defaultUserName(for: .localTranscription), "Diktat (lokal)")
+    XCTAssertEqual(ModeConfig.defaultUserName(for: .localTranscription), "Diktat")
     XCTAssertEqual(ModeConfig.defaultUserName(for: .textImprover), "E-Mail")
     XCTAssertEqual(ModeConfig.defaultUserName(for: .dampfAblassen), "Prompt")
     XCTAssertEqual(ModeConfig.defaultUserName(for: .emojiText), "Social")

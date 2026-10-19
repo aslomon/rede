@@ -18,7 +18,7 @@ enum WorkflowType: String, CaseIterable, Identifiable, Codable {
   var displayName: String {
     switch self {
     case .transcription: return "rede"
-    case .localTranscription: return "rede Lokal"
+    case .localTranscription: return "rede"
     case .textImprover: return "rede+"
     case .dampfAblassen: return "rede $%&!"
     case .emojiText: return "rede :)"
@@ -38,7 +38,7 @@ enum WorkflowType: String, CaseIterable, Identifiable, Codable {
   var subtitle: String {
     switch self {
     case .transcription: return "sprache rein. text raus."
-    case .localTranscription: return "nur lokal. kein server."
+    case .localTranscription: return "sprache rein. text raus."
     case .textImprover: return "geschrieben sprechen."
     case .dampfAblassen: return "frust rein. entspannt raus."
     case .emojiText: return "text rein. emojis dazu."

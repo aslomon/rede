@@ -301,7 +301,7 @@ struct ModeConfig: Codable, Sendable, Identifiable {
   static func defaultUserName(for slot: WorkflowType) -> String {
     switch slot {
     case .transcription: return "Diktat"
-    case .localTranscription: return "Diktat (lokal)"
+    case .localTranscription: return "Diktat"
     case .textImprover: return "E-Mail"
     case .dampfAblassen: return "Prompt"
     case .emojiText: return "Social"
