@@ -291,44 +291,53 @@ rendern sie nur und halten die deutsche Copy.
   („wie gewohnt“), nie nach Fehler. Gesendet-Audio ist nicht zurückholbar — das steht beim
   Live-Schalter.
 
-## Lokale Spracherkennung: Engine-Wahl · lokales Live (additiv)
+## Local speech recognition („Lokale Spracherkennung“): engine choice · local live (additive)
 
-Keine neue visuelle Sprache: `SettingsSection`, `ModelSelectRow`, `RedeStatusPill`, `.tokenCard`,
-`DeleteModelButton`, `InfoDisclosure`. Logik und Copy sind pur und getestet
-(`LocalASRSettingsModel`, `LocalASRSettingsCopy`); Views rendern nur. Neues Icon: `waveform.and.mic`
-(lokale spracherkennung).
+No new visual language: `SettingsSection`, `ModelSelectRow`, `RedeStatusPill`, `.tokenCard`,
+`DeleteModelButton`, `InfoDisclosure`. Logic and copy are pure and tested
+(`LocalASRSettingsModel`, `LocalASRSettingsCopy`); views only render. New icon:
+`waveform.and.mic` (local speech recognition).
 
-- **Karte „lokale spracherkennung“** (Modelle-Tab) steht in BEIDEN Verarbeitungspfaden: der Modus
-  „rede Lokal“ und lokales Live laufen auch bei globalem online lokal. Lokal über der Whisper-Karte,
-  online unter Key/Modell-Angebot (mit „weitere modelle“). Der Link führt ins Fenster „Lokale
-  Modelle“ (Whisper, Sprachmodelle, Embedding) und heißt nie „alle“, weil die neuen Engines dort
-  fehlen; die Whisper-Karte nutzt denselben Link-Text. Header-Pille = Zustand der gewählten Engine.
-- **Datenfluss-Caption** unter „verarbeitung“ in „lokal · sicher“: Inhalte bleiben auf dem Mac;
-  Internet brauchen nur die Update-Prüfung und selbst angestoßene Modell-Downloads, beide ohne
-  Inhalte (nicht mehr „nur die Update-Prüfung“).
-- **Engine-Zeilen**: Whisper (bisher, = keine Auswahl), Apple Speech, Moonshine · Deutsch. EIN
-  Auswahlmarker (grüner Haken) plus Zustands-Pille je Zeile; „bereit“ kommt nur aus der Backend-
-  Readiness, nie aus bloßer OS-Unterstützung. Wählen ist nur eine gespeicherte Präferenz — es lädt
-  nichts und überschreibt nie die gespeicherte Whisper-ID; was fehlt, steht in der Zeile samt
-  Rückfall-Hinweis. Laden/Vorbereiten/Prüfen/Stopp sind ausdrückliche Taps (Balken „N von 122 MB“,
-  bei Apple unbestimmt). „prüfen“ ruft die reine Offline-Prüfung (`verifyInstalled`) und lädt nie
-  nach; nur „laden“/„vorbereiten“ holen Dateien. Entfernen nur bei Moonshine und ehrlich „papierkorb“, nie „gibt frei“;
-  Apple-Daten verwaltet macOS. Nicht lauffähige Engines sind nicht wählbar und nennen den Grund.
-- **Whisper-Karte**: Haken „aktiv“ nur ohne neue Engine; „nutzen“ dort ist die ausdrückliche
-  Rückkehr zu Whisper. Mit gewählter Engine ruhiger Header („nur rückfall“), keine Lade-Aufforderung.
-- **Live lokal**: Schalter „live-text lokal beim sprechen“ (`waveform.badge.mic`) ist nie
-  deaktiviert. Eine Statuszeile mit Verfügbarkeits-Icon nennt den Grund (keine Engine · nicht
-  geladen · nicht geprüft · nicht verfügbar · kein Mikrofon), auch bei ausgeschaltetem Schalter. Gilt
-  in „lokal · sicher“ UND im normalen Datenschutz; der OpenAI-Live-Schalter bleibt getrennt. Die Zeile
-  „klappt live nicht, transkribiert rede die aufnahme danach lokal wie gewohnt.“ bleibt sichtbar.
-- **Copy-Grenzen**: deutscher Live-Text, aber nicht fehlerfrei (Namen, E-Mail-Adressen); die Engines
-  nehmen Vokabular-Hinweise nicht verlässlich an (Moonshine nicht unterstützt, Apple nicht
-  dokumentiert), die bestehende Vokabular-Korrektur von rede läuft danach trotzdem und hilft bei
-  manchen Namen, nicht bei allen — nie ein Namens-Versprechen; „sauber beendet“
-  (`finalTextTrusted`) heißt vollständig beendet, nicht richtig erkannt. Nie „beste Qualität“, nie
-  Genauigkeitszahlen, nie Cloud-Rückfall. Rückfall-Hinweis ruhig (`arrow.triangle.branch`,
-  wegklickbar), Fehler rot und nüchtern.
-- Offen: das „Lokale Modelle“-Fenster zeigt diese Engines noch nicht; Verwaltung lebt im Modelle-Tab.
+- **Card „lokale spracherkennung“** (local speech recognition; Modelle tab) appears in BOTH
+  processing paths: the mode „rede Lokal“ and local live also run locally when the global setting
+  is online. In the local path it sits above the Whisper card, in the online path below the key /
+  model offer (with „weitere modelle“, more models). The link opens the „Lokale Modelle“ (local
+  models) window (Whisper, language models, embedding) and is never labelled „alle“ (all), because
+  the new engines are missing there; the Whisper card uses the same link text. Header pill = state
+  of the selected engine.
+- **Data-flow caption** under „verarbeitung“ (processing) in „lokal · sicher“ (local · secure):
+  content stays on the Mac; only the update check and model downloads the user starts themselves
+  need the internet, both without content (no longer „nur die Update-Prüfung“, only the update
+  check).
+- **Engine rows**: Whisper (as before, = no selection), Apple Speech, Moonshine · Deutsch. ONE
+  selection marker (green check) plus a state pill per row; „bereit“ (ready) comes only from the
+  backend's readiness, never from mere OS support. Selecting is only a stored preference — it loads
+  nothing and never overwrites the stored Whisper ID; what is missing is stated in the row, together
+  with a fallback note. Load / prepare / verify / stop are explicit taps (progress bar „N von 122
+  MB“, N of 122 MB; indeterminate for Apple). „prüfen“ (verify) calls the pure offline check
+  (`verifyInstalled`) and never downloads anything extra; only „laden“ (load) / „vorbereiten“
+  (prepare) fetch files. Removal exists only for Moonshine and says „papierkorb“ (trash) honestly,
+  never „gibt frei“ (frees up); Apple data is managed by macOS. Engines that cannot run are not
+  selectable and name the reason.
+- **Whisper card**: check mark „aktiv“ (active) only without a new engine; „nutzen“ (use) there is
+  the explicit return to Whisper. With an engine selected the header is calmer („nur rückfall“,
+  fallback only), with no prompt to load.
+- **Live local**: the switch „live-text lokal beim sprechen“ (live text locally while speaking;
+  `waveform.badge.mic`) is never disabled. A status line with an availability icon names the reason
+  (no engine · not loaded · not verified · unavailable · no microphone), even when the switch is
+  off. Applies in „lokal · sicher“ AND in the normal privacy setting; the OpenAI live switch stays
+  separate. The line „klappt live nicht, transkribiert rede die aufnahme danach lokal wie gewohnt.“
+  (if live does not work, rede transcribes the recording locally afterwards as usual) stays
+  visible.
+- **Copy limits**: German live text, but not error-free (names, e-mail addresses); the engines do
+  not reliably accept vocabulary hints (Moonshine not supported, Apple not documented), rede's
+  existing vocabulary correction runs afterwards regardless and helps with some names, not all —
+  never a promise about names; „sauber beendet“ (finished cleanly; `finalTextTrusted`) means
+  completely finished, not correctly recognised. Never „beste Qualität“ (best quality), never
+  accuracy figures, never a cloud fallback. Fallback notice calm (`arrow.triangle.branch`,
+  dismissible by click), errors red and sober.
+- Open: the „Lokale Modelle“ (local models) window does not show these engines yet; management
+  lives in the Modelle (models) tab.
 
 ## Regeln
 

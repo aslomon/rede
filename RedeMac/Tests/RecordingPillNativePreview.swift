@@ -19,6 +19,12 @@
   /// It opens at most `maxSeconds`, then closes both windows by itself (or earlier: "Close preview").
   /// Even in a build that contains it, it only runs from an xctestrun that sets
   /// `REDE_NATIVE_PREVIEW=1`; any other run of the bundle skips it.
+  ///
+  /// Observability for window-level captures, which can pick up the titled backdrop and miss the
+  /// sibling panel: the panel gets an explicit title / accessibility label, and "Hide backdrop"
+  /// orders the backdrop out (never closes it) for `backdropHideSeconds`, leaving only the
+  /// production-created panel on screen. The backdrop returns by itself. Switch scene and
+  /// appearance BEFORE hiding. None of this touches the panel's style, level, shadow or bounds.
   @MainActor
   final class RecordingPillNativePreviewTests: XCTestCase {
     private static let maxSeconds: TimeInterval = 120
@@ -65,6 +71,9 @@
 
   @MainActor
   private final class PreviewControls: ObservableObject {
+    /// How long "Hide backdrop" keeps the backdrop ordered out before it comes back by itself.
+    static let backdropHideSeconds: TimeInterval = 15
+
     @Published var isDark = false
     @Published var scene = PreviewScene.liveCard
     @Published var probePresses = 0
@@ -73,6 +82,7 @@
     @Published var report = ""
     @Published var secondsLeft = 0
     var closeRequested = false
+    var hideBackdropRequested = false
   }
 
   @MainActor
@@ -84,6 +94,8 @@
     private let backdrop: NSWindow
     private var subscriptions = Set<AnyCancellable>()
     private var tickCount = 0
+    /// Set while the backdrop is ordered out: when it is due back.
+    private var backdropReshowAt: Date?
 
     init(root: URL) {
       state = AppState(
@@ -105,6 +117,11 @@
       backdrop.isReleasedWhenClosed = false
       backdrop.contentView = NSHostingView(rootView: PillPreviewBackdrop(controls: controls))
       panel.isReleasedWhenClosed = false
+      // A borderless panel has no title bar, so a capture / accessibility client has nothing to name
+      // it by. Name only: style, level, shadow and bounds stay exactly as `makePanel` set them.
+      panel.title = "rede pill · production panel"
+      panel.setAccessibilityRole(.window)
+      panel.setAccessibilityLabel("rede pill production panel")
     }
 
     /// Same order as the controller's `show()`: panel in first, then positioned, so it lands on the
@@ -138,6 +155,7 @@
 
     func close() {
       NSApp.setActivationPolicy(.accessory)
+      backdropReshowAt = nil
       subscriptions.removeAll()
       panel.orderOut(nil)
       panel.close()
@@ -156,11 +174,57 @@
         let event = NSApp.nextEvent(matching: .any, until: next, inMode: .default, dequeue: true)
         if let event { NSApp.sendEvent(event) }
         let now = Date()
+        serviceBackdropVisibility(now: now)
         guard now.timeIntervalSince(lastTick) >= 1.0 / 30 else { continue }
         lastTick = now
         tick(elapsed: now.timeIntervalSince(started), left: deadline.timeIntervalSince(now))
       }
       return Date().timeIntervalSince(started)
+    }
+
+    // MARK: Backdrop visibility
+
+    /// Honours the "Hide backdrop" button and brings the backdrop back when it is due. The preview's
+    /// own `maxSeconds` deadline still ends everything, hidden or not.
+    private func serviceBackdropVisibility(now: Date) {
+      if controls.hideBackdropRequested {
+        controls.hideBackdropRequested = false
+        hideBackdrop(now: now)
+      }
+      if let reshowAt = backdropReshowAt, now >= reshowAt { showBackdrop() }
+    }
+
+    /// `orderOut`, never `close`: closing would end the preview. The panel is not touched, so a
+    /// window-level capture of this app sees it alone. The printed traits show that the panel kept
+    /// its production configuration while it was the only window.
+    private func hideBackdrop(now: Date) {
+      guard backdropReshowAt == nil else { return }
+      backdrop.orderOut(nil)
+      guard panel.isVisible else {
+        // Nothing would be left on screen: undo at once.
+        showBackdrop()
+        return
+      }
+      backdropReshowAt = now.addingTimeInterval(PreviewControls.backdropHideSeconds)
+      print(
+        "REDE_NATIVE_PREVIEW_BACKDROP_HIDDEN "
+          + "reshow_in=\(Int(PreviewControls.backdropHideSeconds))s \(panelTraits)")
+      fflush(stdout)
+    }
+
+    private func showBackdrop() {
+      backdropReshowAt = nil
+      backdrop.makeKeyAndOrderFront(nil)
+      print("REDE_NATIVE_PREVIEW_BACKDROP_SHOWN")
+      fflush(stdout)
+    }
+
+    private var panelTraits: String {
+      let clear = panel.backgroundColor == NSColor.clear && !panel.isOpaque
+      return "panel title=\"\(panel.title)\" visible=\(panel.isVisible) "
+        + "statusBar=\(panel.level == .statusBar) "
+        + "nonactivating=\(panel.styleMask.contains(.nonactivatingPanel)) "
+        + "hasShadow=\(panel.hasShadow) clear=\(clear) frame=\(NSStringFromRect(panel.frame))"
     }
 
     // MARK: Scenes
@@ -293,10 +357,15 @@
             .frame(width: 360)
           Text(controls.report).font(.system(size: 11, design: .monospaced))
           HStack(spacing: 12) {
+            Button("Hide backdrop for \(Int(PreviewControls.backdropHideSeconds)) s") {
+              controls.hideBackdropRequested = true
+            }
             Button("Close preview") { controls.closeRequested = true }
             Text("closes by itself in \(controls.secondsLeft) s")
               .font(.system(size: 11)).foregroundStyle(.secondary)
           }
+          Text("hiding leaves only the real pill panel on screen; this window comes back by itself")
+            .font(.system(size: 11)).foregroundStyle(.secondary)
         }
         .padding(.leading, 24).padding(.top, 250)
       }
