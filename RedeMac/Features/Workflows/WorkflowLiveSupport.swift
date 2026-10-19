@@ -24,8 +24,10 @@ extension LiveTranscriptionController: LiveSessionControlling {}
 final class WorkflowLiveSupport {
   private let makeSession: @MainActor () -> any LiveSessionControlling
   private var session: (any LiveSessionControlling)?
+  private let finalTextTrusted: Bool
 
-  init(makeSession: @escaping @MainActor () -> any LiveSessionControlling) {
+  init(finalTextTrusted: Bool = true, makeSession: @escaping @MainActor () -> any LiveSessionControlling) {
+    self.finalTextTrusted = finalTextTrusted
     self.makeSession = makeSession
   }
 
@@ -53,6 +55,7 @@ final class WorkflowLiveSupport {
     guard let session else { return nil }
     switch await session.finish() {
     case .transcript(let text, _):
+      guard finalTextTrusted else { return nil }
       let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
       return trimmed.isEmpty ? nil : trimmed
     case .unusable:
@@ -75,6 +78,8 @@ struct WorkflowRemoteContext {
   var isRemoteAllowed: @Sendable () -> Bool = { false }
   /// Non-nil only when live transcription is opted in AND available for this run.
   var live: WorkflowLiveSupport?
+  var selectedLocalASR: LocalASRSelection?
+  var localASRFallback: @Sendable (LocalASRFailure) -> Void = { _ in }
 }
 
 /// What the live part of the pill is doing. Derived from the controller phase; `finished` and

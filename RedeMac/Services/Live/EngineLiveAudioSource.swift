@@ -1,6 +1,14 @@
 import AVFoundation
 
 @MainActor final class EngineLiveAudioSource: LiveAudioSource {
+    private let sampleRate: Double
+    private let maximumBufferedSeconds: Double
+
+    init(sampleRate: Double = 24_000, maximumBufferedSeconds: Double = 8) {
+        self.sampleRate = sampleRate
+        self.maximumBufferedSeconds = maximumBufferedSeconds
+    }
+
     private var engine: AVAudioEngine?
     private var worker: LiveAudioWorker?
     private let configurationObserver = LiveAudioConfigurationObserver()
@@ -10,8 +18,10 @@ import AVFoundation
         let engine = AVAudioEngine()
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
-        let worker = try LiveAudioWorker(format: format)
-        let stream = AsyncThrowingStream<LiveAudioChunk, Error>(bufferingPolicy: .bufferingOldest(80)) {
+        let worker = try LiveAudioWorker(format: format, outputSampleRate: sampleRate,
+                                         maximumBufferedSeconds: maximumBufferedSeconds)
+        let capacity = Int(maximumBufferedSeconds * 10)
+        let stream = AsyncThrowingStream<LiveAudioChunk, Error>(bufferingPolicy: .bufferingOldest(capacity)) {
             worker.continuation = $0
         }
         configurationObserver.start(object: engine) { worker.fail($0) }
@@ -44,18 +54,24 @@ private final class LiveAudioWorker: @unchecked Sendable {
     private var pendingFrames = 0
     private var stopped = false
     private let sampleRate: Double
+    private let maximumBufferedSeconds: Double
+    private let outputSampleRate: Double
     private let converter: LivePCMConverter
     private var pending = Data()
 
-    init(format: AVAudioFormat) throws {
-        converter = try LivePCMConverter(inputFormat: format)
+    init(format: AVAudioFormat, outputSampleRate: Double, maximumBufferedSeconds: Double) throws {
+        converter = try LivePCMConverter(inputFormat: format, outputSampleRate: outputSampleRate)
         sampleRate = format.sampleRate
+        self.outputSampleRate = outputSampleRate
+        self.maximumBufferedSeconds = maximumBufferedSeconds
     }
 
     func accept(_ buffer: AVAudioPCMBuffer) {
         let state = lock.withLock { () -> Int in
             if stopped { return 0 }
-            guard Double(pendingFrames) / sampleRate < 8 else { return -1 }
+            guard Double(pendingFrames + Int(buffer.frameLength)) / sampleRate <= maximumBufferedSeconds else {
+                return -1
+            }
             pendingFrames += Int(buffer.frameLength)
             return 1
         }
@@ -99,10 +115,12 @@ private final class LiveAudioWorker: @unchecked Sendable {
     }
 
     private func emitChunks(flush: Bool) {
-        while pending.count >= 4800 || (flush && !pending.isEmpty) {
-            let data = Data(pending.prefix(4800))
+        let chunkBytes = Int(outputSampleRate / 10) * 2
+        while pending.count >= chunkBytes || (flush && !pending.isEmpty) {
+            let data = Data(pending.prefix(chunkBytes))
             pending.removeFirst(data.count)
-            if case .dropped = continuation?.yield(LiveAudioChunk(pcm16: data, rms: LivePCMConverter.rms(data))) {
+            let chunk = LiveAudioChunk(pcm16: data, rms: LivePCMConverter.rms(data), sampleRate: outputSampleRate)
+            if case .dropped = continuation?.yield(chunk) {
                 continuation?.finish(throwing: LiveFailure.captureFailed)
                 return
             }

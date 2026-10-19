@@ -338,8 +338,14 @@ actor LocalTranscriptionService {
   }
 
   func transcribe(
-    audioURL: URL, language: String, modelName: String, customTerms: [String] = []
+    audioURL: URL, language: String, modelName: String, customTerms: [String] = [],
+    selection: LocalASRSelection? = nil,
+    onFallback: @escaping @Sendable (LocalASRFailure) -> Void = { _ in }
   ) async throws -> String {
+    if let selection {
+      return try await transcribeSelected(selection, audioURL: audioURL, language: language,
+                                          modelName: modelName, customTerms: customTerms, onFallback: onFallback)
+    }
     let resolvedLanguage = language.trimmingCharacters(in: .whitespacesAndNewlines)
     let pipeline = try await pipeline(modelName: modelName)
 
@@ -371,6 +377,20 @@ actor LocalTranscriptionService {
     }
 
     return text
+  }
+
+  private func transcribeSelected(
+    _ selection: LocalASRSelection, audioURL: URL, language: String, modelName: String,
+    customTerms: [String], onFallback: @escaping @Sendable (LocalASRFailure) -> Void
+  ) async throws -> String {
+    let router = LocalASRRouter(
+      selected: { selection, url, language, terms in
+        try await LocalASRService.shared.transcribeFile(selection: selection, url: url, language: language, terms: terms)
+      }, legacy: { url, language, name, terms in
+        try await self.transcribe(audioURL: url, language: language, modelName: name, customTerms: terms)
+      }, verifiedLegacy: { Self.isModelInstalled($0) })
+    return try await router.transcribe(selection: selection, url: audioURL, language: language,
+                                      terms: customTerms, legacyModelName: modelName, onFallback: onFallback)
   }
 
   /// Runs one WhisperKit pass and returns the joined, trimmed transcript. `promptTokens` empty means

@@ -41,7 +41,13 @@ struct LiveAudioChunk: Equatable, Sendable {
     let pcm16: Data
     let rms: Float
     var sampleCount: Int { pcm16.count / 2 }
-    var duration: TimeInterval { Double(sampleCount) / 24_000 }
+    let sampleRate: Double
+    init(pcm16: Data, rms: Float, sampleRate: Double = 24_000) {
+        self.pcm16 = pcm16
+        self.rms = rms
+        self.sampleRate = sampleRate
+    }
+    var duration: TimeInterval { Double(sampleCount) / sampleRate }
 }
 
 @MainActor protocol LiveAudioSource: AnyObject {
@@ -64,6 +70,14 @@ struct TranscriptionCapabilities: Equatable, Sendable {
     var confidence: Bool
     var speakerLabels: Bool
     var detectsLanguage: Bool
+
+    var supportsFile = true
+    var revisablePartials = false
+    var acceptsVocabularyHints = false
+    var assetsManagedByOS = false
+    var minimumMacOS: Int?
+    var languages: [String] = []
+    var finalTextTrusted = false
 
     static let engines: [String: TranscriptionCapabilities] = [
         "gpt-live-transcribe": .init(streamsPartialText: true, needsNetwork: true,

@@ -5,16 +5,18 @@ final class LivePCMConverter {
     private let converter: AVAudioConverter
     private let outputFormat: AVAudioFormat
     private let inputRate: Double
+    private let outputRate: Double
 
-    init(inputFormat: AVAudioFormat) throws {
-        guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0,
-              let output = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 24_000,
+    init(inputFormat: AVAudioFormat, outputSampleRate: Double = 24_000) throws {
+        guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0, outputSampleRate > 0,
+              let output = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: outputSampleRate,
                                          channels: 1, interleaved: true),
               let converter = AVAudioConverter(from: inputFormat, to: output)
         else { throw LiveFailure.captureFailed }
         self.converter = converter
         self.outputFormat = output
         self.inputRate = inputFormat.sampleRate
+        self.outputRate = outputSampleRate
     }
 
     func convert(_ input: AVAudioPCMBuffer?) throws -> Data {
@@ -27,7 +29,7 @@ final class LivePCMConverter {
             }
             throw LiveFailure.captureFailed
         }
-        let capacity = AVAudioFrameCount(max(1024, ceil(Double(input.frameLength) * 24_000 / inputRate) + 256))
+        let capacity = AVAudioFrameCount(max(1024, ceil(Double(input.frameLength) * outputRate / inputRate) + 256))
         return try convertBuffer(input, capacity: capacity)
     }
 
