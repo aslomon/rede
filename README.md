@@ -45,15 +45,25 @@ The honest one-liner: **a local-AI writing workflow that happens to start with y
 
 Local rewriting runs on a **bundled [llama.cpp](https://github.com/ggml-org/llama.cpp) server** the app
 starts on `127.0.0.1`. **No Ollama, no Docker, no `pip install`, no separate runtime.** rede downloads
-GGUF model files, checksum-verifies them, and runs them itself — and transcription runs on device too:
-**WhisperKit / Core ML** as before, or the optional **Apple Speech** and **Moonshine** engines (next
-section). In secure local mode, your dictation audio and text **stay on your Mac**. (Model downloads
-and update checks are separate network calls that carry no content — see
+GGUF model files, checksum-verifies them, and runs them itself — and in secure local mode
+transcription runs on device too: **WhisperKit / Core ML** as before, or the optional **Apple Speech**
+and **Moonshine** engines (next section). In secure local mode, your dictation audio and text **stay on
+your Mac**; with the online path selected, none of these local engines or models is used. (Model
+downloads and update checks are separate network calls that carry no content — see
 [Privacy](#-privacy--by-proof-not-by-promise).)
+
+**Online or local is one exclusive choice** under **Modelle → verarbeitung**. **Online**: all
+transcription, live text and rewriting go to OpenAI, and nothing is processed on a local engine in its
+place. **lokal · sicher**: all of it runs on your Mac, and nothing is sent to OpenAI. rede does not
+switch from one side to the other when something fails — a fallback stays on the side you chose. Your
+saved settings for the side you are not using (for example your Apple Speech engine or the local live
+switch) are kept and take effect only when you switch to that side.
 
 ### 🎙️ Local speech engines and local live text
 
-Under **Modelle → lokale spracherkennung** you choose what transcribes locally:
+With **verarbeitung** set to **lokal · sicher**, you choose under **Modelle → lokale spracherkennung**
+what transcribes locally. The card, its engines and local live text appear only under **lokal · sicher**;
+with **online** selected they are not shown and rede does not transcribe locally in their place:
 
 | Engine                                         | Needs                      | Notes                                                                                                                                  |
 | ---------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -66,8 +76,9 @@ Under **Modelle → lokale spracherkennung** you choose what transcribes locally
   **prüfen** re-checks files that are already installed, offline. rede never switches your engine or
   downloads a model at launch, and the Whisper model you already chose stays as it is.
 - **Local live text** (**live-text lokal beim sprechen**, off by default) shows your words in the
-  floating pill while you speak — **on your Mac, in normal and in secure local mode**. It is a separate
-  switch from OpenAI live text, which stays blocked in secure local mode.
+  floating pill while you speak — **on your Mac, only under lokal · sicher**. It is the local
+  counterpart of OpenAI live text, which belongs to the online path only: just the side you selected
+  can run. Your saved choice for the other side stays stored and does nothing until you switch.
 - **When live finishes cleanly,** rede reuses that text instead of transcribing again. **A result that
   is incomplete or failed is not trusted:** rede transcribes the recording afterwards with your already
   installed local Whisper model, and with nothing else — local engines never fall back to the cloud.
@@ -160,8 +171,9 @@ all-app context above.
 
 ### ☁️ Online extras — optional, off by default
 
-Two opt-in features for the OpenAI path, under **Modelle → online-extras**. Both stay unavailable in
-secure local mode. (Local live text, above, is a different switch and works in secure local mode.)
+Two opt-in features for the online path, under **Modelle → online-extras**. They appear only with
+**online** selected; under **lokal · sicher** they are unavailable and open no OpenAI connection.
+(Local live text, above, is a different switch and belongs to the local path only.)
 
 - **Live text while you speak (OpenAI)** — the floating pill shows your words as they are recognized: settled
   text in solid, still-changing text a little quieter. The result is inserted when you stop, exactly as
@@ -180,7 +192,7 @@ secure local mode. (Local live text, above, is a different switch and works in s
   larger rewrite context and opened Mail threads are never part of it. If it's unsure, too short or
   slower than 2.5 seconds, everything runs exactly as without it. It's a helper, not a guarantee.
 
-**Rewrite model and thinking effort** — a model setting, not one of the two opt-ins above. New rewrite
+**Rewrite model and thinking effort (online path)** — a model setting, not one of the two opt-ins above. New rewrite
 modes start on **GPT-6 Luna**, the recommended default; you can pick another OpenAI model per mode. For
 Luna, **denkaufwand** (thinking effort) is off by default and can be raised to medium, high or very
 high — higher means a longer wait. For modes you already have, rede only _offers_ the switch to Luna
@@ -188,7 +200,7 @@ in a banner; it never changes them silently.
 
 ### 🎯 Five purpose-built modes — speech in, the _finished thing_ out
 
-Not five settings — five different finished artifacts. Each is a hotkey; each is fully configurable.
+Five hotkeys: four modes that each deliver a different finished artifact — dictation, e-mail, prompt, social post — plus an additional dictation shortcut that works like **Diktat**. Each hotkey is fully configurable.
 
 ### ✍️ The thoughtful details
 
@@ -210,16 +222,19 @@ Not five settings — five different finished artifacts. Each is a hotkey; each 
 
 | Mode             | Default hotkey      | Speech in → finished thing out                                                              |
 | ---------------- | ------------------- | ------------------------------------------------------------------------------------------- |
-| **Diktat**       | `fn + Shift`        | Pure speech → clean text via OpenAI. Nothing else.                                          |
-| **Diktat lokal** | `fn + Shift + Ctrl` | Speech → text fully on-device with your chosen local engine (Whisper by default). No audio leaves your Mac. |
+| **Diktat**       | `fn + Shift`        | Pure speech → clean text on the side you chose: OpenAI online, your local engine under lokal · sicher. Nothing else. |
+| **Zusatz-Diktat** | `fn + Shift + Ctrl` | An additional dictation shortcut (formerly **Diktat lokal**). It works like **Diktat** and follows your global choice: OpenAI online, your chosen local engine under lokal · sicher. It is not a local-only shortcut. |
 | **E-Mail**       | `fn + Ctrl`         | Rough spoken notes → a structured, ready-to-send e-mail (reads Sie/Du, can use field and document context; in Apple Mail optionally the open thread). |
 | **Prompt**       | `fn + Option`       | A dictated task → a precise prompt for AI coding agents like Claude Code or Codex.          |
 | **Social**       | `fn + Cmd`          | Spoken text → a social post with tasteful emoji (density adjustable).                       |
 
 Rename any mode, rebind its hotkey, pick its model, rewrite its system prompt, set tone & context,
 toggle memory/enrichment — or duplicate it for a different client or context. Online (OpenAI) or
-secure local is **one global switch** under **Modelle → verarbeitung**; _Diktat lokal_ always stays
-on your Mac.
+secure local is **one exclusive global switch** under **Modelle → verarbeitung**, not a per-mode
+setting: every rewrite kind and every custom mode uses the side you selected. The **Zusatz-Diktat**
+shortcut (formerly _Diktat lokal_) is just another dictation shortcut and follows that same switch;
+there is no local-only shortcut, so if nothing should go to OpenAI, choose **lokal · sicher**. Your
+existing modes, hotkeys, history and custom names are kept as they are.
 
 ---
 
@@ -243,6 +258,8 @@ You don't have to trust a marketing claim; **the code is open, read it.**
 - **Local-first & fail-closed** — secure local mode never silently falls back to the cloud, and it
   keeps OpenAI live text and automatic purpose detection from opening any OpenAI connection. Local
   speech engines never fall back to the cloud either: their only fallback is your installed Whisper.
+  The online path is the mirror image: it never falls back to a local engine, only to another OpenAI
+  model (for example `gpt-transcribe` to `whisper-1`).
 - **No App Sandbox by design**, but a tight entitlement set: audio input, network client and Apple
   Events (Automation) — the last one is used only by the optional Apple Mail connector, and macOS asks
   you before it does anything.
@@ -251,13 +268,18 @@ You don't have to trust a marketing claim; **the code is open, read it.**
 - **Keychain-only** storage for your OpenAI key. **No accounts, no analytics, no hosted backend.**
 
 ```text
+Online path only (verarbeitung = online; nothing below runs on a local engine):
 Online transcription:        Your Mac → OpenAI Audio Transcriptions API
 Live text, OpenAI (opt.):    Your Mac → OpenAI realtime transcription (audio streams while you speak)
 Online rewriting:            Your Mac → OpenAI Chat Completions API
 Purpose detection (opt.):    Your Mac → OpenAI Decisions API (bounded excerpt, 2.5 s timeout)
+
+Secure local path only (verarbeitung = lokal · sicher; nothing below goes to OpenAI):
 Local transcription:         Your Mac → WhisperKit / Core ML, Apple Speech or Moonshine (on device)
 Local live text (opt.):      Your Mac → Apple Speech or Moonshine (on device, nothing uploaded)
 Local rewriting:             Your Mac → bundled llama.cpp server (localhost)
+
+On either path:
 Embeddings:                  Your Mac → bundled llama.cpp embedding server (localhost)
 Apple Mail connector (opt.): rede → Mail via Apple Events on your Mac (read-only, at dictation start)
 Mail thread Memory (opt.):   Your Mac → private local files (no upload)
@@ -269,7 +291,9 @@ Update checks:               Your Mac → GitHub Releases (appcast, plus the sig
 ```
 
 The online path (optional) goes **straight to OpenAI with your own key** — no proxy, no telemetry in
-between. Online or secure local is one global choice; _Diktat lokal_ always transcribes on-device.
+between. Online or secure local is one exclusive global choice: online sends all speech, live text and
+rewriting to OpenAI, secure local sends none of it, and every dictation shortcut follows that choice;
+there is no local-only shortcut.
 
 What to keep in mind:
 

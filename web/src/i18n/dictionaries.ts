@@ -35,14 +35,14 @@ const de = {
         accent: "var(--color-mode-diktat)",
         name: "Diktat",
         tagline: "sprache rein. text raus.",
-        desc: "transkription über OpenAI. lange gedanken landen direkt als sauberer text — auf wunsch liest du schon beim sprechen in der pille mit.",
+        desc: "transkription über den weg, den du gewählt hast: online über OpenAI, unter lokal · sicher auf deinem mac. lange gedanken landen direkt als sauberer text — auf wunsch liest du schon beim sprechen in der pille mit.",
       },
       {
         key: "lokal",
         accent: "var(--color-mode-lokal)",
-        name: "Diktat lokal",
-        tagline: "nur lokal. kein server.",
-        desc: "transkription on-device — mit Whisper oder, wenn du sie wählst, Apple Speech oder Moonshine. kein audio verlässt deinen mac — gedacht für alles, was bei dir bleiben soll.",
+        name: "Zusatz-Diktat",
+        tagline: "ein weiterer hotkey. gleicher weg.",
+        desc: "ein zusätzlicher diktier-hotkey (fn + Shift + Ctrl), früher „Diktat lokal“ genannt. er arbeitet wie Diktat und folgt deiner globalen wahl: online über OpenAI, unter lokal · sicher mit deiner lokalen engine auf deinem mac. einen eigenen nur-lokal-hotkey gibt es nicht — soll nichts an OpenAI gehen, stell verarbeitung auf lokal · sicher. bestehende modi, hotkeys und namen bleiben unverändert.",
       },
       {
         key: "email",
@@ -79,7 +79,7 @@ const de = {
       {
         n: "02",
         title: "einfach reden",
-        desc: "die schwebende pille zeigt dir, dass zugehört wird. mit live-text (optional, online oder lokal) liest du schon beim sprechen mit. lass los, wenn du fertig bist.",
+        desc: "die schwebende pille zeigt dir, dass zugehört wird. mit live-text (optional — online von OpenAI, unter lokal · sicher auf deinem mac) liest du schon beim sprechen mit. lass los, wenn du fertig bist.",
       },
       {
         n: "03",
@@ -98,8 +98,9 @@ const de = {
         label: "lokal",
         title: "bleibt auf deinem mac",
         points: [
-          "lokale transkription (Whisper, Apple Speech oder Moonshine) und lokales umschreiben + embeddings (gebündeltes llama.cpp auf 127.0.0.1) laufen komplett auf deinem mac",
-          "im sicheren lokalmodus gehen diktat-audio und -text nicht an OpenAI. live-text lokal läuft dort weiter — OpenAI-live-text und automatik sind aus",
+          "unter lokal · sicher laufen lokale transkription (Whisper, Apple Speech oder Moonshine) und lokales umschreiben + embeddings (gebündeltes llama.cpp auf 127.0.0.1) komplett auf deinem mac",
+          "im sicheren lokalmodus gehen diktat-audio und -text nicht an OpenAI. live-text läuft dort lokal — OpenAI-live-text und automatik sind aus und öffnen keine verbindung",
+          "online und lokal schließen sich aus: rede fällt bei einem fehler nie still von lokal auf OpenAI zurück. gespeicherte einstellungen der anderen seite bleiben erhalten und wirken erst nach dem umschalten",
           "kontext, memory und gespeicherte Mail-verläufe nutzt im sicheren lokalmodus nur das lokale modell",
           "Mail-verläufe speichert rede nur, wenn du es eigens einschaltest: private dateien auf deinem mac, ohne ablauf, bis du sie in den papierkorb legst",
           "kein hosted rede-backend, kein konto, keine telemetrie",
@@ -113,7 +114,7 @@ const de = {
         label: "online",
         title: "geht direkt zu OpenAI",
         points: [
-          "online-modi schicken audio und text direkt an OpenAI — mit deinem eigenen key",
+          "ist online gewählt, schickt rede audio und text direkt an OpenAI — für transkription, live-text und umschreiben, mit deinem eigenen key. nichts läuft dann stattdessen auf einer lokalen engine",
           "der key liegt nur in der macOS-keychain; es gibt keinen proxy und keinen zwischenspeicher auf unserer seite",
           "memory, vokabular, kontext aus der app und — wenn du es einschaltest — gespeicherte Mail-verläufe liegen lokal. nutzt ein modus sie beim online-umschreiben, gehen die passenden teile mit in die anfrage (der kontext ist auf 96.000 zeichen begrenzt)",
           "OpenAI-live-text (optional, standardmäßig aus) sendet audio schon beim sprechen. abbrechen stoppt das weitere senden — schon gesendetes audio lässt sich nicht zurückholen",
@@ -206,7 +207,7 @@ const de = {
           {
             to: "local",
             title: "lokale modelle",
-            desc: "Whisper, Apple Speech, Moonshine und llama.cpp lokal nutzen — dein diktat bleibt auf dem mac.",
+            desc: "Whisper, Apple Speech, Moonshine und llama.cpp unter lokal · sicher nutzen — dein diktat bleibt auf dem mac.",
           },
         ],
       },
@@ -223,7 +224,7 @@ const de = {
           },
           {
             h: "3 · verarbeitung wählen",
-            p: "entscheide dich im modelle-tab für einen weg: online (OpenAI) oder lokal · sicher (lokale spracherkennung + llama.cpp). die wahl gilt für alle umschreib-modi. „Diktat lokal“ bleibt immer auf deinem mac. welche lokale spracherkennung läuft — Whisper (standard), Apple Speech oder Moonshine —, wählst du in der karte „lokale spracherkennung“; die wahl allein lädt nichts.",
+            p: "entscheide dich im modelle-tab für einen weg: online oder lokal · sicher. beides schließt sich aus. online: spracherkennung, live-text und umschreiben laufen alle über OpenAI. lokal · sicher: alles läuft auf deinem mac (lokale spracherkennung + llama.cpp), nichts geht an OpenAI. die wahl gilt für alle umschreib-modi, auch eigene. der zusätzliche diktier-hotkey (fn + Shift + Ctrl, früher „Diktat lokal“) folgt dieser wahl wie jedes diktat — einen nur-lokal-hotkey gibt es nicht. welche lokale spracherkennung läuft — Whisper (standard), Apple Speech oder Moonshine —, wählst du unter lokal · sicher in der karte „lokale spracherkennung“; die wahl allein lädt nichts. gespeicherte einstellungen der anderen seite bleiben erhalten und wirken erst nach dem umschalten.",
           },
           {
             h: "4 · erster test",
@@ -257,11 +258,11 @@ const de = {
         blocks: [
           {
             h: "warum dein eigener key",
-            p: "rede hat kein hosted backend. die online-modi sprechen direkt mit OpenAI — abgerechnet über deinen eigenen key. ein ChatGPT-abo reicht dafür nicht, du brauchst einen platform-key.",
+            p: "rede hat kein hosted backend. ist online gewählt, sprechen spracherkennung, live-text und umschreiben direkt mit OpenAI — abgerechnet über deinen eigenen key. ein ChatGPT-abo reicht dafür nicht, du brauchst einen platform-key.",
           },
           {
             h: "wo du ihn herbekommst",
-            p: "auf platform.openai.com einloggen, unter „API keys“ einen neuen schlüssel erstellen und kopieren. in rede fügst du ihn im modelle-tab ein — er landet nur in der macOS-keychain.",
+            p: "auf platform.openai.com einloggen, unter „API keys“ einen neuen schlüssel erstellen und kopieren. in rede fügst du ihn im modelle-tab ein (das key-feld erscheint bei online) — er landet nur in der macOS-keychain.",
           },
           {
             h: "kosten",
@@ -273,11 +274,11 @@ const de = {
           },
           {
             h: "live-text beim sprechen (OpenAI)",
-            p: "unter modelle → online-extras kannst du live-text einschalten (standardmäßig aus). dann geht dein audio schon während du sprichst an OpenAI, und die pille zeigt den text mit: gesicherte wörter kräftig, noch änderbare leiser. eingefügt wird erst am ende, wie immer. klappt live mal nicht, transkribiert rede die aufnahme danach wie gewohnt. abbrechen stoppt das weitere senden — schon gesendetes audio lässt sich nicht zurückholen. im sicheren lokalmodus ist dieser OpenAI-live-text aus. live-text lokal — erkannt auf deinem mac, ohne OpenAI — ist ein eigener schalter und läuft auch im sicheren lokalmodus (siehe „lokale modelle“).",
+            p: "unter modelle → online-extras kannst du live-text einschalten (standardmäßig aus). dann geht dein audio schon während du sprichst an OpenAI, und die pille zeigt den text mit: gesicherte wörter kräftig, noch änderbare leiser. eingefügt wird erst am ende, wie immer. klappt live mal nicht, transkribiert rede die aufnahme danach wie gewohnt über OpenAI — nie auf einer lokalen engine. abbrechen stoppt das weitere senden — schon gesendetes audio lässt sich nicht zurückholen. die online-extras gibt es nur bei online; im sicheren lokalmodus ist dieser OpenAI-live-text aus. live-text lokal — erkannt auf deinem mac, ohne OpenAI — ist ein eigener schalter und gilt nur im sicheren lokalmodus (siehe „lokale modelle“).",
           },
           {
             h: "automatik: zweck erkennen",
-            p: "automatik (ebenfalls standardmäßig aus) erkennt, wofür dein diktat gedacht ist — mail, anweisung an eine KI oder etwas anderes — und passt das umschreiben daran an: bei einer mail gibt es klar gegliederte absätze, bei einem ki-prompt eine präzise anweisung. ton und emoji-einstellungen deines modus bleiben, und welcher modus läuft, ändert sich nie. einschalten: erst unter modelle → online-extras, dann pro modus „zweck automatisch erkennen“. das gibt es nur in modi mit umschreib-schritt, nie im reinen diktat. unter dem ergebnis steht kurz, was passiert ist.",
+            p: "automatik (ebenfalls standardmäßig aus) erkennt, wofür dein diktat gedacht ist — mail, anweisung an eine KI oder etwas anderes — und passt das umschreiben daran an: bei einer mail gibt es klar gegliederte absätze, bei einem ki-prompt eine präzise anweisung. ton und emoji-einstellungen deines modus bleiben, und welcher modus läuft, ändert sich nie. einschalten (nur bei online): erst unter modelle → online-extras, dann pro modus „zweck automatisch erkennen“. das gibt es nur in modi mit umschreib-schritt, nie im reinen diktat. unter dem ergebnis steht kurz, was passiert ist.",
           },
           {
             h: "automatik: was gesendet wird",
@@ -310,7 +311,7 @@ const de = {
         blocks: [
           {
             h: "lokale spracherkennung: drei wege",
-            p: "in der karte „lokale spracherkennung“ im modelle-tab wählst du, womit rede lokal transkribiert: Whisper (wie bisher, der standard), Apple Speech oder Moonshine · Deutsch. die wahl zu speichern lädt nichts, ändert dein Whisper-modell nicht und schaltet keinen live-schalter um. rede wechselt beim start weder die engine noch lädt es modelle; was du früher gewählt hast, bleibt.",
+            p: "alles auf dieser seite gilt nur, wenn im modelle-tab lokal · sicher gewählt ist. bei online läuft alles über OpenAI, und nichts läuft stattdessen lokal. in der karte „lokale spracherkennung“ (nur unter lokal · sicher sichtbar) wählst du, womit rede lokal transkribiert: Whisper (wie bisher, der standard), Apple Speech oder Moonshine · Deutsch. lokal · sicher ist verfügbar, sobald die gewählte engine bereit ist — ein Whisper-modell muss dafür nicht installiert sein. die wahl zu speichern lädt nichts, ändert dein Whisper-modell nicht und schaltet keinen live-schalter um. rede wechselt beim start weder die engine noch lädt es modelle; was du früher gewählt hast, bleibt — auch bei online gespeichert, aber ohne wirkung, bis du zu lokal · sicher wechselst.",
           },
           {
             h: "Whisper (standard)",
@@ -326,7 +327,7 @@ const de = {
           },
           {
             h: "live-text lokal",
-            p: "ein eigener schalter, standardmäßig aus: die pille zeigt dann schon beim sprechen den text, erkannt auf deinem mac von Apple Speech oder Moonshine. er läuft im normalen und im sicheren lokalmodus und sendet nichts — der OpenAI-live-text unter online-extras ist ein anderer schalter und bleibt im sicheren lokalmodus gesperrt. beide engines liefern deutschen text, aber nicht fehlerfrei: namen und e-mail-adressen kommen manchmal falsch an, prüf wichtige angaben. wir behaupten nicht, dass eine engine genauer oder schneller als Whisper ist.",
+            p: "ein eigener schalter, standardmäßig aus: die pille zeigt dann schon beim sprechen den text, erkannt auf deinem mac von Apple Speech oder Moonshine. er gilt nur im sicheren lokalmodus (bei online ist er nicht sichtbar, die gespeicherte stellung bleibt erhalten) und sendet nichts — der OpenAI-live-text unter online-extras ist das gegenstück für den online-weg und bleibt im sicheren lokalmodus gesperrt. beide engines liefern deutschen text, aber nicht fehlerfrei: namen und e-mail-adressen kommen manchmal falsch an, prüf wichtige angaben. wir behaupten nicht, dass eine engine genauer oder schneller als Whisper ist.",
           },
           {
             h: "wenn live nicht sauber endet",
@@ -369,15 +370,15 @@ const de = {
         },
         {
           h: "lokale verarbeitung",
-          p: "im sicheren lokalmodus gehen dein diktat-audio und -text nicht an OpenAI: die transkription läuft on-device mit Whisper, Apple Speech oder Moonshine — je nach deiner wahl —, umschreiben und embeddings über ein gebündeltes llama.cpp, das nur lokal (127.0.0.1) erreichbar ist. live-text lokal läuft dort ebenfalls auf deinem mac und sendet nichts; OpenAI-live-text und automatik sind ausgeschaltet. der modus „Diktat lokal“ transkribiert immer auf deinem mac. temporäre audiodateien löscht rede nach der verarbeitung oder beim abbrechen; das wird bei jedem lauf versucht, eine absolute garantie ist es nicht.",
+          p: "im sicheren lokalmodus gehen dein diktat-audio und -text nicht an OpenAI: die transkription läuft on-device mit Whisper, Apple Speech oder Moonshine — je nach deiner wahl —, umschreiben und embeddings über ein gebündeltes llama.cpp, das nur lokal (127.0.0.1) erreichbar ist. live-text lokal läuft nur dort auf deinem mac und sendet nichts; OpenAI-live-text und automatik sind ausgeschaltet und öffnen keine verbindung. online und lokal schließen sich aus: rede wechselt bei einem fehler nicht auf die andere seite. der zusätzliche diktier-hotkey (früher „Diktat lokal“) folgt derselben wahl wie jedes diktat; einen nur-lokal-hotkey gibt es nicht. temporäre audiodateien löscht rede nach der verarbeitung oder beim abbrechen; das wird bei jedem lauf versucht, eine absolute garantie ist es nicht.",
         },
         {
           h: "online-modi (OpenAI)",
-          p: "wenn du den online-weg nutzt, werden audio bzw. text direkt an OpenAI übermittelt und dort gemäß den bedingungen von OpenAI verarbeitet. die übertragung erfolgt mit deinem eigenen api-key. wir sind an dieser übertragung technisch nicht beteiligt. wie lange OpenAI anfragen aufbewahrt, steuert rede nicht — bitte beachte die datenschutzhinweise von OpenAI und die einstellungen deines OpenAI-kontos.",
+          p: "wenn du den online-weg nutzt, laufen spracherkennung, live-text und umschreiben ausschließlich über OpenAI: audio bzw. text werden direkt an OpenAI übermittelt und dort gemäß den bedingungen von OpenAI verarbeitet. die übertragung erfolgt mit deinem eigenen api-key. wir sind an dieser übertragung technisch nicht beteiligt. wie lange OpenAI anfragen aufbewahrt, steuert rede nicht — bitte beachte die datenschutzhinweise von OpenAI und die einstellungen deines OpenAI-kontos.",
         },
         {
           h: "optionale online-extras",
-          p: "OpenAI-live-text und automatik sind standardmäßig aus und im sicheren lokalmodus gesperrt. OpenAI-live-text überträgt mikrofon-audio schon, während du sprichst (zusammen mit der gewählten sprache und stichwörtern). abbrechen stoppt das weitere senden; bereits gesendetes audio lässt sich nicht zurückholen. klappt live-text nicht, kann die aufnahme danach wie gewohnt zur transkription gesendet werden. live-text lokal ist ein eigener schalter: er erkennt auf deinem mac und sendet nichts. automatik sendet zur zweckerkennung einen begrenzten ausschnitt: bis zu 2.000 zeichen diktat, 800 zeichen markierten text, 800 zeichen aus dem aktuellen feld (eigener schalter) und den app-namen (80 zeichen), insgesamt höchstens 4.000 zeichen. nicht gesendet werden screenshots, fenstertitel, dateiinhalte, inhalte aus passwortfeldern, der größere umschreib-kontext und mail-verläufe. bei unsicherem ergebnis, zeitüberschreitung (2,5 sekunden) oder fehler läuft der normale ablauf unverändert weiter.",
+          p: "OpenAI-live-text und automatik sind standardmäßig aus und im sicheren lokalmodus gesperrt. OpenAI-live-text überträgt mikrofon-audio schon, während du sprichst (zusammen mit der gewählten sprache und stichwörtern). abbrechen stoppt das weitere senden; bereits gesendetes audio lässt sich nicht zurückholen. klappt live-text nicht, kann die aufnahme danach wie gewohnt zur transkription an OpenAI gesendet werden. live-text lokal ist ein eigener schalter, der nur im sicheren lokalmodus gilt: er erkennt auf deinem mac und sendet nichts. automatik sendet zur zweckerkennung einen begrenzten ausschnitt: bis zu 2.000 zeichen diktat, 800 zeichen markierten text, 800 zeichen aus dem aktuellen feld (eigener schalter) und den app-namen (80 zeichen), insgesamt höchstens 4.000 zeichen. nicht gesendet werden screenshots, fenstertitel, dateiinhalte, inhalte aus passwortfeldern, der größere umschreib-kontext und mail-verläufe. bei unsicherem ergebnis, zeitüberschreitung (2,5 sekunden) oder fehler läuft der normale ablauf unverändert weiter.",
         },
         {
           h: "schlüssel & einstellungen",
@@ -458,14 +459,14 @@ const en = {
         accent: "var(--color-mode-diktat)",
         name: "Dictate",
         tagline: "voice in. text out.",
-        desc: "transcription via OpenAI. long thoughts land straight as clean text — and if you like, you can read along in the pill while you speak.",
+        desc: "transcription via the path you chose: online through OpenAI, on your mac under local · secure. long thoughts land straight as clean text — and if you like, you can read along in the pill while you speak.",
       },
       {
         key: "lokal",
         accent: "var(--color-mode-lokal)",
-        name: "Dictate local",
-        tagline: "local only. no server.",
-        desc: "on-device transcription — with Whisper or, if you choose them, Apple Speech or Moonshine. no audio leaves your mac — made for anything that should stay with you.",
+        name: "Extra dictate",
+        tagline: "another hotkey. same path.",
+        desc: "an additional dictation hotkey (fn + Shift + Ctrl), formerly called “Dictate local”. it works like Dictate and follows your global choice: online through OpenAI, on your mac with your chosen local engine under local · secure. there is no local-only hotkey — if nothing should go to OpenAI, set processing to local · secure. existing modes, hotkeys and names stay as they are.",
       },
       {
         key: "email",
@@ -502,7 +503,7 @@ const en = {
       {
         n: "02",
         title: "just talk",
-        desc: "the floating pill shows you it's listening. with live text (optional, online or local) you can read along as you speak. let go when you're done.",
+        desc: "the floating pill shows you it's listening. with live text (optional — from OpenAI online, on your mac under local · secure) you can read along as you speak. let go when you're done.",
       },
       {
         n: "03",
@@ -521,8 +522,9 @@ const en = {
         label: "local",
         title: "stays on your mac",
         points: [
-          "local transcription (Whisper, Apple Speech or Moonshine) and local rewriting + embeddings (bundled llama.cpp on 127.0.0.1) run fully on your mac",
-          "in secure local mode, dictation audio and text don't go to OpenAI. local live text keeps working there — OpenAI live text and automatik are off",
+          "under local · secure, local transcription (Whisper, Apple Speech or Moonshine) and local rewriting + embeddings (bundled llama.cpp on 127.0.0.1) run fully on your mac",
+          "in secure local mode, dictation audio and text don't go to OpenAI. live text runs locally there — OpenAI live text and automatik are off and open no connection",
+          "online and local are mutually exclusive: when something fails, rede never quietly falls back from local to OpenAI. saved settings for the other side are kept and only take effect after you switch",
           "in secure local mode, only the local model uses context, memory and stored mail threads",
           "rede only stores mail threads if you switch that on separately: private files on your mac, no expiry, until you move them to the trash",
           "no hosted rede backend, no account, no telemetry",
@@ -536,7 +538,7 @@ const en = {
         label: "online",
         title: "goes straight to OpenAI",
         points: [
-          "online modes send audio and text directly to OpenAI — with your own key",
+          "when online is selected, rede sends audio and text directly to OpenAI — for transcription, live text and rewriting, with your own key. nothing then runs on a local engine instead",
           "the key lives only in the macOS keychain; there's no proxy and no caching on our side",
           "memory, vocabulary, context from the app and — if you switch it on — stored mail threads live locally. if a mode uses them while rewriting online, the matching parts go along in the request (the context is capped at 96,000 characters)",
           "OpenAI live text (optional, off by default) sends audio while you speak. cancelling stops further sending — audio already sent can't be recalled",
@@ -629,7 +631,7 @@ const en = {
           {
             to: "local",
             title: "local models",
-            desc: "use Whisper, Apple Speech, Moonshine and llama.cpp locally — your dictation stays on the mac.",
+            desc: "use Whisper, Apple Speech, Moonshine and llama.cpp under local · secure — your dictation stays on the mac.",
           },
         ],
       },
@@ -646,7 +648,7 @@ const en = {
           },
           {
             h: "3 · choose processing",
-            p: "pick one path in the models tab: online (OpenAI) or local · secure (local speech recognition + llama.cpp). the choice applies to all rewrite modes. “Dictate local” always stays on your mac. which local speech recognition runs — Whisper (default), Apple Speech or Moonshine — you choose in the “lokale spracherkennung” card; choosing alone downloads nothing.",
+            p: "pick one path in the models tab: online or local · secure. the two are mutually exclusive. online: speech recognition, live text and rewriting all run through OpenAI. local · secure: everything runs on your mac (local speech recognition + llama.cpp) and nothing goes to OpenAI. the choice applies to all rewrite modes, custom ones included. the additional dictation hotkey (fn + Shift + Ctrl, formerly “Dictate local”) follows this choice like any other dictation — there is no local-only hotkey. which local speech recognition runs — Whisper (default), Apple Speech or Moonshine — you choose under local · secure in the “lokale spracherkennung” card; choosing alone downloads nothing. saved settings for the other side are kept and only take effect after you switch.",
           },
           {
             h: "4 · first test",
@@ -680,11 +682,11 @@ const en = {
         blocks: [
           {
             h: "why your own key",
-            p: "rede has no hosted backend. online modes talk to OpenAI directly — billed via your own key. a ChatGPT subscription isn't enough; you need a platform key.",
+            p: "rede has no hosted backend. when online is selected, speech recognition, live text and rewriting talk to OpenAI directly — billed via your own key. a ChatGPT subscription isn't enough; you need a platform key.",
           },
           {
             h: "where to get it",
-            p: "log in at platform.openai.com, create a new key under “API keys” and copy it. paste it into rede's models tab — it only ever lands in the macOS keychain.",
+            p: "log in at platform.openai.com, create a new key under “API keys” and copy it. paste it into rede's models tab (the key field appears when online is selected) — it only ever lands in the macOS keychain.",
           },
           {
             h: "cost",
@@ -696,11 +698,11 @@ const en = {
           },
           {
             h: "live text while you speak (OpenAI)",
-            p: "under models → online extras you can switch on live text (off by default). your audio then goes to OpenAI while you speak, and the pill shows the text as it comes: settled words in solid, still-changing ones quieter. the text is inserted at the end, as always. if live text doesn't work out, rede transcribes the recording afterwards as usual. cancelling stops further sending — audio already sent can't be recalled. in secure local mode this OpenAI live text is off. local live text — recognized on your mac, without OpenAI — is its own switch and also works in secure local mode (see “local models”).",
+            p: "under models → online extras you can switch on live text (off by default). your audio then goes to OpenAI while you speak, and the pill shows the text as it comes: settled words in solid, still-changing ones quieter. the text is inserted at the end, as always. if live text doesn't work out, rede transcribes the recording afterwards as usual through OpenAI — never on a local engine. cancelling stops further sending — audio already sent can't be recalled. the online extras exist only when online is selected; in secure local mode this OpenAI live text is off. local live text — recognized on your mac, without OpenAI — is its own switch and applies only in secure local mode (see “local models”).",
           },
           {
             h: "automatik: working out the purpose",
-            p: "automatik (also off by default) works out what your dictation is for — an email, an instruction for an AI, or something else — and adapts the rewrite: clearly paragraphed text for an email, a precise instruction for an AI prompt. your mode's tone and emoji settings stay as they are, and which mode runs never changes. to switch it on: first under models → online extras, then per mode with the “zweck automatisch erkennen” switch. it only exists in modes with a rewrite step, never in plain dictation. a short line under the result says what happened.",
+            p: "automatik (also off by default) works out what your dictation is for — an email, an instruction for an AI, or something else — and adapts the rewrite: clearly paragraphed text for an email, a precise instruction for an AI prompt. your mode's tone and emoji settings stay as they are, and which mode runs never changes. to switch it on (online only): first under models → online extras, then per mode with the “zweck automatisch erkennen” switch. it only exists in modes with a rewrite step, never in plain dictation. a short line under the result says what happened.",
           },
           {
             h: "automatik: what gets sent",
@@ -733,7 +735,7 @@ const en = {
         blocks: [
           {
             h: "local speech recognition: three ways",
-            p: "in the “lokale spracherkennung” card in the models tab you choose what rede transcribes with locally: Whisper (as before, the default), Apple Speech or Moonshine · Deutsch. saving the choice downloads nothing, doesn't change your Whisper model and flips no live switch. at launch rede neither switches the engine nor downloads models; whatever you chose earlier stays.",
+            p: "everything on this page applies only when local · secure is selected in the models tab. with online, everything goes through OpenAI and nothing runs locally instead. in the “lokale spracherkennung” card in the models tab (visible only under local · secure) you choose what rede transcribes with locally: Whisper (as before, the default), Apple Speech or Moonshine · Deutsch. local · secure is available as soon as the engine you chose is ready — a Whisper model doesn't have to be installed for that. saving the choice downloads nothing, doesn't change your Whisper model and flips no live switch. at launch rede neither switches the engine nor downloads models; whatever you chose earlier stays — while online is selected it is stored but has no effect until you switch to local · secure.",
           },
           {
             h: "Whisper (default)",
@@ -749,7 +751,7 @@ const en = {
           },
           {
             h: "local live text",
-            p: "its own switch, off by default: the pill then shows the text while you speak, recognized on your mac by Apple Speech or Moonshine. it works in normal and in secure local mode and sends nothing — the OpenAI live text under online extras is a different switch and stays blocked in secure local mode. both engines produce german text, but not flawlessly: names and email addresses sometimes come out wrong, so check important details. we don't claim that either engine is more accurate or faster than Whisper.",
+            p: "its own switch, off by default: the pill then shows the text while you speak, recognized on your mac by Apple Speech or Moonshine. it applies only in secure local mode (with online it isn't shown, and its saved position is kept) and sends nothing — the OpenAI live text under online extras is the counterpart for the online path and stays blocked in secure local mode. both engines produce german text, but not flawlessly: names and email addresses sometimes come out wrong, so check important details. we don't claim that either engine is more accurate or faster than Whisper.",
           },
           {
             h: "when live doesn't end cleanly",
@@ -792,15 +794,15 @@ const en = {
         },
         {
           h: "local processing",
-          p: "in secure local mode, your dictation audio and text don't go to OpenAI: transcription runs on-device with Whisper, Apple Speech or Moonshine — your choice —, rewriting and embeddings via a bundled llama.cpp reachable only locally (127.0.0.1). local live text also runs on your mac there and sends nothing; OpenAI live text and automatik are switched off. the “Dictate local” mode always transcribes on your mac. rede deletes temporary audio files after processing or on cancel; this is attempted on every run, but it is not an absolute guarantee.",
+          p: "in secure local mode, your dictation audio and text don't go to OpenAI: transcription runs on-device with Whisper, Apple Speech or Moonshine — your choice —, rewriting and embeddings via a bundled llama.cpp reachable only locally (127.0.0.1). local live text runs on your mac only there and sends nothing; OpenAI live text and automatik are switched off and open no connection. online and local are mutually exclusive: when something fails, rede does not switch to the other side. the additional dictation hotkey (formerly “Dictate local”) follows the same choice as any other dictation; there is no local-only hotkey. rede deletes temporary audio files after processing or on cancel; this is attempted on every run, but it is not an absolute guarantee.",
         },
         {
           h: "online modes (OpenAI)",
-          p: "when you use the online path, audio or text is sent directly to OpenAI and processed there under OpenAI's terms. the transfer uses your own api key. we are not technically involved in this transfer. how long OpenAI retains requests isn't something rede controls — please review OpenAI's privacy information and the settings of your OpenAI account.",
+          p: "when you use the online path, speech recognition, live text and rewriting run exclusively through OpenAI: audio or text is sent directly to OpenAI and processed there under OpenAI's terms. the transfer uses your own api key. we are not technically involved in this transfer. how long OpenAI retains requests isn't something rede controls — please review OpenAI's privacy information and the settings of your OpenAI account.",
         },
         {
           h: "optional online extras",
-          p: "OpenAI live text and automatik are off by default and blocked in secure local mode. OpenAI live text transmits microphone audio while you speak (together with the chosen language and keywords). cancelling stops further sending; audio already sent can't be recalled. if live text doesn't work out, the recording may be sent afterwards for transcription as usual. local live text is its own switch: it recognizes on your mac and sends nothing. to work out the purpose, automatik sends a bounded excerpt: up to 2,000 characters of dictation, 800 characters of selected text, 800 characters from the current field (its own switch) and the app name (80 characters), at most 4,000 characters in total. screenshots, window titles, file contents, content from password fields, the larger rewrite context and mail threads are not sent. on an unsure result, a timeout (2.5 seconds) or an error, the normal flow continues unchanged.",
+          p: "OpenAI live text and automatik are off by default and blocked in secure local mode. OpenAI live text transmits microphone audio while you speak (together with the chosen language and keywords). cancelling stops further sending; audio already sent can't be recalled. if live text doesn't work out, the recording may be sent to OpenAI afterwards for transcription as usual. local live text is its own switch that applies only in secure local mode: it recognizes on your mac and sends nothing. to work out the purpose, automatik sends a bounded excerpt: up to 2,000 characters of dictation, 800 characters of selected text, 800 characters from the current field (its own switch) and the app name (80 characters), at most 4,000 characters in total. screenshots, window titles, file contents, content from password fields, the larger rewrite context and mail threads are not sent. on an unsure result, a timeout (2.5 seconds) or an error, the normal flow continues unchanged.",
         },
         {
           h: "key & settings",

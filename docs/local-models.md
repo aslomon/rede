@@ -4,10 +4,20 @@ rede can run speech recognition and text rewriting entirely on your Mac. The app
 model file is fetched only after an action you take. This page covers the three local speech engines,
 local live text, and the local rewrite (GGUF) models.
 
+Everything on this page is used only when **verarbeitung** is set to **lokal · sicher**. Online or local
+is one exclusive choice: with **online** selected, all transcription, live text and rewriting go to
+OpenAI and nothing runs on a local engine in its place; with **lokal · sicher**, all of it runs on your
+Mac and nothing goes to OpenAI. Choices you saved for the side you are not using (your speech engine,
+the local live switch, the selected GGUF model) are kept and take effect only when you switch to that
+side.
+
 ## Local Speech Engines
 
-Open **Einstellungen > Modelle** and use the **lokale spracherkennung** card. It applies whenever rede
-transcribes locally: the **Diktat lokal** mode, or **verarbeitung** set to **lokal · sicher**.
+Set **verarbeitung** to **lokal · sicher**, then open **Einstellungen > Modelle** and use the **lokale
+spracherkennung** card. It applies to every transcription while **lokal · sicher** is selected,
+including the additional dictation shortcut (`fn + Shift + Ctrl`, formerly **Diktat lokal**). That
+shortcut follows the global choice like any other dictation; there is no local-only shortcut. With
+**online** selected the card is not shown and rede does not transcribe locally.
 
 | Engine | Requirements | Where the files come from | Size |
 | --- | --- | --- | --- |
@@ -28,6 +38,8 @@ How the choice behaves:
 - **prüfen** re-checks files that are already installed. It works offline and loads nothing.
 - **entfernen** (Moonshine) moves the files to the Trash; the space is freed when you empty it. macOS
   manages the Apple assets, so rede cannot remove them.
+- **lokal · sicher is available once your chosen engine is ready** — Apple Speech or Moonshine as well as
+  Whisper. You do not need a Whisper model installed for that; it only serves as the fallback below.
 - A row says what is missing and what happens meanwhile. If the chosen engine isn't ready, rede uses your
   installed Whisper model instead; without one it cannot transcribe locally.
 - After the files are in place, recognition itself needs no network.
@@ -37,9 +49,11 @@ How the choice behaves:
 **live-text lokal beim sprechen** is its own switch, off by default. With it on, the floating pill shows
 your words while you speak, recognized on your Mac by Apple Speech or Moonshine.
 
-- It works in normal and in secure local mode, and uploads nothing.
-- It is separate from the OpenAI live text under **online-extras**, which uses a remote service and stays
-  blocked in secure local mode.
+- It is available only with **lokal · sicher** selected, and it uploads nothing. With **online** selected
+  the switch is not shown and does nothing; its saved position is kept for when you switch back.
+- It is the local counterpart of the OpenAI live text under **online-extras**, which uses a remote
+  service, belongs to the online path only and opens no connection in secure local mode. Only the live
+  text of the side you selected can run.
 - If live finishes cleanly, rede reuses that text and skips the second transcription. "Cleanly" means the
   session ended completely, not that every word is right.
 - If live is incomplete or fails, rede does not trust the partial result and transcribes the recording
@@ -74,9 +88,9 @@ The app detects installed model folders that contain `AudioEncoder.mlmodelc`, `M
 
 ## Install From The App
 
-Open rede, go to **Einstellungen > Modelle**, choose a Whisper model and click **laden**. You can also pick **lokal · sicher** under **verarbeitung**; if Whisper is the chosen engine and its model is missing, rede starts the download and installs it into the local cache.
+Open rede, go to **Einstellungen > Modelle**, choose a Whisper model and click **laden**. Picking **lokal · sicher** under **verarbeitung** does not start a download; if Whisper is the chosen engine and its model is missing, use **laden** here as well to install it into the local cache.
 
-After the model is installed, the rede transcription workflow can run in local mode. Rewriting workflows run locally when a local llama.cpp (GGUF) model is selected and **lokal · sicher** is on; the choice between online and local processing is one global switch, not a per-mode setting. Download and manage GGUF rewrite models in the **Lokale Modelle** window (the link in the speech card is labelled **weitere modelle**; that window lists Whisper, GGUF rewrite models and embedding, not Apple Speech or Moonshine).
+After the model is installed, the rede transcription workflow can run in local mode. Rewriting workflows run locally when a local llama.cpp (GGUF) model is selected and **lokal · sicher** is on; the choice between online and local processing is one exclusive global switch, not a per-mode setting, and it covers every rewrite kind and every custom mode. If a step fails, rede stays on the side you chose; it never falls back from local to OpenAI or the other way round. Download and manage GGUF rewrite models in the **Lokale Modelle** window (under **lokal · sicher**, the link at the bottom of the **lokale transkription (Whisper)** card in **Einstellungen > Modelle** is labelled **weitere modelle**; that window lists Whisper, GGUF rewrite models and embedding, not Apple Speech or Moonshine).
 
 ## Optional Manual Install
 
@@ -156,7 +170,7 @@ How much text a local model sees at once is decided by the running server, not b
 ## Notes
 
 - First use can be slower because the model has to load and prewarm.
-- Local transcription avoids sending audio to OpenAI for the rede workflow, including local live text.
+- Local transcription avoids sending audio to OpenAI for the rede workflow, including local live text. It applies only with **lokal · sicher** selected; with **online** selected the same steps go to OpenAI instead.
 - Local rewriting and semantic writing-memory embeddings use the bundled llama.cpp runtime on this Mac (local servers on `localhost`).
 - The app supports local transcription (WhisperKit / Core ML, Apple Speech, Moonshine) and local rewriting (llama.cpp / GGUF).
 - Model downloads (Whisper and GGUF from Hugging Face, Moonshine from `download.moonshine.ai`, Apple's speech assets through macOS) run only after an action you take. Update checks run on their schedule unless you turn them off. None of it carries dictation content, and all of it also works in secure local mode.
