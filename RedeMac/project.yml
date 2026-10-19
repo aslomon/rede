@@ -89,6 +89,10 @@ targets:
         # so we point them at the real product name explicitly.
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/rede.app/Contents/MacOS/rede"
         BUNDLE_LOADER: "$(TEST_HOST)"
+        # Empty by default. The manual native pill preview (Tests/RecordingPillNativePreview.swift)
+        # only compiles when a build passes REDE_TEST_EXTRA_CONDITIONS=REDE_NATIVE_PREVIEW; unlike
+        # a global OTHER_SWIFT_FLAGS this reaches the test target alone, not the packages.
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) $(REDE_TEST_EXTRA_CONDITIONS)"
 
 schemes:
   RedeMac:

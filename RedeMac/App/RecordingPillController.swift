@@ -18,15 +18,12 @@ final class RecordingPillController {
   /// The hosting view inside the panel — kept so `positionPanel` reads its fitting size directly
   /// rather than guessing via `contentView.subviews.first`. Owned by the panel's contentView.
   private weak var hostingView: NSView?
-  private let model = RecordingPillModel()
+  let model = RecordingPillModel()
   private var levelTimer: Timer?
   /// True while the red cancel/error flash is playing, so the trailing `.idle` doesn't hide early.
   private var isFlashing = false
   private var flashTask: Task<Void, Never>?
   private var busyNoticeTask: Task<Void, Never>?
-
-  /// Distance below the top of the active screen's safe area (under the notch / menu bar).
-  private let topInset: CGFloat = 8
 
   init(appState: AppState) {
     self.appState = appState
@@ -82,6 +79,9 @@ final class RecordingPillController {
     isFlashing = true
     model.phase = .cancelled
     stopLevelTimer()
+    // The cancelled capsule is much smaller than the live card / waveform pill it replaces: re-fit
+    // and re-centre the panel instead of leaving it at the previous content size.
+    if let panel { positionPanelAfterLayout(panel) }
     flashTask?.cancel()
     flashTask = Task { @MainActor [weak self] in
       try? await Task.sleep(for: .milliseconds(550))
@@ -264,7 +264,7 @@ final class RecordingPillController {
     panel?.orderOut(nil)
   }
 
-  private func makePanel() -> NSPanel {
+  func makePanel() -> NSPanel {
     let hosting = NSHostingView(
       rootView: RecordingPillHostView(
         model: model,
@@ -305,7 +305,8 @@ final class RecordingPillController {
     panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
     panel.isFloatingPanel = true
     // No AppKit window shadow: it draws a rectangular box around the transparent panel. The
-    // capsule's own SwiftUI `.shadow` (shaped, with padding room) is the only shadow.
+    // capsule's own SwiftUI/Liquid Glass shadow is the only shadow; the margins in
+    // `RecordingPillPanelGeometry` keep it inside the panel bounds so it fades out softly.
     panel.hasShadow = false
     panel.hidesOnDeactivate = false
     panel.becomesKeyOnlyIfNeeded = true
@@ -321,22 +322,29 @@ final class RecordingPillController {
     }
     contentView.addSubview(hosting)
     hostingView = hosting
-    // Pin only leading+top and let the host's intrinsic size drive width/height (the panel is then
+    // Pin only centerX+top and let the host's intrinsic size drive width/height (the panel is then
     // sized to `hosting.fittingSize` in `positionPanel`). Pinning all four edges locked the width and
     // poisoned `fittingSize`, so the centering math used a stale width → the pill drifted off-center.
-    NSLayoutConstraint.activate([
-      hosting.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-      hosting.topAnchor.constraint(equalTo: contentView.topAnchor),
-    ])
+    // Centering (not leading) keeps the capsule on the panel's centre while the frame still has the
+    // previous content size.
+    RecordingPillPanelGeometry.pin(hosting, in: contentView)
 
     pillLogger.debug(
       "makePanel(): fitting=\(NSStringFromSize(fitting), privacy: .public) size=\(width)x\(height)")
     return panel
   }
 
-  /// Centers the pill horizontally on the active screen, just below the top safe-area inset
+  /// Re-fits the panel once SwiftUI has laid out the changed content (same 30 ms pattern as live).
+  private func positionPanelAfterLayout(_ panel: NSPanel) {
+    Task { @MainActor [weak self, weak panel] in
+      try? await Task.sleep(for: .milliseconds(30))
+      if let self, let panel { self.positionPanel(panel) }
+    }
+  }
+
+  /// Centers the pill horizontally on the active screen, just below the top of the visible frame
   /// (so it tucks under the notch / menu bar). Falls back to `NSScreen.main` geometry.
-  private func positionPanel(_ panel: NSPanel) {
+  func positionPanel(_ panel: NSPanel) {
     panel.layoutIfNeeded()
     // Force the SwiftUI subtree to re-measure so `fittingSize` reflects the CURRENT content (e.g.
     // after switching to the wide `.failed`/`.copyOnly` cards), not a stale size.
@@ -345,24 +353,19 @@ final class RecordingPillController {
       hostingView?.fittingSize
       ?? panel.contentView?.fittingSize
       ?? NSSize(width: 160, height: 44)
-    let width = max(fitting.width, 160)
-    let height = max(fitting.height, 44)
 
     // `panel.screen` is nil until first ordered in; fall back to main / first screen.
     let screen = panel.screen ?? NSScreen.main ?? NSScreen.screens.first
     guard let screen else {
       pillLogger.error("positionPanel(): no screen available")
-      panel.setContentSize(NSSize(width: width, height: height))
+      panel.setContentSize(RecordingPillPanelGeometry.frame(contentSize: fitting, in: .zero).size)
       return
     }
-    let visible = screen.visibleFrame
 
     // visibleFrame.maxY already sits just below the menu bar (and the taller notch menu bar on
-    // notched displays), so anchoring `topInset` below it tucks the pill under the notch area.
-    let originX = visible.midX - (width / 2)
-    let originY = visible.maxY - height - topInset
-
-    panel.setFrame(NSRect(x: originX, y: originY, width: width, height: height), display: true)
+    // notched displays); the geometry hangs the panel from it so the capsule tucks under that area.
+    let frame = RecordingPillPanelGeometry.frame(contentSize: fitting, in: screen.visibleFrame)
+    panel.setFrame(frame, display: true)
     pillLogger.debug(
       "positionPanel(): frame=\(NSStringFromRect(panel.frame), privacy: .public)")
   }
@@ -469,9 +472,9 @@ private struct RecordingPillHostView: View {
       onCopyVariant: onCopyVariant,
       onDismiss: onDismiss
     )
-    // Margin around the capsule so its soft `.shadow` (radius 8) is never clipped by the panel
-    // edge into a hard rectangle.
-    .padding(12)
+    // Transparent margin around the capsule/card, sized from the shadow tokens, so the soft shadow
+    // fades out inside the panel instead of being cut into a hard rectangle by its edge.
+    .padding(RecordingPillPanelGeometry.margins)
   }
 }
 
