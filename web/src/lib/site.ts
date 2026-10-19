@@ -1,6 +1,7 @@
 /**
  * Central site configuration for the rede marketing site.
- * Download points at the notarized .dmg published via GitHub Releases.
+ * Download points at the GitHub Releases page: the app ships as a .zip signed with a
+ * stable local identity (not notarized), and update delivery stays on GitHub Releases.
  */
 
 export const site = {
@@ -9,12 +10,12 @@ export const site = {
   url: "https://aslomon.github.io/rede",
   /** GitHub repository (source + releases). */
   github: "https://github.com/aslomon/rede",
-  /** Latest release page — the download button links here until a fixed asset URL exists. */
+  /** Latest release page — the download button links here because asset names carry the version. */
   releases: "https://github.com/aslomon/rede/releases/latest",
-  /** Direct .dmg asset (fill in once a release asset name is fixed). */
+  /** Download target: the latest release page lists the signed .zip, release.json and appcast.xml. */
   download: "https://github.com/aslomon/rede/releases/latest",
-  /** Sparkle auto-update feed (mirrors Info.plist SUFeedURL). */
-  appcast: "https://aslomon.github.io/rede/appcast.xml",
+  /** Sparkle auto-update feed (mirrors Info.plist SUFeedURL). Served by GitHub Releases, not by Pages. */
+  appcast: "https://github.com/aslomon/rede/releases/latest/download/appcast.xml",
   /** Minimum supported macOS version shown in the UI. */
   minMacOS: "macOS 14",
   license: "MIT",
