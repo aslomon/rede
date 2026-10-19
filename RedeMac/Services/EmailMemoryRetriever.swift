@@ -19,10 +19,12 @@ enum EmailMemoryRetriever {
     queryEmbedding: [Double],
     records: [EmailSemanticMemoryRecord],
     limit: Int,
-    minScore: Double
+    minScore: Double,
+    embeddingModel: String? = nil
   ) -> [EmailMemoryMatch] {
     guard limit > 0 else { return [] }
     return records
+      .filter { embeddingModel == nil || $0.embeddingModel == embeddingModel }
       .map { record in
         EmailMemoryMatch(
           record: record,

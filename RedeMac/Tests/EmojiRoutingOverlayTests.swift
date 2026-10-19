@@ -29,7 +29,7 @@ final class EmojiRoutingOverlayTests: XCTestCase {
       cleanedRawText: "hallo zusammen wir treffen uns morgen", recordingDuration: 4,
       mode: .emojiText, backend: .remote, rewrite: rewrite, provider: provider,
       rewriteTerms: ["Anna"], purpose: purpose)
-    let base = LLMService.emojiSystemPrompt(rewrite, customTerms: ["Anna"])
+    let base = LLMService.emojiSystemPrompt(rewrite, customTerms: ["Anna"], forActualRewrite: true)
     return (base, provider.systemPrompts)
   }
 

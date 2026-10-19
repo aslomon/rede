@@ -10,9 +10,7 @@ enum SelectionContextService {
   // DR-4: cursor-relatives Fenster statt ganzes Feld — kleineres Budget aus Datenschutzgründen.
   static let maxSurroundingChars = 600
   static let maxAutomaticFieldContextChars = 2_000
-  static let maxAutomaticWindowContextChars = 8_000
-  private static let maxWindowTraversalNodes = 500
-  private static let maxWindowTraversalDepth = 12
+  nonisolated static let maxAutomaticWindowContextChars = 128_000
 
   /// Captures the current selection synchronously. Call while the target app is still frontmost.
   static func capture() -> SelectionContext? {
@@ -41,16 +39,13 @@ enum SelectionContextService {
     let fullText = copyString(focused, kAXValueAttribute)
     let selectedRange = copySelectedRange(focused)
 
-    let selectedText = clamp(selected, to: maxSelectedChars)
     // DR-4: nur ein Fenster um den Cursor/die Auswahl senden, nicht das ganze Feld.
     let surroundingText = surroundingWindow(
       fullText: fullText, selectedRange: selectedRange, maxChars: maxSurroundingChars)
 
-    let context = SelectionContext(
-      selectedText: selectedText,
-      surroundingText: selectedText.isEmpty ? surroundingText : "",
-      appBundleID: appBundleID
-    )
+    let context = SelectionRewriteContext.capture(
+      selectedText: selected, surroundingText: surroundingText,
+      appBundleID: appBundleID, limit: maxSelectedChars)
     return context.isEmpty ? nil : context
   }
 
@@ -108,23 +103,30 @@ enum SelectionContextService {
     appName: String?,
     windowTitle: String?
   ) -> AutomaticRewriteContext? {
+    AXUIElementSetMessagingTimeout(focused, 0.1)
+    let role = copyString(focused, kAXRoleAttribute).lowercased()
+    guard isAutomaticContentRole(role) else { return nil }
     let fullText = copyString(focused, kAXValueAttribute)
     let selectedRange = copySelectedRange(focused)
-    let windowText = window.map { automaticWindowText($0, maxChars: maxAutomaticWindowContextChars) } ?? ""
-    let text = automaticWindowContext(
-      focusedFieldText: fullText,
-      selectedRange: selectedRange,
-      windowText: windowText,
-      maxChars: maxAutomaticWindowContextChars
-    )
+    // Stage A remains the original small field snapshot used by routing. Broader accessible
+    // context is resolved ONLY by the rewrite worker, never by the Decisions payload.
+    let text = automaticFieldContextWindow(fullText: fullText, selectedRange: selectedRange)
+    let fullField = String(fullText.prefix(128_000))
+    var context = AutomaticRewriteContext(
+      text: text, appBundleID: appBundleID, appName: appName, windowTitle: windowTitle,
+      coverage: ContextCoverage(source: .focusedFieldOnly, charsRead: fullText.count,
+        charsKept: fullField.count, omittedChars: max(0, fullText.count - fullField.count)),
+      segments: fullField.isEmpty ? [] : [.init(text: fullField)])
+    if let window {
+      context.prefetch = AutomaticContextPrefetch.start(window: window, focused: focused, initial: context)
+    }
+    return context.isEmpty && context.prefetch == nil ? nil : context
+  }
 
-    let context = AutomaticRewriteContext(
-      text: text,
-      appBundleID: appBundleID,
-      appName: appName,
-      windowTitle: windowTitle
-    )
-    return context.isEmpty ? nil : context
+  /// Generic single-line controls include browser addresses, searches and inbox filters. Only
+  /// a multiline editor is safe without a dedicated current-message source adapter.
+  nonisolated static func isAutomaticContentRole(_ role: String) -> Bool {
+    role.lowercased() == "axtextarea"
   }
 
   // MARK: - Windowing (testbar, rein)
@@ -187,134 +189,9 @@ enum SelectionContextService {
     windowText: String,
     maxChars: Int = maxAutomaticWindowContextChars
   ) -> String {
-    let focusedContext = automaticFieldContextWindow(
-      fullText: focusedFieldText,
-      selectedRange: selectedRange,
-      maxChars: maxAutomaticFieldContextChars
-    )
-    return mergeContextParts([focusedContext, windowText], maxChars: maxChars)
-  }
-
-  // MARK: - Focused window scan
-
-  private static func automaticWindowText(_ window: AXUIElement, maxChars: Int) -> String {
-    var result: [String] = []
-    var visited = Set<UInt>()
-    var queue: [(element: AXUIElement, depth: Int)] = [(window, 0)]
-    var index = 0
-
-    while index < queue.count,
-      index < maxWindowTraversalNodes,
-      joinedCount(result) < maxChars
-    {
-      let item = queue[index]
-      index += 1
-
-      let identity = UInt(CFHash(item.element))
-      guard !visited.contains(identity) else { continue }
-      visited.insert(identity)
-
-      guard !isSecureElement(item.element) else { continue }
-
-      if let text = readableText(from: item.element) {
-        appendDistinct(text, to: &result)
-      }
-
-      guard item.depth < maxWindowTraversalDepth else { continue }
-      for child in children(of: item.element) {
-        queue.append((child, item.depth + 1))
-      }
-    }
-
-    return clamp(result.joined(separator: "\n"), to: maxChars)
-  }
-
-  private static func readableText(from element: AXUIElement) -> String? {
-    let role = copyString(element, kAXRoleAttribute).lowercased()
-    guard isReadableRole(role) else { return nil }
-
-    for attribute in [
-      kAXValueAttribute,
-      kAXTitleAttribute,
-      kAXDescriptionAttribute,
-      kAXHelpAttribute,
-    ] {
-      let text = copyString(element, attribute)
-      if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-        return text
-      }
-    }
-    return nil
-  }
-
-  private static func isReadableRole(_ role: String) -> Bool {
-    role.contains("statictext")
-      || role.contains("textfield")
-      || role.contains("textarea")
-      || role.contains("webarea")
-      || role.contains("group")
-      || role.contains("scrollarea")
-      || role.contains("outline")
-      || role.contains("row")
-      || role.contains("cell")
-      || role.contains("heading")
-      || role.contains("link")
-  }
-
-  private static func isSecureElement(_ element: AXUIElement) -> Bool {
-    let role = copyString(element, kAXRoleAttribute)
-    let subrole = copyString(element, kAXSubroleAttribute)
-    return PasteContextAXReader.isSecureFieldRole(role: role, subrole: subrole)
-  }
-
-  // MARK: - Context merge
-
-  private static func mergeContextParts(_ parts: [String], maxChars: Int) -> String {
-    var result: [String] = []
-    for part in parts {
-      appendDistinct(part, to: &result)
-    }
-    return clamp(result.joined(separator: "\n\n"), to: maxChars)
-  }
-
-  private static func appendDistinct(_ text: String, to result: inout [String]) {
-    let cleaned = normalizedContextText(text)
-    guard !cleaned.isEmpty else { return }
-
-    if result.contains(where: { existing in
-      let normalizedExisting = normalizedForComparison(existing)
-      let normalizedCleaned = normalizedForComparison(cleaned)
-      return normalizedExisting == normalizedCleaned
-        || normalizedExisting.contains(normalizedCleaned)
-        || normalizedCleaned.contains(normalizedExisting)
-    }) {
-      return
-    }
-
-    result.removeAll { existing in
-      normalizedForComparison(cleaned).contains(normalizedForComparison(existing))
-    }
-    result.append(cleaned)
-  }
-
-  private static func normalizedContextText(_ text: String) -> String {
-    text
-      .components(separatedBy: .newlines)
-      .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-      .filter { !$0.isEmpty }
-      .joined(separator: "\n")
-  }
-
-  private static func normalizedForComparison(_ text: String) -> String {
-    text
-      .components(separatedBy: .whitespacesAndNewlines)
-      .filter { !$0.isEmpty }
-      .joined(separator: " ")
-      .lowercased()
-  }
-
-  private static func joinedCount(_ values: [String]) -> Int {
-    values.reduce(0) { $0 + $1.count }
+    let focusedContext = focusedFieldText.count <= maxChars ? focusedFieldText
+      : automaticFieldContextWindow(fullText: focusedFieldText, selectedRange: selectedRange, maxChars: maxChars)
+    return ContextTextMerge.merge([focusedContext, windowText], limit: maxChars)
   }
 
   // MARK: - AX helpers

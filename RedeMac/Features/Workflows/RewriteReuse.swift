@@ -29,14 +29,14 @@ enum RewriteReuse {
   ) -> String {
     switch kind {
     case .transcribeThenEmoji:
-      return LLMService.emojiSystemPrompt(rewrite, customTerms: customTerms)
+      return LLMService.emojiSystemPrompt(rewrite, customTerms: customTerms, forActualRewrite: true)
     case .transcribeThenRewrite, .transcribeOnly:
       return LLMService.rewriteSystemPrompt(
         rewrite,
         customTerms: customTerms,
         selection: nil,
         memory: memory,
-        userIdentity: userIdentity
+        userIdentity: userIdentity, forActualRewrite: true
       )
     }
   }

@@ -41,7 +41,10 @@ enum LLMService {
     automaticContext: AutomaticRewriteContext? = nil,
     memory: MemoryContext? = nil,
     userIdentity: UserIdentityContext? = nil,
-    emailMemory: EmailSemanticMemoryContext? = nil
+    emailMemory: EmailSemanticMemoryContext? = nil,
+    dictatedText: String = "",
+    contextBudget: RewriteContextBudget = .cloud(),
+    forActualRewrite: Bool = false
   ) -> String {
     var prompt: String
 
@@ -69,19 +72,11 @@ enum LLMService {
       prompt += block
     }
 
-    if let emailMemory, let block = semanticEmailMemoryBlock(emailMemory) {
-      prompt += block
-    }
-
-    if rewrite.useAutomaticFieldContext,
-      let block = automaticContextBlock(automaticContext)
-    {
-      prompt += block
-    }
-
-    if let block = selectionContextBlock(for: rewrite.replyContextMode, selection: selection) {
-      prompt += block
-    }
+    if forActualRewrite { prompt += RewriteGrounding.fidelity }
+    prompt = RewritePromptContext.append(
+      to: prompt, input: .init(
+        rewrite: rewrite, selection: selection, automaticContext: automaticContext,
+        emailMemory: emailMemory, dictatedText: dictatedText, budget: contextBudget))
 
     return prompt
   }
@@ -102,26 +97,7 @@ enum LLMService {
   }
 
   static func semanticEmailMemoryBlock(_ context: EmailSemanticMemoryContext) -> String? {
-    guard !context.isEmpty else { return nil }
-    let matches = Array(context.matches.prefix(context.level.retrievalLimit))
-    guard !matches.isEmpty else { return nil }
-
-    var lines = ["\n\n[Ähnliche frühere E-Mails – nur Hintergrund, nicht abschreiben]"]
-    for (index, match) in matches.enumerated() {
-      let record = match.record
-      lines.append("Beispiel \(index + 1) · Score \(String(format: "%.2f", match.score))")
-      if let appName = trimmed(record.appName) {
-        lines.append("App: \(appName)")
-      }
-      if let windowTitle = trimmed(record.windowTitle) {
-        lines.append("Kontext: \(windowTitle)")
-      }
-      lines.append(record.finalText.trimmingCharacters(in: .whitespacesAndNewlines))
-    }
-    lines.append(
-      "Nutze diese Beispiele nur, um Ton, wiederkehrende Hintergrunddetails und Schreibweise besser zu treffen. Übernimm keine Fakten, Zusagen, Termine oder Namen, wenn sie in meiner aktuellen Diktat-Nachricht nicht bestätigt werden."
-    )
-    return lines.joined(separator: "\n")
+    EmailMemoryPrompt.render(context)
   }
 
   // MARK: - Memory context block (Phase 4b)
@@ -147,37 +123,16 @@ enum LLMService {
 
   static func automaticContextBlock(_ context: AutomaticRewriteContext?) -> String? {
     guard let context, !context.isEmpty else { return nil }
-    let trimmed = context.text.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !trimmed.isEmpty else { return nil }
-
-    var metadata: [String] = []
-    if let appName = context.appName?.trimmingCharacters(in: .whitespacesAndNewlines),
-      !appName.isEmpty
-    {
-      metadata.append("App: \(appName)")
-    }
-    if let windowTitle = context.windowTitle?.trimmingCharacters(in: .whitespacesAndNewlines),
-      !windowTitle.isEmpty
-    {
-      metadata.append("Fenster: \(windowTitle)")
-    }
-
-    let metadataLine = metadata.isEmpty ? "" : "\n\(metadata.joined(separator: " · "))"
-    return """
-
-
-      --- Aktueller Arbeitskontext aus dem fokussierten Fenster ---\(metadataLine)
-      \(trimmed)
-      --- Ende Arbeitskontext ---
-      Nutze den obigen Arbeitskontext nur, um die diktierte Nachricht passend fortzusetzen oder \
-      darauf zu antworten. Übernimm daraus keine neuen Fakten, Zusagen oder Namen, wenn ich sie in \
-      meiner Diktat-Nachricht nicht bestätige.
-      """
+    return RewriteContextAssembler.assemble(
+      text: RewriteGrounding.sourceDescription(context) + RewriteGrounding.contextText(context),
+      dictatedText: "", budget: .cloud(), basePrompt: "").text
   }
 
   // MARK: - Emoji prompt
 
-  static func emojiSystemPrompt(_ rewrite: RewriteConfig, customTerms: [String] = []) -> String {
+  static func emojiSystemPrompt(
+    _ rewrite: RewriteConfig, customTerms: [String] = [], forActualRewrite: Bool = false
+  ) -> String {
     let densityInstruction: String
     switch rewrite.emojiDensity {
     case .wenig:
@@ -199,6 +154,7 @@ enum LLMService {
         "\n\nWichtig: Diese Eigennamen und Fachbegriffe müssen exakt so geschrieben werden: \(customTerms.joined(separator: ", "))"
     }
 
+    if forActualRewrite { prompt += RewriteGrounding.fidelity }
     return prompt
   }
 
@@ -230,54 +186,6 @@ enum LLMService {
       return nil
     }
     return trimmed
-  }
-
-  private static func selectionContextBlock(
-    for mode: ReplyContextMode,
-    selection: SelectionContext?
-  ) -> String? {
-    guard mode != .off, let selection, !selection.isEmpty else { return nil }
-
-    switch mode {
-    case .off:
-      return nil
-    case .replyUsingContext:
-      // Reply may use the selection or, failing that, the surrounding text as context.
-      let source =
-        selection.selectedText.isEmpty ? selection.surroundingText : selection.selectedText
-      let trimmed = source.trimmingCharacters(in: .whitespacesAndNewlines)
-      guard !trimmed.isEmpty else { return nil }
-      return replyBlock(trimmed)
-    case .editSelection:
-      // Editing requires a real selection — never silently rewrite the whole field.
-      let trimmed = selection.selectedText.trimmingCharacters(in: .whitespacesAndNewlines)
-      guard !trimmed.isEmpty else { return nil }
-      return editBlock(trimmed)
-    }
-  }
-
-  private static func replyBlock(_ trimmed: String) -> String {
-    """
-
-
-    --- Markierter Text aus der aktuellen App (Kontext) ---
-    \(trimmed)
-    --- Ende ---
-    Der obige Text ist der Kontext, auf den ich mich beziehe. Formuliere meine diktierte \
-    Nachricht als passende, in sich geschlossene Antwort darauf. Wiederhole den Originaltext nicht wörtlich.
-    """
-  }
-
-  private static func editBlock(_ trimmed: String) -> String {
-    """
-
-
-    --- Zu bearbeitender Text ---
-    \(trimmed)
-    --- Ende ---
-    Wende meine diktierten Änderungen auf den obigen Text an und gib NUR die überarbeitete \
-    Fassung dieses Textes zurück.
-    """
   }
 
 }

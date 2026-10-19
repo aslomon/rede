@@ -41,7 +41,7 @@ final class ArchiveReuseTests: XCTestCase {
     let rewrite = ModeConfig.default(for: .emojiText).rewrite
     let prompt = RewriteReuse.systemPrompt(
       kind: .transcribeThenEmoji, rewrite: rewrite, customTerms: [], memory: nil)
-    XCTAssertEqual(prompt, LLMService.emojiSystemPrompt(rewrite, customTerms: []))
+    XCTAssertEqual(prompt, LLMService.emojiSystemPrompt(rewrite, customTerms: [], forActualRewrite: true))
     // Emoji prompt talks about emojis; the improver prompt talks about "Lektor".
     XCTAssertTrue(prompt.lowercased().contains("emoji"))
     XCTAssertFalse(prompt.contains("Lektor"))
@@ -54,7 +54,7 @@ final class ArchiveReuseTests: XCTestCase {
     let prompt = RewriteReuse.systemPrompt(
       kind: .transcribeThenEmoji, rewrite: rewrite, customTerms: [], memory: nil)
 
-    XCTAssertEqual(prompt, "Schreibe als Social-Post mit klarer Hook.")
+    XCTAssertEqual(prompt, "Schreibe als Social-Post mit klarer Hook." + RewriteGrounding.fidelity)
   }
 
   func testRewriteSlotUsesImproverPromptWithNilSelection() {
@@ -63,7 +63,7 @@ final class ArchiveReuseTests: XCTestCase {
       kind: .transcribeThenRewrite, rewrite: rewrite, customTerms: [], memory: nil)
     XCTAssertEqual(
       prompt,
-      LLMService.rewriteSystemPrompt(rewrite, customTerms: [], selection: nil, memory: nil))
+      LLMService.rewriteSystemPrompt(rewrite, customTerms: [], selection: nil, memory: nil, forActualRewrite: true))
     // The curated email prompt carries through.
     XCTAssertTrue(prompt.contains("email"))
   }
