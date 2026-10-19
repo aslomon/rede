@@ -36,6 +36,11 @@ enum AppSupportPaths {
     archiveDirectoryURL.appendingPathComponent("semantic-email-memory.json")
   }
 
+  /// Explicit opt-in permanent raw Mail threads, separate from generated writing examples.
+  static var mailMemoryDirectoryURL: URL {
+    appSupportDirectoryURL.appendingPathComponent("mail-memory/v1", isDirectory: true)
+  }
+
   /// On-device "Office Memory" context log (MEM-1). Metadata only — no dictated text. 0600, opt-in.
   static var contextLogURL: URL {
     archiveDirectoryURL.appendingPathComponent("context-log.json")
