@@ -7,25 +7,25 @@ final class EmailMemoryPromptTests: XCTestCase {
     let block = try XCTUnwrap(
       LLMService.semanticEmailMemoryBlock(makeContext(level: .light, count: 4))
     )
-    XCTAssertTrue(block.contains("Beispiel 1"))
-    XCTAssertFalse(block.contains("Beispiel 2"))
-    XCTAssertTrue(block.contains("Übernimm keine Fakten"))
+    XCTAssertTrue(block.contains("Example 1"))
+    XCTAssertFalse(block.contains("Example 2"))
+    XCTAssertTrue(block.contains("secondary background"))
   }
 
   func testSemanticEmailMemoryBlockUsesMediumBudget() throws {
     let block = try XCTUnwrap(
       LLMService.semanticEmailMemoryBlock(makeContext(level: .medium, count: 4))
     )
-    XCTAssertTrue(block.contains("Beispiel 1"))
-    XCTAssertTrue(block.contains("Beispiel 2"))
-    XCTAssertFalse(block.contains("Beispiel 3"))
+    XCTAssertTrue(block.contains("Example 1"))
+    XCTAssertTrue(block.contains("Example 2"))
+    XCTAssertFalse(block.contains("Example 3"))
   }
 
   func testSemanticEmailMemoryBlockUsesStrongBudget() throws {
     let block = try XCTUnwrap(
       LLMService.semanticEmailMemoryBlock(makeContext(level: .strong, count: 4))
     )
-    XCTAssertTrue(block.contains("Beispiel 4"))
+    XCTAssertTrue(block.contains("Example 4"))
   }
 
   func testRewritePromptInjectsSemanticEmailMemoryAfterVocabulary() {
@@ -38,7 +38,7 @@ final class EmailMemoryPromptTests: XCTestCase {
     )
 
     let vocabularyRange = prompt.range(of: "[Persönliches Vokabular")
-    let emailRange = prompt.range(of: "[Ähnliche frühere E-Mails")
+    let emailRange = prompt.range(of: "[Previous generated emails")
     XCTAssertNotNil(vocabularyRange)
     XCTAssertNotNil(emailRange)
     XCTAssertLessThan(vocabularyRange?.lowerBound ?? prompt.endIndex, emailRange?.lowerBound ?? prompt.startIndex)

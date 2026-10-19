@@ -40,6 +40,7 @@ final class DampfAblassenWorkflow: Workflow {
   var onRoutingNote: ((PurposeRoutingNote?) -> Void)?
   private let runs = WorkflowRunTracker()
   private let transcriptionOverride: WorkflowTranscriptionOverride?
+  private let localContextTokenLimit: Int
 
   init(
     rewrite: RewriteConfig,
@@ -56,7 +57,8 @@ final class DampfAblassenWorkflow: Workflow {
     userIdentity: UserIdentityContext? = nil,
     remote: WorkflowRemoteContext = WorkflowRemoteContext(),
     routing: PurposeRoutingPlan? = nil,
-    transcriptionOverride: WorkflowTranscriptionOverride? = nil
+    transcriptionOverride: WorkflowTranscriptionOverride? = nil,
+    localContextTokenLimit: Int = 4096
   ) {
     self.rewrite = rewrite
     self.provider = provider
@@ -73,6 +75,7 @@ final class DampfAblassenWorkflow: Workflow {
     self.remote = remote
     self.routing = routing
     self.transcriptionOverride = transcriptionOverride
+    self.localContextTokenLimit = localContextTokenLimit
   }
 
   // MARK: - Recording State
@@ -121,6 +124,7 @@ final class DampfAblassenWorkflow: Workflow {
       processRecording(totalStartedAt: stopStartedAt)
     } else {
       processingTask?.cancel()
+      automaticContext?.prefetch?.cancel()
       remote.live?.cancel()
       runs.invalidate()
       phase = .idle
@@ -129,6 +133,7 @@ final class DampfAblassenWorkflow: Workflow {
 
   func reset() {
     processingTask?.cancel()
+    automaticContext?.prefetch?.cancel()
     remote.live?.cancel()
     runs.invalidate()
     if recorder.isRecording {
@@ -166,6 +171,7 @@ final class DampfAblassenWorkflow: Workflow {
     let isRemoteAllowed = remote.isRemoteAllowed
     let liveSession = remote.live
     let routingPlan = routing
+    let contextTokenLimit = localContextTokenLimit
     let injected = transcriptionOverride
     let runID = runs.begin()
     processingTask = Task(priority: .userInitiated) {
@@ -199,15 +205,15 @@ final class DampfAblassenWorkflow: Workflow {
         // reset/new start must not touch phase, output or archive of the current run.
         try Task.checkCancellation()
         guard runs.isCurrent(runID) else { return }
-        guard
-          !TranscriptionQualityService.isLikelyArtifact(
-            transcription.cleanedText, recordingDuration: recordingDuration)
-        else {
-          phase = .error(TranscriptionQualityService.noSpeechMessage)
-          return
-        }
+        try WorkflowContextPreparation.validate(transcription.cleanedText, duration: recordingDuration)
 
         phase = .running("wird umformuliert …")
+        let resolvedContext = await automaticRewriteContext?.resolved()
+        try Task.checkCancellation()
+        guard runs.isCurrent(runID) else { return }
+        let contextBudget = WorkflowContextPreparation.budget(
+          provider: rewriteProvider, config: rewriteConfig,
+          dictatedText: transcription.cleanedText, localLimit: contextTokenLimit)
         // Automatik: one bounded decision. Cancel is terminal; any fallback continues unchanged.
         let routed = await PurposeRoutingStep.run(
           plan: routingPlan, dictatedText: transcription.cleanedText)
@@ -224,10 +230,10 @@ final class DampfAblassenWorkflow: Workflow {
             rewrite: rewriteConfig,
             provider: rewriteProvider,
             rewriteTerms: rewritePromptTerms,
-            automaticContext: automaticRewriteContext,
+            automaticContext: resolvedContext,
             memoryContext: personalMemoryContext,
             userIdentity: identityContext,
-            purpose: routedPurpose
+            purpose: routedPurpose, contextBudget: contextBudget
           )
         }
         let result = try await withTaskCancellationHandler {

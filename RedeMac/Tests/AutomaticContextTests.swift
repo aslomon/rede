@@ -37,10 +37,10 @@ final class AutomaticContextTests: XCTestCase {
       memory: nil
     )
 
-    XCTAssertTrue(prompt.contains("Aktueller Arbeitskontext"))
+    XCTAssertTrue(prompt.contains("Accessible window source="))
     XCTAssertTrue(prompt.contains("Previous email says the invoice is missing."))
-    XCTAssertTrue(prompt.contains("Mail"))
-    XCTAssertTrue(prompt.contains("Invoice thread"))
+    XCTAssertTrue(prompt.contains("accessible"))
+    XCTAssertFalse(prompt.contains("complete email thread was captured"))
   }
 
   func testAutomaticFieldContextIsIgnoredWhenDisabled() {
@@ -60,7 +60,7 @@ final class AutomaticContextTests: XCTestCase {
       memory: nil
     )
 
-    XCTAssertFalse(prompt.contains("Aktueller Arbeitskontext"))
+    XCTAssertFalse(prompt.contains("Accessible window source="))
     XCTAssertFalse(prompt.contains("Do not include me."))
   }
 
@@ -111,6 +111,7 @@ final class AutomaticContextTests: XCTestCase {
       maxChars: 1000
     )
 
+    XCTAssertTrue(context.contains("Subject: Re: Appointment"))
     XCTAssertEqual(context.components(separatedBy: "Please be there ten minutes early.").count, 2)
   }
 

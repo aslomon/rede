@@ -40,6 +40,8 @@ struct SelectionContext: Sendable {
   var selectedText: String
   var surroundingText: String
   var appBundleID: String?
+  /// A bounded AX snapshot must never be used to replace a larger original selection.
+  var selectedTextWasTruncated = false
 
   var isEmpty: Bool {
     selectedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -56,6 +58,10 @@ struct AutomaticRewriteContext: Sendable {
   var appBundleID: String?
   var appName: String?
   var windowTitle: String?
+  var coverage: ContextCoverage = .unknown
+  var draftContainedInWindow: Bool = false
+  var segments: [AccessibleContextSegment] = []
+  var prefetch: BoundedContextOperation<AutomaticRewriteContext>?
 
   var isEmpty: Bool {
     text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

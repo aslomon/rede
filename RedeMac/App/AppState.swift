@@ -137,6 +137,7 @@ final class AppState {
   let recentDictationsBuffer = RecentDictationsBuffer()
   let memoryStore = MemoryStore()
   let emailSemanticMemoryStore = EmailSemanticMemoryStore()
+  private let emailMemoryWarmup = EmailMemoryWarmup()
   let memoryCoordinator: MemoryCoordinator
 
   // MEM-1: on-device "Office Memory" — where dictations land. Metadata only, logged with the
@@ -240,6 +241,9 @@ final class AppState {
     prewarmLocalTranscriptionIfNeeded()
     if prewarmEnginesAtLaunch {
       prewarmLocalRewriteIfNeeded()
+      if let config = appSettings.modes.values.first(where: {
+        $0.slot == .textImprover && $0.rewrite.useSemanticEmailMemory
+      }) { startEmailMemoryWarmup(for: config) }
     }
     applyRecordingSettings()
     reloadHotkeys()
@@ -1300,6 +1304,7 @@ final class AppState {
     lastRewriteFallbackNote = nil
     activeLaunchSource = source
     activeModeID = config.id
+    startEmailMemoryWarmup(for: config)
     lastRoutingNote = nil
     activePasteTarget = capturePasteTarget(for: source)
     let selection = captureSelectionContext(for: config, source: source)
@@ -2186,6 +2191,13 @@ final class AppState {
     resetCurrentWorkflow()
   }
 
+  private func startEmailMemoryWarmup(for config: ModeConfig) {
+    guard emailMemoryLoader(for: config) != nil else { return }
+    let modelID = selectedEmbeddingModelName
+    emailMemoryWarmup.start(modelID: modelID,
+      isInstalled: localModelManager.isLlamaCppEmbeddingInstalled(modelID))
+  }
+
   private func emailMemoryLoader(for config: ModeConfig) -> EmailMemoryMatchLoader? {
     guard appSettings.archiveEnabled else { return nil }
     guard appSettings.semanticEmailMemoryEnabled else { return nil }
@@ -2198,14 +2210,23 @@ final class AppState {
     let store = emailSemanticMemoryStore
 
     return { queryText in
-      let provider = LlamaCppEmbeddingProvider(modelID: modelID)
-      guard let queryEmbedding = try? await provider.embed(queryText) else { return [] }
+      guard !Task.isCancelled else { return [] }
+      guard let client = await LlamaCppRuntimeService.shared.cachedEmbeddingClient(for: modelID) else {
+        EmailMemoryLookup.coldSkipped()
+        return []
+      }
+      guard EmailMemoryLookupPermit.shared.acquire() else { return [] }
+      defer { EmailMemoryLookupPermit.shared.release() }
+      guard !Task.isCancelled,
+        let queryEmbedding = try? await client.embed(modelID: modelID, text: queryText),
+        !Task.isCancelled else { return [] }
       let records = await MainActor.run { store.records }
       return EmailMemoryRetriever.retrieve(
         queryEmbedding: queryEmbedding,
         records: records,
         limit: level.retrievalLimit,
-        minScore: level.minimumScore
+        minScore: level.minimumScore,
+        embeddingModel: modelID
       )
     }
   }
