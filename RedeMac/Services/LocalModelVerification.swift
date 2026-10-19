@@ -14,20 +14,12 @@ extension LlamaCppModelCatalog.Model {
   }
 
   var minimumRuntimeBuild: String? {
-    if isVerifiedInstalledGemma || LlamaCppModelCatalog.currentModels.contains(where: {
-      $0.fileName == fileName && $0.sha256 == sha256 && $0.sizeBytes == sizeBytes
-    }) { return "b9360" }
-    return nil
+    rewriteBenchmark?.runtimeBuild
   }
 
   /// Verification attaches to an exact artifact, never to a model family or quantization label.
   var verification: LocalModelVerification {
-    isVerifiedInstalledGemma ? .loadTested(build: "b9360", date: "2026-10-19") : .unverified
-  }
-
-  private var isVerifiedInstalledGemma: Bool {
-    fileName == "gemma-4-E4B-it-Q4_K_M.gguf"
-      && sha256 == "90ce98129eb3e8cc57e62433d500c97c624b1e3af1fcc85dd3b55ad7e0313e9f"
-      && sizeBytes == 5_335_289_824
+    guard let evidence = rewriteBenchmark else { return .unverified }
+    return .loadTested(build: evidence.runtimeBuild, date: evidence.date)
   }
 }

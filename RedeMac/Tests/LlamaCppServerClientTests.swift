@@ -58,6 +58,24 @@ final class LlamaCppServerClientTests: XCTestCase {
     )
   }
 
+  func testCompletionRequestUsesRemainingServedCapacity() throws {
+    let client = LlamaCppServerClient(baseURL: URL(string: "http://127.0.0.1:49001")!,
+      apiKey: "fixture", servedContextTokens: 4_096)
+    let request = try client.makeChatRequest(modelID: "fixture", systemPrompt: "system",
+      userText: "short", temperature: 0, promptTokens: 4_090)
+    let payload = try JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any]
+    XCTAssertEqual(payload?["max_tokens"] as? Int, 6)
+  }
+
+  func testCompletionRejectsFullOrInvalidContextBeforeSending() throws {
+    let client = LlamaCppServerClient(baseURL: URL(string: "http://127.0.0.1:49001")!,
+      apiKey: "fixture", servedContextTokens: 4_096)
+    for count in [-1, 4_096, Int.max] {
+      XCTAssertThrowsError(try client.makeChatRequest(modelID: "fixture", systemPrompt: "system",
+        userText: "short", temperature: 0, promptTokens: count))
+    }
+  }
+
   func testChatResponseTrimsContent() throws {
     let data = Data(#"{"choices":[{"message":{"content":"  Hallo  "}}]}"#.utf8)
 
@@ -97,6 +115,18 @@ final class LlamaCppServerClientTests: XCTestCase {
       guard case LLMError.noContent = error else {
         return XCTFail("Expected LLMError.noContent, got \(error)")
       }
+    }
+  }
+
+  func testTruncatedChatResponseIsRejectedBeforeReturningPartialText() {
+    let data = Data(#"{"choices":[{"finish_reason":"length","message":{"content":"Partial text"}}]}"#.utf8)
+    XCTAssertThrowsError(try LlamaCppServerClient.decodeChatContent(data))
+  }
+
+  func testUnknownOrMissingFinishReasonPreservesCompatibility() throws {
+    for reason in ["stop", "unknown-future-value"] {
+      let data = Data("{\"choices\":[{\"finish_reason\":\"\(reason)\",\"message\":{\"content\":\"Hallo\"}}]}".utf8)
+      XCTAssertEqual(try LlamaCppServerClient.decodeChatContent(data), "Hallo")
     }
   }
 }

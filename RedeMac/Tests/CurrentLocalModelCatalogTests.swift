@@ -39,8 +39,13 @@ final class CurrentLocalModelCatalogTests: XCTestCase {
     for fixture in downloads {
       let model = try XCTUnwrap(LlamaCppModelCatalog.chatModel(for: fixture.id), fixture.id)
       XCTAssertEqual(model.repository, fixture.repository)
-      XCTAssertEqual(model.minimumRuntimeBuild, "b9360")
-      XCTAssertEqual(model.verification, .unverified)
+      if fixture.id == "qwen3.5-4b-q4-k-m" {
+        XCTAssertEqual(model.minimumRuntimeBuild, "b9360")
+        XCTAssertEqual(model.verification, .loadTested(build: "b9360", date: "2026-10-19"))
+      } else {
+        XCTAssertNil(model.minimumRuntimeBuild)
+        XCTAssertEqual(model.verification, .unverified)
+      }
       XCTAssertEqual(model.fileName, fixture.fileName)
       XCTAssertEqual(model.sizeBytes, fixture.sizeBytes)
       XCTAssertEqual(model.sha256, fixture.sha256)
@@ -88,15 +93,14 @@ final class CurrentLocalModelCatalogTests: XCTestCase {
     }
   }
 
-  func testUnbenchmarkedModelsPreserveHardwareRecommendations() {
+  func testUnbenchmarkedModelsCannotBecomeHardwareRecommendations() {
     let newIDs = Set(downloads.map(\.id))
     let legacyCatalog = LlamaCppModelCatalog.models.filter { !newIDs.contains($0.id) }
     for ram in [8.0, 16, 24, 32, 48, 64] {
       let capabilities = SystemCapabilities(
         totalRAMGB: ram, freeDiskGB: 200, chipName: "Test Chip", isAppleSilicon: true)
-      XCTAssertEqual(
-        capabilities.recommendedModel()?.id,
-        capabilities.recommendedModel(from: legacyCatalog)?.id)
+      XCTAssertNil(capabilities.recommendedModel())
+      XCTAssertNil(capabilities.recommendedModel(from: legacyCatalog))
     }
   }
 

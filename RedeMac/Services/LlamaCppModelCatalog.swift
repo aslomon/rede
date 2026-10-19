@@ -14,8 +14,8 @@ enum LlamaCppModelCatalog {
     let licenseName: String
     let licenseURL: URL?
     let blurb: String
-    /// Higher = better rewrite quality. Drives the hardware-aware recommendation among the models
-    /// that fit this Mac. Embedding models use 0 (never ranked as a rewrite model).
+    /// Legacy discovery sort order. Recommendations additionally require exact-artifact benchmarks.
+    /// Embedding and unsuccessful/unbenchmarked current models use 0.
     let qualityRank: Int
 
     var downloadGB: Double { Double(sizeBytes) / 1_000_000_000.0 }

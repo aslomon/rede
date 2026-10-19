@@ -66,32 +66,20 @@ final class LlamaCppCatalogTests: XCTestCase {
 
   // MARK: - Recommendation (over the llama.cpp catalog)
 
-  func testRecommendationForLargeMacPicksHighestQualityComfortableModel() {
+  func testRecommendationForLargeMacDoesNotPromoteUnresolvedWritingFailure() {
     let m = mac(ram: 64)
     let recommended = m.recommendedModel()
-    let comfortable = LlamaCppModelCatalog.models.filter {
-      m.diskFits(downloadGB: $0.downloadGB)
-        && m.fit(forRuntimeRAMGB: $0.estimatedRuntimeRAMGB) == .comfortable
-    }
-    let best = comfortable.max(by: { $0.qualityRank < $1.qualityRank })
-    XCTAssertEqual(recommended?.id, best?.id)
-    XCTAssertNotNil(recommended)
+    XCTAssertNil(recommended)
   }
 
-  func testRecommendationForSmallMacStaysWithinBudget() {
+  func testRecommendationForSmallMacDoesNotBypassWritingEvidence() {
     let m = mac(ram: 8)
-    guard let recommended = m.recommendedModel() else {
-      return XCTFail("Expected a recommendation even on a small Mac")
-    }
-    XCTAssertNotEqual(
-      m.fit(forRuntimeRAMGB: recommended.estimatedRuntimeRAMGB), .tooLarge,
-      "Recommendation must never exceed the machine's usable RAM")
+    XCTAssertNil(m.recommendedModel())
   }
 
-  func testRecommendationFallsBackToSmallestWhenDiskTiny() {
+  func testRecommendationDoesNotOfferDownloadThatCannotFitDisk() {
     let recommended = mac(ram: 64, disk: 2).recommendedModel()
-    XCTAssertEqual(
-      recommended?.id, LlamaCppModelCatalog.models.min { $0.downloadGB < $1.downloadGB }?.id)
+    XCTAssertNil(recommended)
   }
 
   func testRecommendationReasonIsHonestGerman() {

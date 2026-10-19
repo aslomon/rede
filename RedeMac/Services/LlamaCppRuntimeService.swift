@@ -42,13 +42,16 @@ actor LlamaCppRuntimeService {
 
   private struct RunningServer {
     let process: Process
-    let modelID: String
+    let configuration: LocalRuntimeConfiguration
     let client: LlamaCppServerClient
+    let contextBudget: LocalContextBudget?
   }
 
   private let store: LlamaCppModelStore
   private var running: RunningServer?
   private var runningEmbedding: RunningServer?
+  private let embeddingStarts = LocalRuntimeSingleFlight<LlamaCppServerClient>()
+  private var embeddingGeneration = UUID()
 
   init(store: LlamaCppModelStore = .default) {
     self.store = store
@@ -62,90 +65,176 @@ actor LlamaCppRuntimeService {
   /// Client for the embedding server — runs concurrently with the rewrite server so semantic
   /// e-mail memory can embed while a rewrite model is loaded. Started with `--embedding`.
   func embeddingClient(for modelID: String) async throws -> LlamaCppServerClient {
-    try await startOrReuseServer(modelID: modelID, embedding: true)
+    let trimmed = modelID.trimmingCharacters(in: .whitespacesAndNewlines)
+    let generation = embeddingGeneration
+    let configuration = LocalRuntimeConfiguration(modelID: trimmed, contextTokens: 4_096)
+    let warm = await reusableClient(configuration: configuration, embedding: true)
+    try validateGeneration(generation)
+    if let warm { return warm }
+    return try await embeddingStarts.value(for: trimmed) {
+      try await self.startOrReuseServer(modelID: trimmed, embedding: true,
+        expectedEmbeddingGeneration: generation)
+    }
   }
 
-  private func startOrReuseServer(modelID: String, embedding: Bool) async throws
-    -> LlamaCppServerClient
-  {
+  /// Reads only a ready, live embedding slot. Never starts a server or performs a health request.
+  func cachedEmbeddingClient(for modelID: String) -> LlamaCppServerClient? {
+    guard let server = runningEmbedding,
+      server.configuration.modelID == modelID.trimmingCharacters(in: .whitespacesAndNewlines),
+      server.contextBudget != nil, server.process.isRunning
+    else { return nil }
+    return server.client
+  }
+
+  func contextTokenLimit(for modelID: String) -> Int? {
+    contextBudget(for: modelID)?.servedContextTokens
+  }
+
+  func contextBudget(for modelID: String) -> LocalContextBudget? {
+    guard let server = running,
+      server.configuration.modelID == modelID.trimmingCharacters(in: .whitespacesAndNewlines),
+      server.process.isRunning
+    else { return nil }
+    return server.contextBudget
+  }
+
+  private func startOrReuseServer(
+    modelID: String, embedding: Bool, expectedEmbeddingGeneration: UUID? = nil
+  ) async throws -> LlamaCppServerClient {
+    try validateGeneration(expectedEmbeddingGeneration)
     let trimmed = modelID.trimmingCharacters(in: .whitespacesAndNewlines)
-    let existing = embedding ? runningEmbedding : running
-    if let existing, existing.modelID == trimmed, existing.process.isRunning {
-      let healthStartedAt = Date()
-      let status = await existing.client.healthStatus()
-      llamaRuntimeLogger.info(
-        "stage=reuse_health_check role=\(Self.roleLabel(embedding: embedding), privacy: .public) status=\(String(describing: status), privacy: .public) elapsed_ms=\(llamaRuntimeMilliseconds(since: healthStartedAt), privacy: .public)"
-      )
-      if status == .ready { return existing.client }
+    let budget = requestedBudget(for: trimmed, embedding: embedding)
+    let configuration = LocalRuntimeConfiguration(modelID: trimmed,
+      contextTokens: budget.servedContextTokens)
+    let reused = await reusableClient(configuration: configuration, embedding: embedding)
+    try validateGeneration(expectedEmbeddingGeneration)
+    if let client = reused {
+      return client
     }
-
     try await stopSlot(embedding: embedding)
-    // Resolve the model file from its on-disk manifest so custom / dynamically-added models (not in
-    // the static catalog) run too. The manifest is only written after a verified download and its
-    // size is re-checked, so re-hashing the whole file on every cold start is unnecessary.
-    let modelURL: URL
-    do {
-      modelURL = try store.installedFileURL(forID: trimmed)
-    } catch {
-      throw RuntimeError.modelNotInstalled(trimmed)
+    try validateGeneration(expectedEmbeddingGeneration)
+    return try await startServer(configuration: configuration, budget: budget, embedding: embedding,
+      expectedEmbeddingGeneration: expectedEmbeddingGeneration)
+  }
+
+  private func validateGeneration(_ expected: UUID?) throws {
+    try Task.checkCancellation()
+    if let expected, expected != embeddingGeneration { throw CancellationError() }
+  }
+
+  private func requestedBudget(for modelID: String, embedding: Bool) -> LocalContextBudget {
+    if !embedding, let manifest = store.installedManifests().first(where: { $0.modelID == modelID }),
+      let evidence = LocalRewriteBenchmark.records.first(where: {
+        $0.fileName == manifest.fileName && $0.sha256 == manifest.sha256
+          && $0.sizeBytes == manifest.sizeBytes && $0.hasAcceptedRewriteEvidence
+      })
+    {
+      return evidence.budget(for: modelID, capabilities: .current())
     }
+    return LocalContextBudget(modelID: modelID, servedContextTokens: 4_096)
+  }
 
-    let executableURL = try Self.bundledExecutableURL()
+  private func reusableClient(configuration: LocalRuntimeConfiguration, embedding: Bool) async
+    -> LlamaCppServerClient? {
+    guard let server = embedding ? runningEmbedding : running,
+      server.configuration == configuration, server.contextBudget != nil, server.process.isRunning
+    else { return nil }
+    let started = Date()
+    let status = await server.client.healthStatus()
+    log(stage: "reuse_health_check", embedding: embedding, since: started)
+    return status == .ready ? server.client : nil
+  }
+
+  private func pendingServer(configuration: LocalRuntimeConfiguration, embedding: Bool) throws
+    -> RunningServer {
+    guard let modelURL = try? store.installedFileURL(forID: configuration.modelID) else {
+      throw RuntimeError.modelNotInstalled(configuration.modelID)
+    }
     let port = try Self.findFreeLocalPort()
-    let apiKey = UUID().uuidString
-    let client = LlamaCppServerClient(
-      baseURL: URL(string: "http://127.0.0.1:\(port)")!,
-      apiKey: apiKey
-    )
-
+    let client = LlamaCppServerClient(baseURL: URL(string: "http://127.0.0.1:\(port)")!,
+      apiKey: UUID().uuidString, servedContextTokens: configuration.contextTokens)
     let process = Process()
-    process.executableURL = executableURL
-    process.arguments = Self.launchArguments(
-      modelURL: modelURL,
-      port: port,
-      alias: trimmed,
-      contextSize: 4096,
-      apiKey: apiKey,
-      embedding: embedding
-    )
+    process.executableURL = try Self.bundledExecutableURL()
+    process.arguments = Self.launchArguments(modelURL: modelURL, port: port,
+      alias: configuration.modelID, contextSize: configuration.contextTokens, apiKey: client.apiKey,
+      embedding: embedding)
     process.environment = Self.sanitizedEnvironment()
     process.standardOutput = Pipe()
     process.standardError = Pipe()
+    return RunningServer(process: process, configuration: configuration,
+      client: client, contextBudget: nil)
+  }
 
-    let coldStartStartedAt = Date()
-    let launchStartedAt = Date()
+  private func startServer(
+    configuration: LocalRuntimeConfiguration,
+    budget: LocalContextBudget,
+    embedding: Bool,
+    expectedEmbeddingGeneration: UUID?
+  ) async throws -> LlamaCppServerClient {
+    let server = try pendingServer(configuration: configuration, embedding: embedding)
+    let started = Date()
     do {
-      try process.run()
+      try server.process.run()
     } catch {
       throw RuntimeError.processLaunchFailed(error.localizedDescription)
     }
-    llamaRuntimeLogger.info(
-      "stage=process_launch role=\(Self.roleLabel(embedding: embedding), privacy: .public) elapsed_ms=\(llamaRuntimeMilliseconds(since: launchStartedAt), privacy: .public)"
-    )
-
-    let server = RunningServer(process: process, modelID: trimmed, client: client)
+    log(stage: "process_launch", embedding: embedding, since: started)
     if embedding { runningEmbedding = server } else { running = server }
     do {
-      let healthStartedAt = Date()
-      try await waitUntilReady(client: client, process: process)
-      llamaRuntimeLogger.info(
-        "stage=health_wait role=\(Self.roleLabel(embedding: embedding), privacy: .public) elapsed_ms=\(llamaRuntimeMilliseconds(since: healthStartedAt), privacy: .public)"
-      )
-      guard Self.listeningPIDs(for: port).contains(process.processIdentifier) else {
-        throw RuntimeError.portOwnershipMismatch
-      }
-      llamaRuntimeLogger.info(
-        "stage=cold_start role=\(Self.roleLabel(embedding: embedding), privacy: .public) elapsed_ms=\(llamaRuntimeMilliseconds(since: coldStartStartedAt), privacy: .public)"
-      )
+      let ready = try await readyServer(server, budget: budget, embedding: embedding,
+        expectedEmbeddingGeneration: expectedEmbeddingGeneration)
+      if embedding { runningEmbedding = ready } else { running = ready }
+      log(stage: "cold_start", embedding: embedding, since: started)
+      return ready.client
     } catch {
-      try? await stopSlot(embedding: embedding)
+      if (embedding ? runningEmbedding : running)?.process === server.process {
+        try? await stopSlot(embedding: embedding)
+      }
       throw error
     }
-    return client
+  }
+
+  private func readyServer(
+    _ server: RunningServer,
+    budget: LocalContextBudget,
+    embedding: Bool,
+    expectedEmbeddingGeneration: UUID?
+  ) async throws -> RunningServer {
+    let started = Date()
+    try await waitUntilReady(client: server.client, process: server.process)
+    log(stage: "health_wait", embedding: embedding, since: started)
+    guard let port = server.client.baseURL.port,
+      Self.listeningPIDs(for: port).contains(server.process.processIdentifier)
+    else { throw RuntimeError.portOwnershipMismatch }
+    let actual = try await server.client.servedContext(requested: server.configuration.contextTokens)
+    try validateGeneration(expectedEmbeddingGeneration)
+    guard (embedding ? runningEmbedding : running)?.process === server.process else {
+      throw CancellationError()
+    }
+    let client = LlamaCppServerClient(baseURL: server.client.baseURL, apiKey: server.client.apiKey,
+      session: server.client.session, servedContextTokens: actual)
+    let evidence: LocalContextBudget.Evidence =
+      actual == budget.servedContextTokens ? budget.evidence : .estimated
+    return RunningServer(process: server.process, configuration: server.configuration, client: client,
+      contextBudget: LocalContextBudget(modelID: server.configuration.modelID,
+        servedContextTokens: actual, evidence: evidence))
+  }
+
+  private func log(stage: String, embedding: Bool, since start: Date) {
+    let role = Self.roleLabel(embedding: embedding)
+    let elapsed = llamaRuntimeMilliseconds(since: start)
+    llamaRuntimeLogger.info(
+      """
+      stage=\(stage, privacy: .public) role=\(role, privacy: .public) \
+      elapsed_ms=\(elapsed, privacy: .public)
+      """
+    )
   }
 
   /// Stops both servers (rewrite + embedding) — e.g. on app teardown.
   func stop() async throws {
+    embeddingGeneration = UUID()
+    await embeddingStarts.cancel()
     try await stopSlot(embedding: false)
     try await stopSlot(embedding: true)
   }
@@ -156,7 +245,7 @@ actor LlamaCppRuntimeService {
     if embedding { runningEmbedding = nil } else { running = nil }
     guard server.process.isRunning else { return }
     server.process.terminate()
-    try await Task.sleep(nanoseconds: 500_000_000)
+    try? await Task.sleep(nanoseconds: 500_000_000)
     if server.process.isRunning {
       kill(server.process.processIdentifier, SIGKILL)
     }
@@ -175,140 +264,6 @@ actor LlamaCppRuntimeService {
     throw RuntimeError.startupTimedOut
   }
 
-  static func bundledExecutableURL() throws -> URL {
-    #if DEBUG
-      if let override = ProcessInfo.processInfo.environment["REDE_LLAMA_SERVER"],
-        !override.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-      {
-        return try validatedExecutableURL(URL(fileURLWithPath: override))
-      }
-    #endif
-
-    let bundleURL = Bundle.main.bundleURL
-    let candidate =
-      bundleURL
-      .appendingPathComponent("Contents", isDirectory: true)
-      .appendingPathComponent("Helpers", isDirectory: true)
-      .appendingPathComponent("llama-server", isDirectory: false)
-    return try validatedExecutableURL(candidate)
-  }
-
-  static func executableURLOverride(_ url: URL) -> URL {
-    url
-  }
-
-  static func launchArguments(
-    modelURL: URL,
-    port: Int,
-    alias: String,
-    contextSize: Int,
-    apiKey: String,
-    embedding: Bool = false
-  ) -> [String] {
-    var arguments = [
-      "--host", "127.0.0.1",
-      "--port", "\(port)",
-      "--model", modelURL.path,
-      "--alias", alias,
-      "--ctx-size", "\(contextSize)",
-      "--api-key", apiKey,
-      "--no-webui",
-      "--log-disable",
-      "--cache-prompt",
-      "-np", "1",
-      "--reasoning", "off",
-      "--reasoning-budget", "0",
-      "-ngl", "99",
-      "-fa", "on",
-    ]
-    if embedding {
-      // nomic-embed-text-v1.5 is mean-pooled; enable the embeddings endpoint explicitly.
-      arguments += ["--embedding", "--pooling", "mean"]
-    }
-    return arguments
-  }
-
-  static func findFreeLocalPort() throws -> Int {
-    for _ in 0..<100 {
-      let port = Int.random(in: 49152...65535)
-      if portIsAvailable(port) { return port }
-    }
-    throw RuntimeError.processLaunchFailed("Kein freier lokaler Port gefunden.")
-  }
-
-  private static func validatedExecutableURL(_ url: URL) throws -> URL {
-    guard FileManager.default.fileExists(atPath: url.path) else {
-      throw RuntimeError.helperMissing
-    }
-    guard FileManager.default.isExecutableFile(atPath: url.path) else {
-      throw RuntimeError.helperNotExecutable
-    }
-    return url
-  }
-
-  private static func sanitizedEnvironment() -> [String: String] {
-    ProcessInfo.processInfo.environment.filter { key, _ in
-      !key.hasPrefix("DYLD_")
-    }
-  }
-
-  private static func roleLabel(embedding: Bool) -> String {
-    embedding ? "embedding" : "rewrite"
-  }
-
-  private static func portIsAvailable(_ port: Int) -> Bool {
-    let descriptor = socket(AF_INET, SOCK_STREAM, 0)
-    guard descriptor >= 0 else { return false }
-    defer { close(descriptor) }
-
-    var value: Int32 = 1
-    setsockopt(
-      descriptor,
-      SOL_SOCKET,
-      SO_REUSEADDR,
-      &value,
-      socklen_t(MemoryLayout<Int32>.size)
-    )
-
-    var address = sockaddr_in()
-    address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-    address.sin_family = sa_family_t(AF_INET)
-    address.sin_port = in_port_t(port).bigEndian
-    address.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
-
-    let result = withUnsafePointer(to: &address) { pointer in
-      pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { socketAddress in
-        bind(descriptor, socketAddress, socklen_t(MemoryLayout<sockaddr_in>.size))
-      }
-    }
-    return result == 0
-  }
-
-  static func parseListeningPIDs(_ output: String) -> Set<Int32> {
-    Set(
-      output
-        .split(whereSeparator: \.isNewline)
-        .compactMap { Int32($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
-    )
-  }
-
-  private static func listeningPIDs(for port: Int) -> Set<Int32> {
-    let process = Process()
-    process.executableURL = URL(fileURLWithPath: "/usr/sbin/lsof")
-    process.arguments = ["-nP", "-iTCP:\(port)", "-sTCP:LISTEN", "-t"]
-    let pipe = Pipe()
-    process.standardOutput = pipe
-    process.standardError = Pipe()
-
-    do {
-      try process.run()
-      process.waitUntilExit()
-      let data = pipe.fileHandleForReading.readDataToEndOfFile()
-      return parseListeningPIDs(String(data: data, encoding: .utf8) ?? "")
-    } catch {
-      return []
-    }
-  }
 }
 
 struct LlamaCppRewriteProvider: RewriteProvider {
@@ -321,8 +276,7 @@ struct LlamaCppRewriteProvider: RewriteProvider {
   }
 
   func rewrite(systemPrompt: String, userText: String, temperature: Double) async throws
-    -> RewriteOutcome
-  {
+    -> RewriteOutcome {
     let trimmed = modelID.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else {
       throw LLMError.localModelUnavailable(

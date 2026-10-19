@@ -135,4 +135,20 @@ final class OpenAIRewriteProviderTests: XCTestCase {
     let attempts = await requests.values.count
     XCTAssertEqual(attempts, 1)
   }
+
+  func testTruncatedSuccessfulResponseCannotReturnPartialTextOrTriggerRetry() async throws {
+    let requests = Requests()
+    let provider = OpenAIRewriteProvider(modelID: "gpt-6-luna", apiKey: "fixture-key",
+      transport: { request in
+        _ = await requests.record(request)
+        return (Data(#"{"choices":[{"finish_reason":"length","message":{"content":"Partial"}}]}"#.utf8),
+          try self.response(request))
+      })
+    do {
+      _ = try await provider.rewrite(systemPrompt: "system", userText: "text", temperature: 0.3)
+      XCTFail("Truncated content reached rewrite output")
+    } catch LLMError.apiError { }
+    let attempts = await requests.values.count
+    XCTAssertEqual(attempts, 1)
+  }
 }

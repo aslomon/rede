@@ -97,10 +97,15 @@ final class RefreshCopyTests: XCTestCase {
       downloadURL: "https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF/resolve/main/model")
   }
 
-  func testEveryCurrentRefreshModelIsNewAndNotLocallyVerified() {
+  func testCurrentRefreshModelsShowOnlyExactArtifactVerification() {
     XCTAssertEqual(LlamaCppModelCatalog.currentModels.count, 4)
     for current in LlamaCppModelCatalog.currentModels {
-      XCTAssertEqual(LocalModelBadges.badges(for: current), [.new, .notLocallyVerified], current.id)
+      let verified = current.id == "qwen3.5-4b-q4-k-m"
+      let expected: [LocalModelBadge] = verified
+        ? [.new, .locallyVerified(build: "b9360", date: "2026-10-19")]
+        : [.new, .notLocallyVerified]
+      XCTAssertEqual(LocalModelBadges.badges(for: current), expected, current.id)
+      XCTAssertFalse(current.rewriteBenchmark?.canRecommend == true)
     }
   }
 
