@@ -2,13 +2,17 @@
 
 rede macOS Preview does not include a hosted backend.
 
-When you use the online workflows, your Mac sends data directly to OpenAI:
+Online or local processing is one exclusive choice (**Modelle > verarbeitung**) and it applies to every mode. rede does not mix the two and does not fall back from one side to the other: a fallback stays on the side you chose.
+
+When you use the online workflows (**online** selected), all transcription, live text and rewriting go through OpenAI, and your Mac sends data directly to OpenAI:
 
 - audio recordings for transcription
 - transcribed or typed text for rewriting
 - custom terms and prompt context if you configured them
 
-When **Sicherer Lokaler Modus** is enabled and compatible local models are installed, transcription runs on your Mac through a local engine (WhisperKit/CoreML, or Apple Speech or Moonshine if you chose one) and rewriting runs through the bundled llama.cpp runtime (a local server on `localhost`). In that mode the app avoids sending dictation audio or rewrite text to OpenAI.
+With **online** selected, nothing is transcribed or rewritten on a local engine in its place.
+
+When **Sicherer Lokaler Modus** is enabled and compatible local models are installed, transcription runs on your Mac through a local engine (WhisperKit/CoreML, or Apple Speech or Moonshine if you chose one) and rewriting runs through the bundled llama.cpp runtime (a local server on `localhost`). In that mode the app avoids sending dictation audio or rewrite text to OpenAI, and it makes no OpenAI request for live text or purpose detection. Your saved settings for the side you are not using (for example the Apple Speech engine or local live text) stay stored and have no effect until you switch.
 
 You are responsible for your OpenAI account, API usage, costs, and data handling.
 
@@ -17,17 +21,17 @@ You are responsible for your OpenAI account, API usage, costs, and data handling
 The two OpenAI-backed master switches are off by default. They send data directly to OpenAI only
 when explicitly enabled and permitted by the selected workflow. Secure local mode blocks both
 OpenAI features before a remote request or connection is opened. Local live transcription is a
-different, on-device feature and is described in its own row.
+different, on-device feature that belongs to the local path only and is described in its own row.
 
 | Feature | Destination | Data and activation |
 | --- | --- | --- |
 | Live transcription (OpenAI) | `wss://api.openai.com/v1/realtime?intent=transcription` | Microphone audio streamed **while you speak**, plus configured languages and keywords. Requires the Live opt-in, a remote transcription backend, an API key, microphone authorization, and secure local mode off. |
 | Automatic purpose routing (Decisions) | `https://api.openai.com/v1/decisions`, model `gpt-6-luna` | Bounded dictation and allowed app/text context. Requires the routing master switch, automatic routing enabled for the current mode, OpenAI rewriting, an API key, and secure local mode off. |
-| Local live transcription | None. Recognition runs on this Mac with Apple Speech or Moonshine. | Microphone audio is recognized on device and not uploaded. Requires its own opt-in (off by default, independent of the OpenAI Live switch), a local transcription backend, a prepared and verified engine, and microphone authorization. Works in normal and secure local mode. |
+| Local live transcription | None. Recognition runs on this Mac with Apple Speech or Moonshine. | Microphone audio is recognized on device and not uploaded. Requires its own opt-in (off by default, independent of the OpenAI Live switch), secure local mode (the local transcription backend), a prepared and verified engine, and microphone authorization. With online selected the saved switch is inert and no local recognition runs. |
 
 For OpenAI Live, cancel stops future transfer; audio already sent cannot be recalled. If OpenAI Live
 cannot produce a usable final transcript, the existing file-transcription fallback may send the
-recorded audio through the configured remote transcription path.
+recorded audio through the configured remote transcription path (OpenAI, never a local engine).
 
 For local live transcription there is no remote path at all. If the session finishes completely, rede
 reuses its text. If it is incomplete or fails, rede does not trust the partial result and transcribes
@@ -173,9 +177,9 @@ Settings such as custom prompts, custom terms, and context are stored in local a
 
 ## Offline Scope
 
-Transcription can run locally through WhisperKit/CoreML, Apple Speech or Moonshine. Rewriting can run locally through the bundled llama.cpp runtime when a local GGUF model is selected or secure local mode forces local processing. Semantic email memory uses a local llama.cpp embedding server. The llama.cpp servers run on `localhost` only.
+With secure local mode selected, transcription runs locally through WhisperKit/CoreML, Apple Speech or Moonshine, and rewriting runs through the bundled llama.cpp runtime with the local GGUF model you selected. With online selected, none of that runs: transcription, live text and rewriting go to OpenAI, in every mode including custom ones. Semantic email memory uses a local llama.cpp embedding server. The llama.cpp servers run on `localhost` only.
 
-If a mode is configured for OpenAI processing, text and prompt context for that mode are sent to OpenAI. If Memory, semantic email memory or Mail thread Memory is enabled for an OpenAI-backed mode, the retrieved background snippets, terms and Mail context that the mode uses are included in that prompt context.
+With online selected, text and prompt context for a mode are sent to OpenAI. If Memory, semantic email memory or Mail thread Memory is enabled for a mode while online is selected, the retrieved background snippets, terms and Mail context that the mode uses are included in that prompt context.
 
 Browsing the live model catalog and downloading GGUF or Whisper models contact Hugging Face directly. Moonshine files come from `download.moonshine.ai` and are verified against pinned SHA-256 hashes; Apple's German speech assets are installed by macOS from Apple. These requests carry no dictation content, and model downloads only start after an action you take. Update checks (see above) contact GitHub in every mode, including secure local mode, unless you turn the daily check off.
 

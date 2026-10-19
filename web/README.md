@@ -60,7 +60,17 @@ The site describes the current source, which goes beyond the public download (1.
 with a local identity, not notarized). Two strings say so and must be updated or removed when the
 follow-up release ships: `download.note` and `docs.pages.index.intro`. The root `README.md` carries
 the same status note. No version or date is hard-coded in `src/lib/site.ts`; the download button stays
-on the latest-release page. Screenshots are labelled as coming from an earlier version and must stay
+on the latest-release page.
+
+The copy states one provider contract and every page has to agree with it: online (OpenAI) or
+secure local is an exclusive global choice. Online sends all speech, live text and rewriting to
+OpenAI; secure local keeps all of it on the Mac and sends none to OpenAI. Local speech engines (Whisper,
+Apple Speech, Moonshine) and local live text are described as local-path-only, OpenAI live text and
+automatik as online-path-only, and saved settings for the unused side as kept but inert. Fallbacks stay
+on the chosen side. When touching the `modes`, `privacy`, `docs.pages.setup`, `openai` or `local`
+blocks or `legal.privacy`, keep both locales in step with that contract.
+
+Screenshots are labelled as coming from an earlier version and must stay
 labelled until they are replaced with current, sanitized captures (then update the `DIMS` map in
 `components/screenshots.tsx` and both `docs/screenshots/` and `public/screenshots/`).
 
