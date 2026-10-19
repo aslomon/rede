@@ -4,11 +4,12 @@ import Observation
 
 @Observable
 @MainActor
-final class TextImprovementWorkflow: Workflow {
+final class TextImprovementWorkflow: Workflow, WorkflowContextReporting {
   let type = WorkflowType.textImprover
   var phase: WorkflowPhase = .idle {
     didSet { onPhaseChange?(phase) }
   }
+  var onContextCoverage: ((ContextCoverage) -> Void)?
   var onOutput: WorkflowOutputHandler?
   var onPhaseChange: WorkflowPhaseChangeHandler?
   var onRun: WorkflowRunHandler?
@@ -44,6 +45,7 @@ final class TextImprovementWorkflow: Workflow {
   private let runs = WorkflowRunTracker()
   private let transcriptionOverride: WorkflowTranscriptionOverride?
   private let localContextTokenLimit: Int
+  private let localContextLimit: (@Sendable () async -> Int?)?
   private var memoryOperation: BoundedContextOperation<[EmailMemoryMatch]>?
 
   init(
@@ -65,7 +67,8 @@ final class TextImprovementWorkflow: Workflow {
     remote: WorkflowRemoteContext = WorkflowRemoteContext(),
     routing: PurposeRoutingPlan? = nil,
     transcriptionOverride: WorkflowTranscriptionOverride? = nil,
-    localContextTokenLimit: Int = 4096
+    localContextTokenLimit: Int = 4096,
+    localContextLimit: (@Sendable () async -> Int?)? = nil
   ) {
     self.rewrite = rewrite
     self.provider = provider
@@ -86,6 +89,7 @@ final class TextImprovementWorkflow: Workflow {
     self.routing = routing
     self.transcriptionOverride = transcriptionOverride
     self.localContextTokenLimit = localContextTokenLimit
+    self.localContextLimit = localContextLimit
   }
   // MARK: - Recording State
 
@@ -149,18 +153,6 @@ final class TextImprovementWorkflow: Workflow {
     }
   }
 
-  func reset() {
-    processingTask?.cancel()
-    memoryOperation?.cancel()
-    automaticContext?.prefetch?.cancel()
-    remote.live?.cancel()
-    runs.invalidate()
-    if recorder.isRecording {
-      recorder.stopRecording()
-    }
-    recorder.discardRecording()
-    phase = .idle
-  }
   // MARK: - Two-Phase Processing: Transcribe -> Rewrite
 
   private func processRecording(totalStartedAt: Date) {
@@ -189,10 +181,13 @@ final class TextImprovementWorkflow: Workflow {
     let semanticEmailLevel = emailMemoryLevel
     let semanticEmailLoader = emailMemoryLoader
 
+    let selectedASR = remote.selectedLocalASR
+    let asrFallback = remote.localASRFallback
     let isRemoteAllowed = remote.isRemoteAllowed
     let liveSession = remote.live
     let routingPlan = routing
     let contextTokenLimit = localContextTokenLimit
+    let readyContextLimit = localContextLimit
     let injected = transcriptionOverride
     let runID = runs.begin()
     processingTask = Task(priority: .userInitiated) {
@@ -213,7 +208,7 @@ final class TextImprovementWorkflow: Workflow {
           fuzzyTerms: correctionTerms,
           silenceTrimmingEnabled: shouldTrimSilence,
           isRemoteAllowed: isRemoteAllowed,
-          liveText: liveText
+          liveText: liveText, selectedLocalASR: selectedASR, localASRFallback: asrFallback
         )
       }
       do {
@@ -232,9 +227,13 @@ final class TextImprovementWorkflow: Workflow {
         let resolvedContext = await automaticRewriteContext?.resolved()
         try Task.checkCancellation()
         guard runs.isCurrent(runID) else { return }
+        if let resolvedContext { onContextCoverage?(resolvedContext.coverage) }
+        let servedLimit = await readyContextLimit?() ?? contextTokenLimit
+        try Task.checkCancellation()
+        guard runs.isCurrent(runID) else { return }
         let contextBudget = WorkflowContextPreparation.budget(
           provider: rewriteProvider, config: rewriteConfig,
-          dictatedText: transcription.cleanedText, localLimit: contextTokenLimit)
+          dictatedText: transcription.cleanedText, localLimit: servedLimit)
         let lookup = EmailMemoryLookup.start(
           dictatedText: transcription.cleanedText, context: resolvedContext,
           loader: semanticEmailLoader, selection: selectionContext)
@@ -284,6 +283,21 @@ final class TextImprovementWorkflow: Workflow {
     }
   }
 
+}
+
+extension TextImprovementWorkflow {
+  func reset() {
+    processingTask?.cancel()
+    memoryOperation?.cancel()
+    automaticContext?.prefetch?.cancel()
+    remote.live?.cancel()
+    runs.invalidate()
+    if recorder.isRecording {
+      recorder.stopRecording()
+    }
+    recorder.discardRecording()
+    phase = .idle
+  }
 }
 
 #if DEBUG

@@ -24,7 +24,8 @@ struct LocalASRRouter: Sendable {
             guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw LocalASRFailure.noSpeech }
             return text
         } catch {
-            if error is CancellationError || (error as? URLError)?.code == .cancelled || Task.isCancelled {
+            if error is CancellationError || (error as? LocalASRFailure) == .cancelled
+                || (error as? URLError)?.code == .cancelled || Task.isCancelled {
                 throw CancellationError()
             }
             guard verifiedLegacy(legacyModelName) else { throw error }

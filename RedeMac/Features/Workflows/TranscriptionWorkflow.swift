@@ -131,6 +131,8 @@ final class TranscriptionWorkflow: Workflow {
     let dictationDictionary = dictionary
     let correctionTerms = fuzzyTerms
 
+    let selectedASR = remote.selectedLocalASR
+    let asrFallback = remote.localASRFallback
     let isRemoteAllowed = remote.isRemoteAllowed
     let liveSession = remote.live
     let injected = transcriptionOverride
@@ -154,7 +156,7 @@ final class TranscriptionWorkflow: Workflow {
           fuzzyTerms: correctionTerms,
           silenceTrimmingEnabled: shouldTrimSilence,
           isRemoteAllowed: isRemoteAllowed,
-          liveText: liveText
+          liveText: liveText, selectedLocalASR: selectedASR, localASRFallback: asrFallback
         )
       }
       do {

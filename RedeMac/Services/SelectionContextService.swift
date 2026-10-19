@@ -104,9 +104,11 @@ enum SelectionContextService {
     windowTitle: String?
   ) -> AutomaticRewriteContext? {
     AXUIElementSetMessagingTimeout(focused, 0.1)
-    let role = copyString(focused, kAXRoleAttribute).lowercased()
-    guard isAutomaticContentRole(role) else { return nil }
-    let fullText = copyString(focused, kAXValueAttribute)
+    let reader = AccessibilityContextReader(deadline: .now + .milliseconds(100))
+    let facts = reader.scopedFocusedFacts(focused)
+    guard ContentScopePolicy.classify(facts) != .interface else { return nil }
+    // Stage A remains small and field-only; read-only document discovery runs off-main in Stage B.
+    let fullText = ContentScopePolicy.classify(facts) == .content ? copyString(focused, kAXValueAttribute) : ""
     let selectedRange = copySelectedRange(focused)
     // Stage A remains the original small field snapshot used by routing. Broader accessible
     // context is resolved ONLY by the rewrite worker, never by the Decisions payload.

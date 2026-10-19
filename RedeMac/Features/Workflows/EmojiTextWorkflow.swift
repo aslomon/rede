@@ -4,11 +4,12 @@ import Observation
 
 @Observable
 @MainActor
-final class EmojiTextWorkflow: Workflow {
+final class EmojiTextWorkflow: Workflow, WorkflowContextReporting {
   let type = WorkflowType.emojiText
   var phase: WorkflowPhase = .idle {
     didSet { onPhaseChange?(phase) }
   }
+  var onContextCoverage: ((ContextCoverage) -> Void)?
   var onOutput: WorkflowOutputHandler?
   var onPhaseChange: WorkflowPhaseChangeHandler?
   var onRun: WorkflowRunHandler?
@@ -30,6 +31,11 @@ final class EmojiTextWorkflow: Workflow {
   private let language: String
   private let backend: TranscriptionBackend
   private let localModelName: String
+  private let automaticContext: AutomaticRewriteContext?
+  private let memoryContext: MemoryContext?
+  private let emailMemoryLoader: EmailMemoryMatchLoader?
+  private let localContextTokenLimit: Int
+  private let localContextLimit: (@Sendable () async -> Int?)?
   private var processingTask: Task<Void, Never>?
   private let remote: WorkflowRemoteContext
   private let routing: PurposeRoutingPlan?
@@ -50,7 +56,12 @@ final class EmojiTextWorkflow: Workflow {
     localModelName: String = LocalTranscriptionService.recommendedFastModelName,
     remote: WorkflowRemoteContext = WorkflowRemoteContext(),
     routing: PurposeRoutingPlan? = nil,
-    transcriptionOverride: WorkflowTranscriptionOverride? = nil
+    transcriptionOverride: WorkflowTranscriptionOverride? = nil,
+    automaticContext: AutomaticRewriteContext? = nil,
+    memoryContext: MemoryContext? = nil,
+    emailMemoryLoader: EmailMemoryMatchLoader? = nil,
+    localContextTokenLimit: Int = 4096,
+    localContextLimit: (@Sendable () async -> Int?)? = nil
   ) {
     self.rewrite = rewrite
     self.provider = provider
@@ -61,6 +72,11 @@ final class EmojiTextWorkflow: Workflow {
     self.language = language
     self.backend = backend
     self.localModelName = localModelName
+    self.automaticContext = automaticContext
+    self.memoryContext = memoryContext
+    self.emailMemoryLoader = emailMemoryLoader
+    self.localContextTokenLimit = localContextTokenLimit
+    self.localContextLimit = localContextLimit
     self.remote = remote
     self.routing = routing
     self.transcriptionOverride = transcriptionOverride
@@ -111,6 +127,7 @@ final class EmojiTextWorkflow: Workflow {
       }
       processRecording(totalStartedAt: stopStartedAt)
     } else {
+      automaticContext?.prefetch?.cancel()
       processingTask?.cancel()
       remote.live?.cancel()
       runs.invalidate()
@@ -119,6 +136,7 @@ final class EmojiTextWorkflow: Workflow {
   }
 
   func reset() {
+    automaticContext?.prefetch?.cancel()
     processingTask?.cancel()
     remote.live?.cancel()
     runs.invalidate()
@@ -150,7 +168,14 @@ final class EmojiTextWorkflow: Workflow {
     let rewriteConfig = rewrite
     let rewriteProvider = provider
     let rewritePromptTerms = rewriteTerms
+    let automaticRewriteContext = automaticContext
+    let personalMemoryContext = memoryContext
+    let writingMemoryLoader = emailMemoryLoader
+    let contextTokenLimit = localContextTokenLimit
+    let readyContextLimit = localContextLimit
 
+    let selectedASR = remote.selectedLocalASR
+    let asrFallback = remote.localASRFallback
     let isRemoteAllowed = remote.isRemoteAllowed
     let liveSession = remote.live
     let routingPlan = routing
@@ -164,17 +189,12 @@ final class EmojiTextWorkflow: Workflow {
       ) {
         if let injected { return try await injected(url, liveText) }
         return try await WorkflowTranscriptionProcessor.transcribeAndClean(
-          originalAudioURL: url,
-          mode: mode,
-          backend: transcriptionBackend,
-          vocabularyHints: vocabularyHints,
-          language: requestLanguage,
-          localModelName: selectedLocalModelName,
-          dictionary: dictationDictionary,
-          fuzzyTerms: correctionTerms,
-          silenceTrimmingEnabled: shouldTrimSilence,
-          isRemoteAllowed: isRemoteAllowed,
-          liveText: liveText
+          originalAudioURL: url, mode: mode,
+          backend: transcriptionBackend, vocabularyHints: vocabularyHints,
+          language: requestLanguage, localModelName: selectedLocalModelName,
+          dictionary: dictationDictionary, fuzzyTerms: correctionTerms,
+          silenceTrimmingEnabled: shouldTrimSilence, isRemoteAllowed: isRemoteAllowed,
+          liveText: liveText, selectedLocalASR: selectedASR, localASRFallback: asrFallback
         )
       }
       do {
@@ -187,14 +207,19 @@ final class EmojiTextWorkflow: Workflow {
         // reset/new start must not touch phase, output or archive of the current run.
         try Task.checkCancellation()
         guard runs.isCurrent(runID) else { return }
-        guard
-          !TranscriptionQualityService.isLikelyArtifact(
-            transcription.cleanedText, recordingDuration: recordingDuration)
-        else {
-          phase = .error(TranscriptionQualityService.noSpeechMessage)
-          return
-        }
+        try WorkflowContextPreparation.validate(
+          transcription.cleanedText, duration: recordingDuration)
 
+        let resolvedContext = await automaticRewriteContext?.resolved()
+        try Task.checkCancellation()
+        guard runs.isCurrent(runID) else { return }
+        if let resolvedContext { onContextCoverage?(resolvedContext.coverage) }
+        let servedLimit = await readyContextLimit?() ?? contextTokenLimit
+        try Task.checkCancellation()
+        guard runs.isCurrent(runID) else { return }
+        let contextBudget = WorkflowContextPreparation.budget(
+          provider: rewriteProvider, config: rewriteConfig, dictatedText: transcription.cleanedText,
+          localLimit: servedLimit)
         phase = .running("emojis werden eingefügt …")
         // Automatik: one bounded decision. Cancel is terminal; any fallback continues unchanged.
         let routed = await PurposeRoutingStep.run(
@@ -205,14 +230,12 @@ final class EmojiTextWorkflow: Workflow {
         let routedPurpose = routed.purpose
         let rewriteWorker = Task.detached(priority: .userInitiated) {
           try await WorkflowRewriteProcessor.emojiResult(
-            cleanedRawText: transcription.cleanedText,
-            recordingDuration: recordingDuration,
-            mode: mode,
-            backend: transcriptionBackend,
-            rewrite: rewriteConfig,
-            provider: rewriteProvider,
-            rewriteTerms: rewritePromptTerms,
-            purpose: routedPurpose
+            cleanedRawText: transcription.cleanedText, recordingDuration: recordingDuration,
+            mode: mode, backend: transcriptionBackend,
+            rewrite: rewriteConfig, provider: rewriteProvider, rewriteTerms: rewritePromptTerms,
+            purpose: routedPurpose, automaticContext: resolvedContext,
+            memoryContext: personalMemoryContext, emailMemoryLoader: writingMemoryLoader,
+            contextBudget: contextBudget
           )
         }
         let result = try await withTaskCancellationHandler {

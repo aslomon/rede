@@ -1,5 +1,10 @@
 import Foundation
 
+@MainActor
+protocol WorkflowContextReporting: AnyObject {
+  var onContextCoverage: ((ContextCoverage) -> Void)? { get set }
+}
+
 enum WorkflowContextPreparation {
   static func budget(
     provider: any RewriteProvider, config: RewriteConfig, dictatedText: String, localLimit: Int

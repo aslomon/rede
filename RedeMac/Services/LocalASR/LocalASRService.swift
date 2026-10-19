@@ -4,7 +4,14 @@ protocol LocalASRServicing: Sendable {
     func readiness(_ selection: LocalASRSelection?, language: String) async -> LocalASRReadiness
     func prepare(_ selection: LocalASRSelection, language: String,
                  onProgress: @escaping LocalASRDownloadService.Progress) async throws
+    func verifyInstalled(_ selection: LocalASRSelection, language: String) async throws
     func remove(_ selection: LocalASRSelection) async throws
+}
+
+extension LocalASRServicing {
+    func verifyInstalled(_ selection: LocalASRSelection, language: String) async throws {
+        throw LocalASRFailure.notVerified
+    }
 }
 
 actor LocalASRService: LocalASRServicing {
@@ -39,8 +46,18 @@ actor LocalASRService: LocalASRServicing {
         try Task.checkCancellation()
     }
 
+    func verifyInstalled(_ selection: LocalASRSelection, language: String = "de") async throws {
+        try Task.checkCancellation()
+        let engine = try engine(for: selection)
+        try await LocalASROfflineVerification.verify(engine: engine, configuration: .init(language: language))
+    }
+
     func transcribeFile(selection: LocalASRSelection, url: URL, language: String,
                         terms: [String]) async throws -> String {
+        let state = await readiness(selection, language: language)
+        if state.state == .notVerified { try await verifyInstalled(selection, language: language) }
+        if state.state == .needsDownload { throw LocalASRFailure.assetsMissing }
+        if state.state == .unavailable { throw LocalASRFailure.unsupported }
         guard await readiness(selection, language: language).canTranscribe else { throw LocalASRFailure.notVerified }
         try Task.checkCancellation()
         return try await engine(for: selection).transcribeFile(url: url, language: language, terms: terms)

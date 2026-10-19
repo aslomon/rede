@@ -6,8 +6,9 @@ enum AutomaticContextPrefetch {
   static func start(
     window: AXUIElement, focused: AXUIElement, initial: AutomaticRewriteContext
   ) -> BoundedContextOperation<AutomaticRewriteContext> {
-    let source = AccessibilityContextNodeSource(window: window, focused: focused)
     return BoundedContextOperation {
+      let source = AccessibilityContextNodeSource(window: window, focused: focused)
+      source.selectScope()
       let captured = AccessibleContextTraversal.capture(
         source: source, root: source.root, focused: source.focused)
       let allSegments = initial.segments + captured.segments
@@ -18,8 +19,8 @@ enum AutomaticContextPrefetch {
       result.text = text.isEmpty ? initial.text : text
       result.segments = allSegments
       result.coverage = captured.coverage
-      // The generic native adapter currently proves only the focused compose field, not a thread.
-      result.coverage.source = .focusedFieldOnly
+      result.coverage.source = source.selection.regionAncestorIndex == nil ? .focusedFieldOnly : .scopedDocument
+      result.coverage.ambiguousRegions = source.selection.ambiguousRegions
       result.coverage.charsKept = result.text.count
       result.coverage.omittedChars = max(
         captured.coverage.omittedChars, max(0, captured.coverage.charsRead - 128_000))

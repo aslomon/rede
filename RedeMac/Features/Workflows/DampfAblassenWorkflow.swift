@@ -4,11 +4,12 @@ import Observation
 
 @Observable
 @MainActor
-final class DampfAblassenWorkflow: Workflow {
+final class DampfAblassenWorkflow: Workflow, WorkflowContextReporting {
   let type = WorkflowType.dampfAblassen
   var phase: WorkflowPhase = .idle {
     didSet { onPhaseChange?(phase) }
   }
+  var onContextCoverage: ((ContextCoverage) -> Void)?
   var onOutput: WorkflowOutputHandler?
   var onPhaseChange: WorkflowPhaseChangeHandler?
   var onRun: WorkflowRunHandler?
@@ -32,6 +33,7 @@ final class DampfAblassenWorkflow: Workflow {
   private let localModelName: String
   private let automaticContext: AutomaticRewriteContext?
   private let memoryContext: MemoryContext?
+  private let emailMemoryLoader: EmailMemoryMatchLoader?
   private let userIdentity: UserIdentityContext?
   private var processingTask: Task<Void, Never>?
   private let remote: WorkflowRemoteContext
@@ -41,6 +43,7 @@ final class DampfAblassenWorkflow: Workflow {
   private let runs = WorkflowRunTracker()
   private let transcriptionOverride: WorkflowTranscriptionOverride?
   private let localContextTokenLimit: Int
+  private let localContextLimit: (@Sendable () async -> Int?)?
 
   init(
     rewrite: RewriteConfig,
@@ -54,11 +57,13 @@ final class DampfAblassenWorkflow: Workflow {
     localModelName: String = LocalTranscriptionService.recommendedFastModelName,
     automaticContext: AutomaticRewriteContext? = nil,
     memoryContext: MemoryContext? = nil,
+    emailMemoryLoader: EmailMemoryMatchLoader? = nil,
     userIdentity: UserIdentityContext? = nil,
     remote: WorkflowRemoteContext = WorkflowRemoteContext(),
     routing: PurposeRoutingPlan? = nil,
     transcriptionOverride: WorkflowTranscriptionOverride? = nil,
-    localContextTokenLimit: Int = 4096
+    localContextTokenLimit: Int = 4096,
+    localContextLimit: (@Sendable () async -> Int?)? = nil
   ) {
     self.rewrite = rewrite
     self.provider = provider
@@ -71,11 +76,13 @@ final class DampfAblassenWorkflow: Workflow {
     self.localModelName = localModelName
     self.automaticContext = automaticContext
     self.memoryContext = memoryContext
+    self.emailMemoryLoader = emailMemoryLoader
     self.userIdentity = userIdentity
     self.remote = remote
     self.routing = routing
     self.transcriptionOverride = transcriptionOverride
     self.localContextTokenLimit = localContextTokenLimit
+    self.localContextLimit = localContextLimit
   }
 
   // MARK: - Recording State
@@ -166,12 +173,16 @@ final class DampfAblassenWorkflow: Workflow {
     let rewritePromptTerms = rewriteTerms
     let automaticRewriteContext = automaticContext
     let personalMemoryContext = memoryContext
+    let writingMemoryLoader = emailMemoryLoader
     let identityContext = userIdentity
 
+    let selectedASR = remote.selectedLocalASR
+    let asrFallback = remote.localASRFallback
     let isRemoteAllowed = remote.isRemoteAllowed
     let liveSession = remote.live
     let routingPlan = routing
     let contextTokenLimit = localContextTokenLimit
+    let readyContextLimit = localContextLimit
     let injected = transcriptionOverride
     let runID = runs.begin()
     processingTask = Task(priority: .userInitiated) {
@@ -182,17 +193,12 @@ final class DampfAblassenWorkflow: Workflow {
       ) {
         if let injected { return try await injected(url, liveText) }
         return try await WorkflowTranscriptionProcessor.transcribeAndClean(
-          originalAudioURL: url,
-          mode: mode,
-          backend: transcriptionBackend,
-          vocabularyHints: vocabularyHints,
-          language: requestLanguage,
-          localModelName: selectedLocalModelName,
-          dictionary: dictationDictionary,
-          fuzzyTerms: correctionTerms,
-          silenceTrimmingEnabled: shouldTrimSilence,
-          isRemoteAllowed: isRemoteAllowed,
-          liveText: liveText
+          originalAudioURL: url, mode: mode,
+          backend: transcriptionBackend, vocabularyHints: vocabularyHints,
+          language: requestLanguage, localModelName: selectedLocalModelName,
+          dictionary: dictationDictionary, fuzzyTerms: correctionTerms,
+          silenceTrimmingEnabled: shouldTrimSilence, isRemoteAllowed: isRemoteAllowed,
+          liveText: liveText, selectedLocalASR: selectedASR, localASRFallback: asrFallback
         )
       }
       do {
@@ -211,9 +217,13 @@ final class DampfAblassenWorkflow: Workflow {
         let resolvedContext = await automaticRewriteContext?.resolved()
         try Task.checkCancellation()
         guard runs.isCurrent(runID) else { return }
+        if let resolvedContext { onContextCoverage?(resolvedContext.coverage) }
+        let servedLimit = await readyContextLimit?() ?? contextTokenLimit
+        try Task.checkCancellation()
+        guard runs.isCurrent(runID) else { return }
         let contextBudget = WorkflowContextPreparation.budget(
           provider: rewriteProvider, config: rewriteConfig,
-          dictatedText: transcription.cleanedText, localLimit: contextTokenLimit)
+          dictatedText: transcription.cleanedText, localLimit: servedLimit)
         // Automatik: one bounded decision. Cancel is terminal; any fallback continues unchanged.
         let routed = await PurposeRoutingStep.run(
           plan: routingPlan, dictatedText: transcription.cleanedText)
@@ -223,17 +233,13 @@ final class DampfAblassenWorkflow: Workflow {
         let routedPurpose = routed.purpose
         let rewriteWorker = Task.detached(priority: .userInitiated) {
           try await WorkflowRewriteProcessor.dampfAblassenResult(
-            cleanedRawText: transcription.cleanedText,
-            recordingDuration: recordingDuration,
-            mode: mode,
-            backend: transcriptionBackend,
-            rewrite: rewriteConfig,
-            provider: rewriteProvider,
-            rewriteTerms: rewritePromptTerms,
+            cleanedRawText: transcription.cleanedText, recordingDuration: recordingDuration,
+            mode: mode, backend: transcriptionBackend,
+            rewrite: rewriteConfig, provider: rewriteProvider, rewriteTerms: rewritePromptTerms,
             automaticContext: resolvedContext,
             memoryContext: personalMemoryContext,
             userIdentity: identityContext,
-            purpose: routedPurpose, contextBudget: contextBudget
+            purpose: routedPurpose, contextBudget: contextBudget, emailMemoryLoader: writingMemoryLoader
           )
         }
         let result = try await withTaskCancellationHandler {

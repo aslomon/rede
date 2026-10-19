@@ -10,6 +10,7 @@ final class LocalASRManager {
     private(set) var lastFallback: LocalASRFailure?
     @ObservationIgnored private let service: any LocalASRServicing
     @ObservationIgnored private var tasks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var refreshGeneration = UUID()
     @ObservationIgnored private var generations: [String: UUID] = [:]
 
     init(service: any LocalASRServicing = LocalASRService.shared) { self.service = service }
@@ -20,26 +21,41 @@ final class LocalASRManager {
     }
 
     func refresh(language: String = "de") async {
+        let generation = UUID()
+        refreshGeneration = generation
+        readiness = [:]
         for model in LocalASRCatalog.models {
-            readiness[model.id] = await service.readiness(model.selection, language: language)
+            let state = await service.readiness(model.selection, language: language)
+            guard refreshGeneration == generation, !Task.isCancelled else { return }
+            readiness[model.id] = state
         }
     }
 
     func prepare(_ selection: LocalASRSelection, language: String = "de") {
+        beginPreparation(selection, language: language, downloadsAllowed: true)
+    }
+
+    func verifyInstalled(_ selection: LocalASRSelection, language: String = "de") {
+        beginPreparation(selection, language: language, downloadsAllowed: false)
+    }
+
+    private func beginPreparation(_ selection: LocalASRSelection, language: String, downloadsAllowed: Bool) {
         guard tasks[selection.engineID] == nil else { return }
         let generation = UUID()
         generations[selection.engineID] = generation
         lastError = nil
-        progress[selection.engineID] = .init(fraction: 0, receivedBytes: 0,
-            totalBytes: LocalASRCatalog.model(for: selection)?.downloadBytes ?? 0)
+        progress[selection.engineID] = .init(fraction: downloadsAllowed ? 0 : 1, receivedBytes: 0,
+            totalBytes: downloadsAllowed ? LocalASRCatalog.model(for: selection)?.downloadBytes ?? 0 : 0)
         tasks[selection.engineID] = Task { [weak self, service] in
             do {
-                try await service.prepare(selection, language: language) { [weak self] value in
-                    Task { @MainActor in
-                        guard let self, self.generations[selection.engineID] == generation else { return }
-                        self.progress[selection.engineID] = value
+                if downloadsAllowed {
+                    try await service.prepare(selection, language: language) { [weak self] value in
+                        Task { @MainActor in
+                            guard let self, self.generations[selection.engineID] == generation else { return }
+                            self.progress[selection.engineID] = value
+                        }
                     }
-                }
+                } else { try await service.verifyInstalled(selection, language: language) }
             } catch {
                 guard let self else { return }
                 if !(error is CancellationError), !Task.isCancelled {

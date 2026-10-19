@@ -1,92 +1,63 @@
 import ApplicationServices
 import Foundation
 
-/// AX handles are immutable references. This adapter is confined to one detached capture worker;
-/// it never touches AppKit/observable state. Every cross-process message has a 100ms timeout.
+/// Native adapter confined to one detached capture worker. It starts at the nearest positively
+/// scoped region containing focus, never at the whole browser/window or a sibling article.
 final class AccessibilityContextNodeSource: AccessibleContextNodeSource, @unchecked Sendable {
   private var elements: [Int: AXUIElement]
-  private let deadline: ContinuousClock.Instant
-  let root: Int
+  private var ancestors: [Int: [String]] = [:]
+  private let reader: AccessibilityContextReader
+  private(set) var root: Int
   let focused: Int
+  private(set) var selection = ContextAdapterSelection(kind: .selectionOnly)
 
   init(window: AXUIElement, focused: AXUIElement) {
-    root = Int(bitPattern: CFHash(window))
     self.focused = Int(bitPattern: CFHash(focused))
-    elements = [root: window]
-    elements[self.focused] = focused
-    deadline = .now + .milliseconds(400)
+    root = self.focused
+    elements = [self.focused: focused]
+    reader = AccessibilityContextReader(deadline: .now + .milliseconds(400))
+  }
+
+  func selectScope() {
+    guard let element = elements[focused] else { return }
+    var chain: [(AXUIElement, AXNodeFacts)] = []
+    var next = reader.parent(element)
+    var seen: Set<Int> = [focused]
+    while let parent = next, chain.count < 12 {
+      let id = Int(bitPattern: CFHash(parent))
+      guard seen.insert(id).inserted else { break }
+      let facts = reader.facts(parent)
+      chain.append((parent, facts))
+      if facts.role == "AXWindow" || facts.role == "AXApplication" { break }
+      next = reader.parent(parent)
+    }
+    let facts = reader.facts(element, focused: true)
+    selection = ContextAdapterRegistry.select(focused: facts, ancestors: chain.map(\.1))
+    if let index = selection.regionAncestorIndex {
+      let scoped = chain[index].0
+      root = Int(bitPattern: CFHash(scoped))
+      elements[root] = scoped
+      let siblings = reader.parent(scoped).map { reader.children($0) } ?? []
+      selection.ambiguousRegions = siblings.filter { ContentScopePolicy.isRegion(reader.facts($0)) }.count > 1
+    }
+    ancestors[focused] = chain.flatMap { [$0.1.role, $0.1.subrole] + $0.1.domClasses }
   }
 
   func read(_ id: Int) -> AccessibleContextNode? {
-    guard let element = elements[id], ContinuousClock.now < deadline, !Task.isCancelled else {
-      return nil
-    }
-    AXUIElementSetMessagingTimeout(element, 0.1)
-    let role = string(element, kAXRoleAttribute)
-    let subrole = string(element, kAXSubroleAttribute)
-    let secure =
-      role.lowercased().contains("securetextfield")
-      || subrole.lowercased().contains("securetextfield")
-    if secure { return .init(id: id, secure: true) }
-    let kind = kind(role + " " + subrole)
-    // No generic window/group/static-text values: they may aggregate other inbox messages.
-    // Without an app-specific current-message adapter only the focused editable field is scoped.
-    if kind == .userInterface { return .init(id: id, kind: .userInterface) }
-    let scoped = id == focused && role.lowercased() == "axtextarea"
-    let text = scoped ? firstText(element) : ""
-    let children = childElements(element).map { child -> Int in
+    guard let element = elements[id], ContinuousClock.now < reader.deadline, !Task.isCancelled else { return nil }
+    let facts = reader.facts(element, focused: id == focused,
+      ancestors: ancestors[id] ?? [], insideRegion: root != focused)
+    let scope = ContentScopePolicy.classify(facts)
+    if scope == .interface { return .init(id: id, kind: .userInterface) }
+    if root == focused && selection.kind == .selectionOnly { return .init(id: id) }
+    let content = scope == .content ? reader.text(element) : (text: "", omitted: 0)
+    let childIDs = reader.children(element).map { child -> Int in
       let identity = Int(bitPattern: CFHash(child))
       elements[identity] = child
+      ancestors[identity] = (ancestors[id] ?? []) + [facts.role, facts.subrole] + facts.domClasses
       return identity
     }
-    guard ContinuousClock.now < deadline, !Task.isCancelled else { return nil }
-    return .init(
-      id: id, text: text, children: children, kind: kind,
-      isContentRegion: scoped)
-  }
-
-  private func kind(_ role: String) -> AccessibleContextSegment.Kind {
-    let lower = role.lowercased()
-    return ["toolbar", "menu", "sidebar", "outline", "list", "button", "tabgroup", "row"].contains {
-      lower.contains($0)
-    }
-      ? .userInterface : .content
-  }
-
-  private func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
-    guard ContinuousClock.now < deadline, !Task.isCancelled else { return nil }
-    let remaining = ContinuousClock.now.duration(to: deadline).components
-    let seconds = Double(remaining.seconds) + Double(remaining.attoseconds) / 1e18
-    AXUIElementSetMessagingTimeout(element, Float(min(0.1, max(0.001, seconds))))
-    var value: CFTypeRef?
-    guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else {
-      return nil
-    }
-    return value
-  }
-
-  private func string(_ element: AXUIElement, _ name: String) -> String {
-    guard let raw = value(element, name), CFGetTypeID(raw) == CFStringGetTypeID() else { return "" }
-    return (raw as? String) ?? ""
-  }
-
-  private func firstText(_ element: AXUIElement) -> String {
-    for name in [kAXValueAttribute, kAXTitleAttribute, kAXDescriptionAttribute] {
-      let text = string(element, name)
-      if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return text }
-    }
-    return ""
-  }
-
-  private func childElements(_ element: AXUIElement) -> [AXUIElement] {
-    var children: [AXUIElement] = []
-    var seen = Set<Int>()
-    for name in [kAXChildrenAttribute, kAXVisibleChildrenAttribute, kAXRowsAttribute] {
-      guard let raw = value(element, name), let array = raw as? [AXUIElement] else { continue }
-      for child in array.prefix(500) where seen.insert(Int(bitPattern: CFHash(child))).inserted {
-        children.append(child)
-      }
-    }
-    return children
+    return .init(id: id, text: content.text, children: childIDs,
+      isContentRegion: id == root || scope == .content, omittedCharacters: content.omitted)
   }
 }

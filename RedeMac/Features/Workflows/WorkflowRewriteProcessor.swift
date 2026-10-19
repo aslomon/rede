@@ -114,9 +114,13 @@ enum WorkflowRewriteProcessor {
     memoryContext: MemoryContext?,
     userIdentity: UserIdentityContext?,
     purpose: DictationPurpose = .other,
-    contextBudget: RewriteContextBudget = .cloud()
+    contextBudget: RewriteContextBudget = .cloud(),
+    emailMemoryLoader: EmailMemoryMatchLoader? = nil
   ) async throws -> WorkflowRewriteProcessingResult {
-    logNoLookupMemoryStage(mode: mode, backend: backend)
+    let emailMemory = await writingMemory(
+      text: cleanedRawText, context: automaticContext, loader: emailMemoryLoader,
+      level: rewrite.semanticEmailEnrichmentLevel)
+    try Task.checkCancellation()
     let promptStartedAt = Date()
     let basePrompt = LLMService.rewriteSystemPrompt(
       rewrite,
@@ -124,35 +128,28 @@ enum WorkflowRewriteProcessor {
       selection: nil,
       automaticContext: automaticContext,
       memory: memoryContext,
-      userIdentity: userIdentity, dictatedText: cleanedRawText, contextBudget: contextBudget, forActualRewrite: true)
+      userIdentity: userIdentity, emailMemory: emailMemory, dictatedText: cleanedRawText,
+      contextBudget: contextBudget, forActualRewrite: true)
     let systemPrompt = PurposeOverlay.apply(purpose, to: basePrompt)
     WorkflowLatencyDiagnostics.logStage(
       .promptConstruction,
-      mode: mode,
-      backend: backend,
+      mode: mode, backend: backend,
       startedAt: promptStartedAt
     )
 
     if rewrite.showTwoVariants, backend == .remote {
       return try await WorkflowRewriteVariantProcessor.resultWithConcurrentVariant(
-        cleanedRawText: cleanedRawText,
-        recordingDuration: recordingDuration,
-        mode: mode,
-        backend: backend,
-        provider: provider,
-        systemPrompt: systemPrompt,
+        cleanedRawText: cleanedRawText, recordingDuration: recordingDuration,
+        mode: mode, backend: backend, provider: provider, systemPrompt: systemPrompt,
         temperature: 0.4,
         rejectsNoSpeechSentinel: true
       )
     }
 
     let outcome = try await WorkflowRewriteVariantProcessor.firstRewrite(
-      provider: provider,
-      systemPrompt: systemPrompt,
-      userText: cleanedRawText,
+      provider: provider, systemPrompt: systemPrompt, userText: cleanedRawText,
       temperature: 0.4,
-      mode: mode,
-      backend: backend
+      mode: mode, backend: backend
     )
     let finalText = TranscriptionQualityService.cleanedTranscript(outcome.text)
     guard finalText != "KEINE_AUFNAHME_ERKANNT" else {
@@ -160,15 +157,10 @@ enum WorkflowRewriteProcessor {
     }
 
     return try await WorkflowRewriteVariantProcessor.resultWithOptionalVariant(
-      firstText: finalText,
-      firstOutcome: outcome,
-      cleanedRawText: cleanedRawText,
-      recordingDuration: recordingDuration,
-      mode: mode,
-      backend: backend,
-      rewrite: rewrite,
-      provider: provider,
-      systemPrompt: systemPrompt,
+      firstText: finalText, firstOutcome: outcome,
+      cleanedRawText: cleanedRawText, recordingDuration: recordingDuration,
+      mode: mode, backend: backend,
+      rewrite: rewrite, provider: provider, systemPrompt: systemPrompt,
       temperature: 0.4,
       rejectsNoSpeechSentinel: true
     )
@@ -182,40 +174,44 @@ enum WorkflowRewriteProcessor {
     rewrite: RewriteConfig,
     provider: any RewriteProvider,
     rewriteTerms: [String],
-    purpose: DictationPurpose = .other
+    purpose: DictationPurpose = .other,
+    automaticContext: AutomaticRewriteContext? = nil,
+    memoryContext: MemoryContext? = nil,
+    emailMemoryLoader: EmailMemoryMatchLoader? = nil,
+    contextBudget: RewriteContextBudget = .cloud()
   ) async throws -> WorkflowRewriteProcessingResult {
-    logNoLookupMemoryStage(mode: mode, backend: backend)
+    let emailMemory = await writingMemory(
+      text: cleanedRawText, context: automaticContext, loader: emailMemoryLoader,
+      level: rewrite.semanticEmailEnrichmentLevel)
+    try Task.checkCancellation()
     let promptStartedAt = Date()
     // The overlay goes after the whole emoji prompt, so density and tone stay the mode's own.
-    let systemPrompt = PurposeOverlay.apply(
-      purpose, to: LLMService.emojiSystemPrompt(rewrite, customTerms: rewriteTerms, forActualRewrite: true))
+    var contextRewrite = rewrite
+    contextRewrite.systemPrompt = LLMService.emojiSystemPrompt(rewrite, customTerms: rewriteTerms)
+    let basePrompt = LLMService.rewriteSystemPrompt(
+      contextRewrite, customTerms: [], selection: nil, automaticContext: automaticContext,
+      memory: memoryContext, emailMemory: emailMemory, dictatedText: cleanedRawText,
+      contextBudget: contextBudget, forActualRewrite: true)
+    let systemPrompt = PurposeOverlay.apply(purpose, to: basePrompt)
     WorkflowLatencyDiagnostics.logStage(
       .promptConstruction,
-      mode: mode,
-      backend: backend,
+      mode: mode, backend: backend,
       startedAt: promptStartedAt
     )
 
     if rewrite.showTwoVariants, backend == .remote {
       return try await WorkflowRewriteVariantProcessor.resultWithConcurrentVariant(
-        cleanedRawText: cleanedRawText,
-        recordingDuration: recordingDuration,
-        mode: mode,
-        backend: backend,
-        provider: provider,
-        systemPrompt: systemPrompt,
+        cleanedRawText: cleanedRawText, recordingDuration: recordingDuration,
+        mode: mode, backend: backend, provider: provider, systemPrompt: systemPrompt,
         temperature: LLMService.defaultRewriteTemperature,
         rejectsNoSpeechSentinel: true
       )
     }
 
     let outcome = try await WorkflowRewriteVariantProcessor.firstRewrite(
-      provider: provider,
-      systemPrompt: systemPrompt,
-      userText: cleanedRawText,
+      provider: provider, systemPrompt: systemPrompt, userText: cleanedRawText,
       temperature: LLMService.defaultRewriteTemperature,
-      mode: mode,
-      backend: backend
+      mode: mode, backend: backend
     )
     let finalText = TranscriptionQualityService.cleanedTranscript(outcome.text)
     guard finalText != "KEINE_AUFNAHME_ERKANNT" else {
@@ -223,26 +219,21 @@ enum WorkflowRewriteProcessor {
     }
 
     return try await WorkflowRewriteVariantProcessor.resultWithOptionalVariant(
-      firstText: finalText,
-      firstOutcome: outcome,
-      cleanedRawText: cleanedRawText,
-      recordingDuration: recordingDuration,
-      mode: mode,
-      backend: backend,
-      rewrite: rewrite,
-      provider: provider,
-      systemPrompt: systemPrompt,
+      firstText: finalText, firstOutcome: outcome,
+      cleanedRawText: cleanedRawText, recordingDuration: recordingDuration,
+      mode: mode, backend: backend,
+      rewrite: rewrite, provider: provider, systemPrompt: systemPrompt,
       temperature: LLMService.defaultRewriteTemperature,
       rejectsNoSpeechSentinel: true
     )
   }
 
-  private static func logNoLookupMemoryStage(mode: WorkflowType, backend: TranscriptionBackend) {
-    WorkflowLatencyDiagnostics.logStage(
-      .memoryContextRetrieval,
-      mode: mode,
-      backend: backend,
-      startedAt: Date()
-    )
+  private static func writingMemory(
+    text: String, context: AutomaticRewriteContext?, loader: EmailMemoryMatchLoader?,
+    level: SemanticEmailEnrichmentLevel
+  ) async -> EmailSemanticMemoryContext? {
+    let lookup = EmailMemoryLookup.start(dictatedText: text, context: context, loader: loader)
+    let matches = await EmailMemoryLookup.matches(lookup)
+    return matches.isEmpty ? nil : .init(matches: matches, level: level)
   }
 }
