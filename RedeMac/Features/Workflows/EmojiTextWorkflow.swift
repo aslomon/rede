@@ -9,6 +9,7 @@ final class EmojiTextWorkflow: Workflow, WorkflowContextReporting {
   var phase: WorkflowPhase = .idle {
     didSet { onPhaseChange?(phase) }
   }
+  var onMailCoverage: ((MailThreadCoverage) -> Void)?
   var onContextCoverage: ((ContextCoverage) -> Void)?
   var onOutput: WorkflowOutputHandler?
   var onPhaseChange: WorkflowPhaseChangeHandler?
@@ -35,7 +36,7 @@ final class EmojiTextWorkflow: Workflow, WorkflowContextReporting {
   private let memoryContext: MemoryContext?
   private let emailMemoryLoader: EmailMemoryMatchLoader?
   private let localContextTokenLimit: Int
-  private let localContextLimit: (@Sendable () async -> Int?)?
+  private let localContextLimit: (@Sendable () async throws -> Int?)?
   private var processingTask: Task<Void, Never>?
   private let remote: WorkflowRemoteContext
   private let routing: PurposeRoutingPlan?
@@ -61,7 +62,7 @@ final class EmojiTextWorkflow: Workflow, WorkflowContextReporting {
     memoryContext: MemoryContext? = nil,
     emailMemoryLoader: EmailMemoryMatchLoader? = nil,
     localContextTokenLimit: Int = 4096,
-    localContextLimit: (@Sendable () async -> Int?)? = nil
+    localContextLimit: (@Sendable () async throws -> Int?)? = nil
   ) {
     self.rewrite = rewrite
     self.provider = provider
@@ -127,7 +128,7 @@ final class EmojiTextWorkflow: Workflow, WorkflowContextReporting {
       }
       processRecording(totalStartedAt: stopStartedAt)
     } else {
-      automaticContext?.prefetch?.cancel()
+      automaticContext?.cancelPendingCapture()
       processingTask?.cancel()
       remote.live?.cancel()
       runs.invalidate()
@@ -136,7 +137,7 @@ final class EmojiTextWorkflow: Workflow, WorkflowContextReporting {
   }
 
   func reset() {
-    automaticContext?.prefetch?.cancel()
+    automaticContext?.cancelPendingCapture()
     processingTask?.cancel()
     remote.live?.cancel()
     runs.invalidate()
@@ -210,11 +211,12 @@ final class EmojiTextWorkflow: Workflow, WorkflowContextReporting {
         try WorkflowContextPreparation.validate(
           transcription.cleanedText, duration: recordingDuration)
 
-        let resolvedContext = await automaticRewriteContext?.resolved()
+        let liveContext = await automaticRewriteContext?.resolved()
+        let resolvedContext = await liveContext?.addingStoredMail(dictatedText: transcription.cleanedText)
         try Task.checkCancellation()
         guard runs.isCurrent(runID) else { return }
-        if let resolvedContext { onContextCoverage?(resolvedContext.coverage) }
-        let servedLimit = await readyContextLimit?() ?? contextTokenLimit
+        reportContext(resolvedContext)
+        let servedLimit = try await readyContextLimit?() ?? contextTokenLimit
         try Task.checkCancellation()
         guard runs.isCurrent(runID) else { return }
         let contextBudget = WorkflowContextPreparation.budget(

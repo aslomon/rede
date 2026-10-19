@@ -19,6 +19,21 @@ enum MemoryRoute {
     }
   }
 
+  static func filteredContext(
+    _ context: AutomaticRewriteContext?, destination: DestinationKind
+  ) -> AutomaticRewriteContext? {
+    guard var context else { return nil }
+    guard !allowed(destination: destination, liveMailBound: false, secureLocal: true).contains(.mailThreads)
+    else { return context }
+    if context.coverage.source == .appleMail || context.appBundleID == "com.apple.mail" { return nil }
+    context.segments.removeAll { $0.provenance == .liveMail || $0.provenance == .storedMail }
+    context.mailThread = nil
+    context.mailCoverage = nil
+    context.mailPrefetch = nil
+    context.storedMailLookup = nil
+    return context
+  }
+
   static func writingExamples(
     _ records: [EmailSemanticMemoryRecord], destination: DestinationKind,
     modeConfigs: [ModeConfig.ID: ModeConfig]

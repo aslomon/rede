@@ -10,6 +10,7 @@ final class LocalASRManager {
     private(set) var lastFallback: LocalASRFailure?
     @ObservationIgnored private let service: any LocalASRServicing
     @ObservationIgnored private var tasks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var currentLanguage = "de"
     @ObservationIgnored private var refreshGeneration = UUID()
     @ObservationIgnored private var generations: [String: UUID] = [:]
 
@@ -21,6 +22,7 @@ final class LocalASRManager {
     }
 
     func refresh(language: String = "de") async {
+        currentLanguage = language
         let generation = UUID()
         refreshGeneration = generation
         readiness = [:]
@@ -66,7 +68,7 @@ final class LocalASRManager {
             generations[selection.engineID] = nil
             tasks[selection.engineID] = nil
             progress[selection.engineID] = nil
-            await refresh(language: language)
+            await refresh(language: currentLanguage)
         }
     }
 

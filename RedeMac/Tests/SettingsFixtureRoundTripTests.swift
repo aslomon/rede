@@ -40,6 +40,10 @@ final class SettingsFixtureRoundTripTests: XCTestCase {
     let settings = try decodeFixture()
 
     XCTAssertFalse(settings.liveTranscriptionEnabled)
+    XCTAssertFalse(settings.localLiveEnabled)
+    XCTAssertFalse(settings.appleMailConnectorEnabled)
+    XCTAssertFalse(settings.mailThreadMemoryEnabled)
+    XCTAssertFalse(settings.mailReferenceFetchEnabled)
     XCTAssertFalse(settings.purposeRoutingEnabled)
     XCTAssertTrue(settings.purposeRoutingIncludesFieldText)
     XCTAssertEqual(settings.dismissedModelOffers, [])
@@ -82,8 +86,13 @@ final class SettingsFixtureRoundTripTests: XCTestCase {
       Set(resaved.keys).subtracting(original.keys),
       [
         "liveTranscriptionEnabled", "purposeRoutingEnabled", "purposeRoutingIncludesFieldText",
-        "dismissedModelOffers"
+        "dismissedModelOffers", "localLiveEnabled", "appleMailConnectorEnabled",
+        "mailThreadMemoryEnabled", "mailReferenceFetchEnabled"
       ])
+    for key in ["localLiveEnabled", "appleMailConnectorEnabled", "mailThreadMemoryEnabled",
+      "mailReferenceFetchEnabled"] {
+      XCTAssertEqual(resaved[key] as? Bool, false, key)
+    }
     XCTAssertTrue(Set(original.keys).isSubset(of: resaved.keys), "no existing key may disappear")
   }
 

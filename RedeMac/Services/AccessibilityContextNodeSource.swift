@@ -40,7 +40,7 @@ final class AccessibilityContextNodeSource: AccessibleContextNodeSource, @unchec
       let siblings = reader.parent(scoped).map { reader.children($0) } ?? []
       selection.ambiguousRegions = siblings.filter { ContentScopePolicy.isRegion(reader.facts($0)) }.count > 1
     }
-    ancestors[focused] = chain.flatMap { [$0.1.role, $0.1.subrole] + $0.1.domClasses }
+    ancestors[focused] = chain.flatMap { $0.1.exclusionMetadata }
   }
 
   func read(_ id: Int) -> AccessibleContextNode? {
@@ -54,7 +54,7 @@ final class AccessibilityContextNodeSource: AccessibleContextNodeSource, @unchec
     let childIDs = reader.children(element).map { child -> Int in
       let identity = Int(bitPattern: CFHash(child))
       elements[identity] = child
-      ancestors[identity] = (ancestors[id] ?? []) + [facts.role, facts.subrole] + facts.domClasses
+      ancestors[identity] = (ancestors[id] ?? []) + facts.exclusionMetadata
       return identity
     }
     return .init(id: id, text: content.text, children: childIDs,

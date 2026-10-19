@@ -12,7 +12,7 @@ enum ContextAdapterRegistry {
     focused: AXNodeFacts, ancestors: [AXNodeFacts], siblingRegions: Int = 0
   ) -> ContextAdapterSelection {
     var target = focused
-    target.ancestorRoles += ancestors.flatMap { [$0.role, $0.subrole] + $0.domClasses }
+    target.ancestorRoles += ancestors.flatMap(\.exclusionMetadata)
     guard ContentScopePolicy.classify(target) != .interface else { return .init(kind: .selectionOnly) }
     let region = ancestors.firstIndex(where: ContentScopePolicy.isRegion)
     let editable = ContentScopePolicy.classify(target) == .content

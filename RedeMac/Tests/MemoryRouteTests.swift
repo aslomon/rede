@@ -28,6 +28,23 @@ final class MemoryRouteTests: XCTestCase {
     XCTAssertEqual(MemoryRoute.writingExamples([email], destination: .chat, modeConfigs: [:]), [email])
   }
 
+  func testPromptAndCodePromptsCannotReceiveRawMailFactsThroughAXOrStoredSegments() {
+    var rewrite = ModeConfig.default(for: .dampfAblassen).rewrite
+    rewrite.useAutomaticFieldContext = true
+    for destination in [DestinationKind.prompt, .code] {
+      var context = AutomaticRewriteContext(text: "CURRENT CODE", appBundleID: "editor", appName: nil, windowTitle: nil)
+      context.segments = [.init(text: "CURRENT CODE"),
+        .init(text: "PRIVATE MAIL CANARY", provenance: .storedMail)]
+      let safe = MemoryRoute.filteredContext(context, destination: destination)
+      let prompt = LLMService.rewriteSystemPrompt(rewrite, customTerms: [], selection: nil, automaticContext: safe)
+      XCTAssertTrue(prompt.contains("CURRENT CODE"))
+      XCTAssertFalse(prompt.contains("PRIVATE MAIL CANARY"))
+      context.appBundleID = "com.apple.mail"
+      context.text = "PRIVATE MAIL CANARY"
+      XCTAssertNil(MemoryRoute.filteredContext(context, destination: destination))
+    }
+  }
+
   private func record(mode: String, text: String) -> EmailSemanticMemoryRecord {
     .init(date: .now, modeID: mode, appBundleID: nil, appName: nil, windowTitle: nil,
       rawTranscript: "synthetic", finalText: text, embedding: [1, 0], embeddingModel: "same")

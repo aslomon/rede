@@ -77,6 +77,9 @@ final class AppState {
   /// Backs the "Lokale Modelle" management window (installed models, downloads).
   let localModelManager: LocalModelManager
   private var activeLaunchSource: WorkflowLaunchSource = .manual
+  let mailContextServices = MailContextServices()
+  var lastMailCoverage: MailThreadCoverage?
+  var mailAutomationState: MailAutomationState = .notEnabled
   var lastContextCoverage: ContextCoverage?
   private var contextRunGeneration = UUID()
   private var activeModeID: ModeConfig.ID?
@@ -99,6 +102,7 @@ final class AppState {
   var appSettings: AppSettings {
     didSet {
       remoteGate.update(secureLocalEnabled: appSettings.secureLocalModeEnabled)
+      synchronizeMailFlags()
       saveSettings()
       if oldValue.selectedLocalTranscriptionModelName
         != appSettings.selectedLocalTranscriptionModelName
@@ -232,6 +236,9 @@ final class AppState {
       installedModelIDs: Set(resolvedModelManager.llamaCppInstalled.map(\.id)))
     self.appSettings = loadedSettings
     remoteGate.update(secureLocalEnabled: loadedSettings.secureLocalModeEnabled)
+    mailContextServices.flags.update(connector: loadedSettings.appleMailConnectorEnabled,
+      memory: loadedSettings.mailThreadMemoryEnabled, references: loadedSettings.mailReferenceFetchEnabled)
+    mailAutomationState = loadedSettings.appleMailConnectorEnabled ? .unknown : .notEnabled
     self.transcriptionSettings = transcriptionSettings ?? Self.loadTranscriptionSettings()
     self.textImprovementSettings = textImprovementSettings ?? Self.loadTextImprovementSettings()
     self.dampfAblassenSettings = dampfAblassenSettings ?? Self.loadDampfAblassenSettings()
@@ -250,7 +257,7 @@ final class AppState {
     if prewarmEnginesAtLaunch {
       refreshLocalASRReadiness()
       prewarmLocalRewriteIfNeeded()
-      if let config = appSettings.modes.values.first(where: {
+      if let config = self.appSettings.modes.values.first(where: {
         $0.kind.rewritesText && $0.rewrite.useSemanticEmailMemory
       }) { startEmailMemoryWarmup(for: config) }
     }
@@ -1315,11 +1322,18 @@ final class AppState {
     activeModeID = config.id
     contextRunGeneration = UUID()
     lastContextCoverage = nil
+    lastMailCoverage = nil
     startEmailMemoryWarmup(for: config)
     lastRoutingNote = nil
     activePasteTarget = capturePasteTarget(for: source)
     let selection = captureSelectionContext(for: config, source: source)
-    let automaticContext = captureAutomaticContext(for: config, source: source)
+    let genericContext = captureAutomaticContext(for: config, source: source)
+    let category = PasteContextCategory.categorize(bundleID: activePasteTarget?.bundleIdentifier,
+      role: activePasteTarget?.elementRole, windowTitle: activePasteTarget?.windowTitle)
+    let automaticContext = mailContextServices.context(initial: genericContext, destination: .init(
+      bundleID: activePasteTarget?.bundleIdentifier, processID: activePasteTarget?.processIdentifier ?? 0,
+      windowTitle: activePasteTarget?.windowTitle, category: category, config: config,
+      isSecureField: activePasteTarget?.isSecureField ?? false))
     if config.rewrite.useAutomaticFieldContext {
       var coverage = automaticContext?.coverage ?? .unknown
       coverage.accessibilityDenied = !AXIsProcessTrusted()
@@ -1608,6 +1622,7 @@ final class AppState {
 
   func resetCurrentWorkflow() {
     contextRunGeneration = UUID()
+    mailContextServices.flags.cancelRun()
     activeWorkflow?.reset()
     activeWorkflow = nil
     activeModeID = nil
@@ -2057,6 +2072,11 @@ final class AppState {
         guard let self, contextRunGeneration == generation, activeWorkflow?.phase.isActive == true else { return }
         lastContextCoverage = coverage
       }
+      reporting.onMailCoverage = { [weak self] coverage in
+        guard let self, contextRunGeneration == generation, activeWorkflow?.phase.isActive == true else { return }
+        lastMailCoverage = coverage
+        mailAutomationState = coverage.automation
+      }
     }
     workflow.onOutput = { [weak self] text in
       self?.handleWorkflowOutput(text)
@@ -2234,10 +2254,16 @@ final class AppState {
     resetCurrentWorkflow()
   }
 
-  private func localContextLimitProvider(for config: ModeConfig) -> (@Sendable () async -> Int?)? {
+  private func localContextLimitProvider(for config: ModeConfig) -> (@Sendable () async throws -> Int?)? {
     guard resolvedRewriteBackend(for: config) == .local else { return nil }
     let modelID = appSettings.selectedLocalLLM.modelID
-    return { await LlamaCppRuntimeService.shared.contextTokenLimit(for: modelID) }
+    return {
+      let runtime = LlamaCppRuntimeService.shared
+      if let ready = await runtime.contextTokenLimit(for: modelID) { return ready }
+      _ = try await runtime.client(for: modelID)
+      try Task.checkCancellation()
+      return await runtime.contextTokenLimit(for: modelID)
+    }
   }
 
   private func startEmailMemoryWarmup(for config: ModeConfig) {
@@ -2306,6 +2332,7 @@ final class AppState {
   }
 
   private func handleWorkflowPhaseChange(_ phase: WorkflowPhase, workflow: any Workflow) {
+    mailContextServices.flags.setPhase(active: phase.isActive, idle: phase == .idle)
     menuBarStatusResetTask?.cancel()
 
     switch phase {

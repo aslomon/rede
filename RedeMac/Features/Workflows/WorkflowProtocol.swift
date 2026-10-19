@@ -263,6 +263,9 @@ struct AppSettings: Codable, Sendable {
   var hasAutoSelectedFastLocalModel: Bool = false
   var selectedLocalASR: LocalASRSelection? = nil
   var localLiveEnabled: Bool = false
+  var appleMailConnectorEnabled = false
+  var mailThreadMemoryEnabled = false
+  var mailReferenceFetchEnabled = false
   /// The selected local rewrite runtime and model. `.local` workflow backends route through this
   /// runtime-neutral selection. New installs prefer the bundled llama.cpp path, with no model
   /// pre-selected until a GGUF is installed.
@@ -406,6 +409,7 @@ struct AppSettings: Codable, Sendable {
     case selectedLocalTranscriptionModelName
     case hasAutoSelectedFastLocalModel
     case selectedLocalASR
+    case appleMailConnectorEnabled, mailThreadMemoryEnabled, mailReferenceFetchEnabled
     case localLiveEnabled
     case selectedLocalLLM
     case selectedLocalLLMModelName
@@ -434,6 +438,9 @@ struct AppSettings: Codable, Sendable {
   init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     wasDecodedFromStorage = true
+    appleMailConnectorEnabled = try container.decodeIfPresent(Bool.self, forKey: .appleMailConnectorEnabled) ?? false
+    mailThreadMemoryEnabled = try container.decodeIfPresent(Bool.self, forKey: .mailThreadMemoryEnabled) ?? false
+    mailReferenceFetchEnabled = try container.decodeIfPresent(Bool.self, forKey: .mailReferenceFetchEnabled) ?? false
     selectedLocalASR = try container.decodeIfPresent(LocalASRSelection.self, forKey: .selectedLocalASR)
     localLiveEnabled = try container.decodeIfPresent(Bool.self, forKey: .localLiveEnabled) ?? false
     hotkeyMode = try container.decodeIfPresent(HotkeyMode.self, forKey: .hotkeyMode) ?? .hold

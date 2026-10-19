@@ -24,6 +24,20 @@ final class CurrentModelMetadataTests: XCTestCase {
     XCTAssertEqual(model.verification, .loadTested(build: "b9360", date: "2026-10-19"))
     XCTAssertEqual(model.minimumRuntimeBuild, "b9360")
     XCTAssertEqual(model.repository, "ggml-org/gemma-4-E4B-it-GGUF")
-    for current in LlamaCppModelCatalog.currentModels { XCTAssertEqual(current.verification, .unverified) }
+    for current in LlamaCppModelCatalog.currentModels where current.id != "qwen3.5-4b-q4-k-m" {
+      XCTAssertEqual(current.verification, .unverified)
+    }
+  }
+
+  func testExactCurrentQwenArtifactIsLoadTestedButHasNoAcceptedRewriteEvidence() throws {
+    let model = try XCTUnwrap(LlamaCppModelCatalog.currentModels.first { $0.id == "qwen3.5-4b-q4-k-m" })
+    XCTAssertEqual(model.fileName, "Qwen3.5-4B-Q4_K_M.gguf")
+    XCTAssertEqual(model.sha256, "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4")
+    XCTAssertEqual(model.sizeBytes, 2_740_937_888)
+    XCTAssertEqual(model.verification, .loadTested(build: "b9360", date: "2026-10-19"))
+    let evidence = try XCTUnwrap(model.rewriteBenchmark)
+    XCTAssertFalse(evidence.hasAcceptedRewriteEvidence)
+    XCTAssertFalse(evidence.productionConstraintVerified)
+    XCTAssertFalse(evidence.canRecommend)
   }
 }

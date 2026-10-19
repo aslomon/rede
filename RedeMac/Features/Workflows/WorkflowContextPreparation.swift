@@ -3,6 +3,14 @@ import Foundation
 @MainActor
 protocol WorkflowContextReporting: AnyObject {
   var onContextCoverage: ((ContextCoverage) -> Void)? { get set }
+  var onMailCoverage: ((MailThreadCoverage) -> Void)? { get set }
+}
+
+extension WorkflowContextReporting {
+  func reportContext(_ context: AutomaticRewriteContext?) {
+    if let context { onContextCoverage?(context.coverage) }
+    if let coverage = context?.mailCoverage { onMailCoverage?(coverage) }
+  }
 }
 
 enum WorkflowContextPreparation {

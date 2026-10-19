@@ -73,13 +73,18 @@ struct SystemCapabilities: Equatable {
 
   /// Human-readable reason for the recommendation, e.g. "Passt komfortabel in deine 48 GB RAM".
   func recommendationReason(for model: LlamaCppModelCatalog.Model) -> String {
+    let tested: String
+    switch model.verification {
+    case .loadTested: tested = " Lokal geprüft: lädt und läuft — kein Qualitätsurteil."
+    case .unverified: tested = " Noch nicht lokal geprüft."
+    }
     switch fit(forRuntimeRAMGB: model.estimatedRuntimeRAMGB) {
     case .comfortable:
-      return "Beste Qualität, die komfortabel in deine \(formattedRAM) RAM passt."
+      return "Geschätzter RAM-Bedarf passt komfortabel in deine \(formattedRAM).\(tested)"
     case .tight:
-      return "Passt gerade so in deine \(formattedRAM) RAM — schließe ggf. andere Apps."
+      return "Geschätzter RAM-Bedarf passt knapp in deine \(formattedRAM) — schließe ggf. andere Apps.\(tested)"
     case .tooLarge:
-      return "Kleinstes verfügbares Modell für deine \(formattedRAM) RAM."
+      return "Der geschätzte RAM-Bedarf liegt über dem sicher nutzbaren Anteil deiner \(formattedRAM).\(tested)"
     }
   }
 

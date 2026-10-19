@@ -9,6 +9,7 @@ final class DampfAblassenWorkflow: Workflow, WorkflowContextReporting {
   var phase: WorkflowPhase = .idle {
     didSet { onPhaseChange?(phase) }
   }
+  var onMailCoverage: ((MailThreadCoverage) -> Void)?
   var onContextCoverage: ((ContextCoverage) -> Void)?
   var onOutput: WorkflowOutputHandler?
   var onPhaseChange: WorkflowPhaseChangeHandler?
@@ -43,7 +44,7 @@ final class DampfAblassenWorkflow: Workflow, WorkflowContextReporting {
   private let runs = WorkflowRunTracker()
   private let transcriptionOverride: WorkflowTranscriptionOverride?
   private let localContextTokenLimit: Int
-  private let localContextLimit: (@Sendable () async -> Int?)?
+  private let localContextLimit: (@Sendable () async throws -> Int?)?
 
   init(
     rewrite: RewriteConfig,
@@ -63,7 +64,7 @@ final class DampfAblassenWorkflow: Workflow, WorkflowContextReporting {
     routing: PurposeRoutingPlan? = nil,
     transcriptionOverride: WorkflowTranscriptionOverride? = nil,
     localContextTokenLimit: Int = 4096,
-    localContextLimit: (@Sendable () async -> Int?)? = nil
+    localContextLimit: (@Sendable () async throws -> Int?)? = nil
   ) {
     self.rewrite = rewrite
     self.provider = provider
@@ -131,7 +132,7 @@ final class DampfAblassenWorkflow: Workflow, WorkflowContextReporting {
       processRecording(totalStartedAt: stopStartedAt)
     } else {
       processingTask?.cancel()
-      automaticContext?.prefetch?.cancel()
+      automaticContext?.cancelPendingCapture()
       remote.live?.cancel()
       runs.invalidate()
       phase = .idle
@@ -140,7 +141,7 @@ final class DampfAblassenWorkflow: Workflow, WorkflowContextReporting {
 
   func reset() {
     processingTask?.cancel()
-    automaticContext?.prefetch?.cancel()
+    automaticContext?.cancelPendingCapture()
     remote.live?.cancel()
     runs.invalidate()
     if recorder.isRecording {
@@ -214,11 +215,12 @@ final class DampfAblassenWorkflow: Workflow, WorkflowContextReporting {
         try WorkflowContextPreparation.validate(transcription.cleanedText, duration: recordingDuration)
 
         phase = .running("wird umformuliert …")
-        let resolvedContext = await automaticRewriteContext?.resolved()
+        let liveContext = await automaticRewriteContext?.resolved()
+        let resolvedContext = await liveContext?.addingStoredMail(dictatedText: transcription.cleanedText)
         try Task.checkCancellation()
         guard runs.isCurrent(runID) else { return }
-        if let resolvedContext { onContextCoverage?(resolvedContext.coverage) }
-        let servedLimit = await readyContextLimit?() ?? contextTokenLimit
+        reportContext(resolvedContext)
+        let servedLimit = try await readyContextLimit?() ?? contextTokenLimit
         try Task.checkCancellation()
         guard runs.isCurrent(runID) else { return }
         let contextBudget = WorkflowContextPreparation.budget(
