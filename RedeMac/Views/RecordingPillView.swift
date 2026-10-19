@@ -111,7 +111,6 @@ struct RecordingPillView: View {
 
   // The pill keeps its per-mode accent (mode cueing). rede branding lives in the WRITING — the
   // lowercase voice across status/error/copied/variant copy — not in recoloring the live state.
-  private var tint: Color { phase == .cancelled ? .red : accentColor }
 
   /// Spoken summary of the pill's current state for VoiceOver.
   private var pillAccessibilityLabel: String {
@@ -126,8 +125,21 @@ struct RecordingPillView: View {
   }
 
   private var pillContent: some View {
+    capsuleContent
+      .modifier(PillGlassSurface())
+      .animation(.easeInOut(duration: 0.2), value: phase)
+      .animation(.easeInOut(duration: 0.16), value: busyNotice)
+  }
+
+  /// Dot + trailing slot inside the capsule padding — everything that sizes the capsule, without
+  /// the glass surface (which adds no layout). Internal so tests can render the layout offscreen.
+  var capsuleContent: some View {
     HStack(spacing: 8) {
-      recordingDot
+      // The cancel flash is a lone ✕: with a dot beside it the capsule is symmetric but the symbol
+      // itself reads right of centre.
+      if phase != .cancelled {
+        recordingDot
+      }
 
       if phase == .cancelled {
         Image(systemName: "xmark")
@@ -175,17 +187,14 @@ struct RecordingPillView: View {
     }
     .padding(.horizontal, 12)
     .frame(height: pillHeight)
-    .modifier(PillGlassSurface())
-    .animation(.easeInOut(duration: 0.2), value: phase)
-    .animation(.easeInOut(duration: 0.16), value: busyNotice)
   }
 
   // MARK: - Subviews
 
-  /// Accent dot — turns red on cancel; gently pulses while processing to signal "working".
+  /// Accent dot — gently pulses while processing to signal "working". Absent in the cancel flash.
   private var recordingDot: some View {
     Circle()
-      .fill(tint)
+      .fill(accentColor)
       .frame(width: 6, height: 6)
       .scaleEffect(phase == .processing ? 1.25 : 1.0)
       .opacity(phase == .processing ? 0.65 : 1.0)

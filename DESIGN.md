@@ -472,6 +472,26 @@ Der Live-Punkt der schwebenden Pille trägt das **rede-Violett** (`RedeBrand.vio
 nicht den per-Modus-Akzent — so liest sich die Pille auf einen Blick als „rede". Die Waveform
 behält den Modus-Akzent zur Modus-Kodierung. Rot nur im Abbruch-Zustand.
 
+### Pill window contract (shadow and centring)
+
+- The pill lives in a borderless, non-activating, clear, non-opaque `NSPanel` with
+  `hasShadow = false`: an AppKit window shadow of a transparent hosted panel reads as a rectangle.
+  The only shadows are the SwiftUI / Liquid Glass ones drawn inside the hosting view, so the panel
+  bounds clip them unless the hosted content keeps a transparent margin.
+- `RecordingPillPanelGeometry.margins` is that margin. It derives from the card shadow tokens
+  (`LiquidGlass.pillCardShadowRadius` / `pillCardShadowOffset`: reach = 1.5 × radius, the bottom adds
+  the offset). The top margin equals the 20pt gap between the visible frame and the capsule, so the
+  panel never reaches into the menu bar / notch area. Changing a pill shadow means changing the
+  tokens, never a one-off margin.
+- The hosting view is pinned on centre-X and top only. The panel is re-fitted and re-centred after
+  every content-size change, the cancel flash included, and the capsule stays on the panel's centre
+  line while a frame is still stale. The cancel flash is a lone red ✕ (the recording dot is
+  dropped for it) in symmetric 12pt padding, so the symbol itself, not a dot + ✕ cluster, sits on
+  the centre line.
+- `ImageRenderer` previews show layout and ink only — no Liquid Glass, materials or window shadows.
+  Shadow falloff has to be judged on the real panel: `RecordingPillNativePreviewTests` (compiled
+  only with `-DREDE_NATIVE_PREVIEW`) puts the real panel on screen for a manual look.
+
 ## App- und Menüleisten-Icons
 
 - App-Icon: **Electric-Violet (`#6E56F8`) Rundquadrat** mit dem rede-Mark — weiße Sprechblase

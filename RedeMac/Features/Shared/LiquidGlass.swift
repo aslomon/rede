@@ -22,6 +22,10 @@ public enum LiquidGlass {
   public static let cardCornerRadius: CGFloat = 10
   /// Corner radius for expanded pill cards (CardGlassModifier).
   public static let pillCardRadius: CGFloat = 14
+  /// Shadow of the expanded pill card (CardGlassModifier, macOS 26 path). The pill panel's
+  /// transparent margin is derived from these values (`RecordingPillPanelGeometry`).
+  public static let pillCardShadowRadius: CGFloat = 20
+  public static let pillCardShadowOffset: CGFloat = 5
   /// Tint strength for accent-tinted glass on macOS 26. Full-strength accent glass produced
   /// saturated surfaces on which `.secondary` captions became hard to read (legibility bug);
   /// a soft wash keeps the accent identity while text stays on a near-neutral surface.
@@ -70,7 +74,9 @@ public struct CardGlassModifier: ViewModifier {
       content
         .glassEffect(.regular, in: .rect(cornerRadius: radius))
         // Shadow on macOS 26 path
-        .shadow(color: .black.opacity(0.15), radius: 20, y: 5)
+        .shadow(
+          color: .black.opacity(0.15), radius: LiquidGlass.pillCardShadowRadius,
+          y: LiquidGlass.pillCardShadowOffset)
     } else {
       content
         .background(
