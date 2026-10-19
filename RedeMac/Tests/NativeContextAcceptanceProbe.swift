@@ -26,6 +26,9 @@
       let phase = try phase(from: environment)
       let evidence = try evidenceURL(environment: environment, phase: phase)
       try require(AXIsProcessTrusted(), "Accessibility permission absent; no permission requested")
+      // The operator restores the synthetic fixture after the test host takes focus.
+      try await Task.sleep(for: .seconds(12))
+      try Task.checkCancellation()
       let target = try guardedTarget(phase: phase)
       let focused = try XCTUnwrap(element(target.window, kAXFocusedUIElementAttribute)
         ?? element(target.app, kAXFocusedUIElementAttribute), "Synthetic editor is not focused")
