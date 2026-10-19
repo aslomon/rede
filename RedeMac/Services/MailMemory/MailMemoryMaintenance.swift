@@ -83,7 +83,7 @@ extension MailMemoryStore {
     private func removalPaths(_ entry: MailThreadMetadata, record: MailThreadRecord) throws -> [String] {
         let messageIDs = Set(record.messages.map(\.messageID))
         var paths = [entry.file]
-        for path in try files.backupFiles() {
+        for path in try files.backupFiles() + files.list("recovery") {
             if let old = try? decoder.decode(MailThreadRecord.self, from: files.read(path)),
                !Set(old.messages.map(\.messageID)).isDisjoint(with: messageIDs) { paths.append(path) }
         }
@@ -101,7 +101,7 @@ extension MailMemoryStore {
         guard let key = receipt.threadKey, entries[key] == nil else { throw MailMemoryFailure.restoreConflict }
         let paths = try MailMemoryFiles.inventory(receipt.trashedURL)
         for path in paths {
-            guard path.hasPrefix("threads/") || path.hasPrefix("backup/"),
+            guard path.hasPrefix("threads/") || path.hasPrefix("backup/") || path.hasPrefix("recovery/"),
                   try !files.exists(path) else { throw MailMemoryFailure.restoreConflict }
         }
         for path in paths {
