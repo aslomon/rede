@@ -188,7 +188,8 @@ hotkey-modus, aufnahmelänge, enrichment, verarbeitung online/lokal) — immer t
   vier Schritte zur OpenAI Platform und verlinkt Platform, API-Key-Seite, Quickstart und Preise.
 - **Exklusive Modellpfade**: Im Modelle-Tab werden nur die Karten des aktiven Pfads gezeigt.
   Online zeigt OpenAI-Key/Online-Modelle; lokal zeigt Whisper + lokales Sprachmodell. Keine
-  gedimmten oder optionalen lokalen Modellkarten im Online-Pfad.
+  gedimmten oder optionalen lokalen Modellkarten im Online-Pfad. Einzige Ausnahme: die Karte
+  „lokale spracherkennung“ (siehe „Lokale Spracherkennung“) zeigt sich in beiden Pfaden.
 - **Einheitliche Modellverwaltung**: Das „Lokale Modelle"-Fenster (`LocalModelsView`) verwaltet alle
   drei lokalen Modelltypen an einem Ort — Transkription (Whisper, `WhisperModelsSection`),
   Umschreiben (llama.cpp/GGUF) und Embedding. Jede Modellzeile folgt demselben Muster: grün/blau-Badge +
@@ -289,6 +290,45 @@ rendern sie nur und halten die deutsche Copy.
   „wie lange OpenAI diese anfragen aufbewahrt, steuert rede nicht“; Rückfälle klingen ruhig
   („wie gewohnt“), nie nach Fehler. Gesendet-Audio ist nicht zurückholbar — das steht beim
   Live-Schalter.
+
+## Lokale Spracherkennung: Engine-Wahl · lokales Live (additiv)
+
+Keine neue visuelle Sprache: `SettingsSection`, `ModelSelectRow`, `RedeStatusPill`, `.tokenCard`,
+`DeleteModelButton`, `InfoDisclosure`. Logik und Copy sind pur und getestet
+(`LocalASRSettingsModel`, `LocalASRSettingsCopy`); Views rendern nur. Neues Icon: `waveform.and.mic`
+(lokale spracherkennung).
+
+- **Karte „lokale spracherkennung“** (Modelle-Tab) steht in BEIDEN Verarbeitungspfaden: der Modus
+  „rede Lokal“ und lokales Live laufen auch bei globalem online lokal. Lokal über der Whisper-Karte,
+  online unter Key/Modell-Angebot (mit „weitere modelle“). Der Link führt ins Fenster „Lokale
+  Modelle“ (Whisper, Sprachmodelle, Embedding) und heißt nie „alle“, weil die neuen Engines dort
+  fehlen; die Whisper-Karte nutzt denselben Link-Text. Header-Pille = Zustand der gewählten Engine.
+- **Datenfluss-Caption** unter „verarbeitung“ in „lokal · sicher“: Inhalte bleiben auf dem Mac;
+  Internet brauchen nur die Update-Prüfung und selbst angestoßene Modell-Downloads, beide ohne
+  Inhalte (nicht mehr „nur die Update-Prüfung“).
+- **Engine-Zeilen**: Whisper (bisher, = keine Auswahl), Apple Speech, Moonshine · Deutsch. EIN
+  Auswahlmarker (grüner Haken) plus Zustands-Pille je Zeile; „bereit“ kommt nur aus der Backend-
+  Readiness, nie aus bloßer OS-Unterstützung. Wählen ist nur eine gespeicherte Präferenz — es lädt
+  nichts und überschreibt nie die gespeicherte Whisper-ID; was fehlt, steht in der Zeile samt
+  Rückfall-Hinweis. Laden/Vorbereiten/Prüfen/Stopp sind ausdrückliche Taps (Balken „N von 122 MB“,
+  bei Apple unbestimmt). „prüfen“ ruft die reine Offline-Prüfung (`verifyInstalled`) und lädt nie
+  nach; nur „laden“/„vorbereiten“ holen Dateien. Entfernen nur bei Moonshine und ehrlich „papierkorb“, nie „gibt frei“;
+  Apple-Daten verwaltet macOS. Nicht lauffähige Engines sind nicht wählbar und nennen den Grund.
+- **Whisper-Karte**: Haken „aktiv“ nur ohne neue Engine; „nutzen“ dort ist die ausdrückliche
+  Rückkehr zu Whisper. Mit gewählter Engine ruhiger Header („nur rückfall“), keine Lade-Aufforderung.
+- **Live lokal**: Schalter „live-text lokal beim sprechen“ (`waveform.badge.mic`) ist nie
+  deaktiviert. Eine Statuszeile mit Verfügbarkeits-Icon nennt den Grund (keine Engine · nicht
+  geladen · nicht geprüft · nicht verfügbar · kein Mikrofon), auch bei ausgeschaltetem Schalter. Gilt
+  in „lokal · sicher“ UND im normalen Datenschutz; der OpenAI-Live-Schalter bleibt getrennt. Die Zeile
+  „klappt live nicht, transkribiert rede die aufnahme danach lokal wie gewohnt.“ bleibt sichtbar.
+- **Copy-Grenzen**: deutscher Live-Text, aber nicht fehlerfrei (Namen, E-Mail-Adressen); die Engines
+  nehmen Vokabular-Hinweise nicht verlässlich an (Moonshine nicht unterstützt, Apple nicht
+  dokumentiert), die bestehende Vokabular-Korrektur von rede läuft danach trotzdem und hilft bei
+  manchen Namen, nicht bei allen — nie ein Namens-Versprechen; „sauber beendet“
+  (`finalTextTrusted`) heißt vollständig beendet, nicht richtig erkannt. Nie „beste Qualität“, nie
+  Genauigkeitszahlen, nie Cloud-Rückfall. Rückfall-Hinweis ruhig (`arrow.triangle.branch`,
+  wegklickbar), Fehler rot und nüchtern.
+- Offen: das „Lokale Modelle“-Fenster zeigt diese Engines noch nicht; Verwaltung lebt im Modelle-Tab.
 
 ## Regeln
 
