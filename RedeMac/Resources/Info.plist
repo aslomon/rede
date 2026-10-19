@@ -20,6 +20,8 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>rede benötigt Mikrofon-Zugriff für die Sprach-Transkription.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>rede liest auf Wunsch den aktuell in Apple Mail geöffneten Verlauf, nur lesend, damit Diktate und Antworten den Kontext der Unterhaltung kennen.</string>
 	<key>LSUIElement</key>
 	<true/>
 	<key>CFBundleIconFile</key>
