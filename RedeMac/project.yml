@@ -25,6 +25,9 @@ packages:
   ArgmaxOSS:
     url: https://github.com/argmaxinc/argmax-oss-swift.git
     exactVersion: 0.18.0
+  Moonshine:
+    url: https://github.com/moonshine-ai/moonshine-swift.git
+    exactVersion: 0.1.5
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
     exactVersion: 2.9.3
@@ -59,6 +62,9 @@ targets:
     dependencies:
       - package: ArgmaxOSS
         product: WhisperKit
+      - package: Moonshine
+        product: MoonshineVoice
+      - sdk: Accelerate.framework
       - package: Sparkle
         product: Sparkle
     entitlements:

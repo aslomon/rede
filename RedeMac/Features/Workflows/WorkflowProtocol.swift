@@ -261,6 +261,8 @@ struct AppSettings: Codable, Sendable {
   var selectedLocalTranscriptionModelName: String = LocalTranscriptionService
     .recommendedFastModelName
   var hasAutoSelectedFastLocalModel: Bool = false
+  var selectedLocalASR: LocalASRSelection? = nil
+  var localLiveEnabled: Bool = false
   /// The selected local rewrite runtime and model. `.local` workflow backends route through this
   /// runtime-neutral selection. New installs prefer the bundled llama.cpp path, with no model
   /// pre-selected until a GGUF is installed.
@@ -343,6 +345,8 @@ struct AppSettings: Codable, Sendable {
     selectedLocalTranscriptionModelName: String = LocalTranscriptionService
       .recommendedFastModelName,
     hasAutoSelectedFastLocalModel: Bool = false,
+    selectedLocalASR: LocalASRSelection? = nil,
+    localLiveEnabled: Bool = false,
     selectedLocalLLM: LocalLLMSelection = LocalLLMSelection(),
     selectedLocalLLMModelName: String = "",
     archiveEnabled: Bool = false,
@@ -370,6 +374,8 @@ struct AppSettings: Codable, Sendable {
     self.secureLocalModeEnabled = secureLocalModeEnabled
     self.selectedLocalTranscriptionModelName = selectedLocalTranscriptionModelName
     self.hasAutoSelectedFastLocalModel = hasAutoSelectedFastLocalModel
+    self.selectedLocalASR = selectedLocalASR
+    self.localLiveEnabled = localLiveEnabled
     self.selectedLocalLLM = selectedLocalLLM
     self.selectedLocalLLMModelName = selectedLocalLLMModelName
     self.archiveEnabled = archiveEnabled
@@ -399,6 +405,8 @@ struct AppSettings: Codable, Sendable {
     case secureLocalModeEnabled
     case selectedLocalTranscriptionModelName
     case hasAutoSelectedFastLocalModel
+    case selectedLocalASR
+    case localLiveEnabled
     case selectedLocalLLM
     case selectedLocalLLMModelName
     case modes
@@ -426,6 +434,8 @@ struct AppSettings: Codable, Sendable {
   init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     wasDecodedFromStorage = true
+    selectedLocalASR = try container.decodeIfPresent(LocalASRSelection.self, forKey: .selectedLocalASR)
+    localLiveEnabled = try container.decodeIfPresent(Bool.self, forKey: .localLiveEnabled) ?? false
     hotkeyMode = try container.decodeIfPresent(HotkeyMode.self, forKey: .hotkeyMode) ?? .hold
     hotkeys = try container.decodeIfPresent([String: HotkeyConfig].self, forKey: .hotkeys) ?? [:]
     hasSeenOnboarding =

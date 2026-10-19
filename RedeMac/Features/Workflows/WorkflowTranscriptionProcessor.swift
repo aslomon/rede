@@ -37,7 +37,9 @@ enum WorkflowTranscriptionProcessor {
     fuzzyTerms: [String],
     silenceTrimmingEnabled: Bool,
     isRemoteAllowed: @escaping @Sendable () -> Bool,
-    liveText: String? = nil
+    liveText: String? = nil,
+    selectedLocalASR: LocalASRSelection? = nil,
+    localASRFallback: @escaping @Sendable (LocalASRFailure) -> Void = { _ in }
   ) async throws -> WorkflowTranscriptionResult {
     if let liveText {
       defer { try? FileManager.default.removeItem(at: originalAudioURL) }
@@ -72,7 +74,9 @@ enum WorkflowTranscriptionProcessor {
         audioURL: audioURL,
         language: language,
         modelName: localModelName,
-        customTerms: vocabularyHints
+        customTerms: vocabularyHints,
+        selection: selectedLocalASR,
+        onFallback: localASRFallback
       )
     }
     let transcriptionCompletedAt = Date()
