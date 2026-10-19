@@ -1,8 +1,55 @@
 # Local Models
 
-rede can run transcription locally with WhisperKit/CoreML. The app does not bundle a speech model, but it can download the selected compatible model from Hugging Face into the local cache.
+rede can run speech recognition and text rewriting entirely on your Mac. The app bundles no model; every
+model file is fetched only after an action you take. This page covers the three local speech engines,
+local live text, and the local rewrite (GGUF) models.
 
-## Recommended First Model
+## Local Speech Engines
+
+Open **Einstellungen > Modelle** and use the **lokale spracherkennung** card. It applies whenever rede
+transcribes locally: the **Diktat lokal** mode, or **verarbeitung** set to **lokal · sicher**.
+
+| Engine | Requirements | Where the files come from | Size |
+| --- | --- | --- | --- |
+| Whisper (WhisperKit / Core ML) | macOS 14+ | Hugging Face (`argmaxinc/whisperkit-coreml`) | 216 MB to 632 MB, by model |
+| Apple Speech | macOS 26+, Apple Silicon | Apple, through macOS (German language assets) | managed by macOS |
+| Moonshine · Deutsch (German Small streaming, v0.1.5) | macOS 14+ | `download.moonshine.ai`, each file checked against a pinned SHA-256 | about 122 MB, MIT license |
+
+How the choice behaves:
+
+- **Whisper stays the default.** If you never choose another engine, nothing changes for you.
+- **Choosing an engine only saves a preference.** It does not download anything, does not change the
+  Whisper model you picked, and does not touch the live text switches. rede never switches your engine or
+  downloads a model at launch, and a model or engine choice you made earlier is respected.
+- **Only explicit actions fetch files:** **laden** (Moonshine) and **vorbereiten** (Apple Speech, which
+  asks macOS to install the German speech assets from Apple). Switching **verarbeitung** to
+  **lokal · sicher** while Whisper is the chosen engine and no Whisper model is installed also starts
+  the Whisper download, as before.
+- **prüfen** re-checks files that are already installed. It works offline and loads nothing.
+- **entfernen** (Moonshine) moves the files to the Trash; the space is freed when you empty it. macOS
+  manages the Apple assets, so rede cannot remove them.
+- A row says what is missing and what happens meanwhile. If the chosen engine isn't ready, rede uses your
+  installed Whisper model instead; without one it cannot transcribe locally.
+- After the files are in place, recognition itself needs no network.
+
+### Local live text
+
+**live-text lokal beim sprechen** is its own switch, off by default. With it on, the floating pill shows
+your words while you speak, recognized on your Mac by Apple Speech or Moonshine.
+
+- It works in normal and in secure local mode, and uploads nothing.
+- It is separate from the OpenAI live text under **online-extras**, which uses a remote service and stays
+  blocked in secure local mode.
+- If live finishes cleanly, rede reuses that text and skips the second transcription. "Cleanly" means the
+  session ended completely, not that every word is right.
+- If live is incomplete or fails, rede does not trust the partial result and transcribes the recording
+  afterwards with your installed local Whisper model. There is no cloud fallback from a local engine;
+  without an installed Whisper model there is no fallback at all. A cancelled run is discarded.
+- Both engines give German text, but names and e-mail addresses sometimes come out wrong, so check
+  important details before you send. rede's own vocabulary correction still runs afterwards and helps
+  with some names, not all. We make no claim that either engine is more accurate or faster than Whisper.
+
+## Whisper: Recommended First Model
 
 Use Whisper Small for the first local test. It is multilingual, supports German, and is much lighter than the large variants.
 
@@ -14,7 +61,9 @@ Local cache path:
 ~/Library/Application Support/rede/models/whisperkit/openai_whisper-small_216MB
 ```
 
-## Other Compatible Models
+Moonshine files are stored under `~/Library/Application Support/rede/models/asr/`.
+
+## Whisper: Other Compatible Models
 
 You can also install larger WhisperKit CoreML models into the same cache directory:
 
@@ -25,9 +74,9 @@ The app detects installed model folders that contain `AudioEncoder.mlmodelc`, `M
 
 ## Install From The App
 
-Open rede, go to **Settings > Anpassen**, choose a local model, and click **Installieren**. You can also switch on **Sicherer Lokaler Modus** from the main popover; if the selected model is missing, rede starts the download and installs it into the local cache.
+Open rede, go to **Einstellungen > Modelle**, choose a Whisper model and click **laden**. You can also pick **lokal · sicher** under **verarbeitung**; if Whisper is the chosen engine and its model is missing, rede starts the download and installs it into the local cache.
 
-After the model is installed, the rede transcription workflow can run in local mode. Rewriting workflows can also run locally when a local llama.cpp (GGUF) model is selected or secure local mode forces local processing. Download and manage GGUF rewrite models in the **Local Models** window.
+After the model is installed, the rede transcription workflow can run in local mode. Rewriting workflows run locally when a local llama.cpp (GGUF) model is selected and **lokal · sicher** is on; the choice between online and local processing is one global switch, not a per-mode setting. Download and manage GGUF rewrite models in the **Lokale Modelle** window (the link in the speech card is labelled **weitere modelle**; that window lists Whisper, GGUF rewrite models and embedding, not Apple Speech or Moonshine).
 
 ## Optional Manual Install
 
@@ -64,10 +113,51 @@ Expected folder layout:
 
 If the folder is nested differently, the app will not detect the model.
 
+## Local Rewrite Models (llama.cpp / GGUF)
+
+rede rewrites locally with a bundled llama.cpp server on `127.0.0.1`. The catalog lists Qwen3 (1.7B to
+32B), Gemma 3 (4B to 27B), and newer Qwen3.5 (4B, 9B) and Gemma 4 (E2B, E4B in Q4_0) entries. You can
+also load any `.gguf` URL, and a live Hugging Face feed can show newly published models without an app
+update. A GGUF file downloads only when you press **laden**.
+
+### What the tags mean
+
+- **neu** marks entries added in the current catalog refresh.
+- **nicht lokal geprüft** means that exact file has not been load-tested with rede's llama.cpp build.
+- **lokal geprüft** means that exact file loaded and ran with that build. It is not a quality verdict.
+
+### No automatic quality recommendation
+
+rede reads your chip, RAM and free disk and shows whether a model's estimated memory need fits
+comfortably, tightly or not at all; **laden** is disabled when the disk is too small. That is
+availability, not quality. rede does **not** currently recommend a model.
+
+The reason is short: a recommendation would need a model that keeps every fact intact when it rewrites
+German text, and the candidates we tested in rede's own small rewrite checks did not do that reliably.
+So no entry is promoted, no winner is named, and we do not publish pass counts as a quality score. The
+other new entries have not been tested for rewrite quality at all. Fitting in memory, or loading
+successfully, tells you nothing about how well a model rewrites; try a model on your own text before you
+rely on it. RAM figures are estimates, not a speed promise.
+
+If you already use a Gemma 4 E4B Q4_K_M file, it stays valid and selected. The publisher has withdrawn
+that quantization, so rede does not offer it as a download or recommend it again.
+
+### Context window
+
+How much text a local model sees at once is decided by the running server, not by the model card. A
+"128K" figure on a model card is not the context rede serves.
+
+- Local models run with a conservative **4,096-token** window by default. That includes the Qwen3.5 entries.
+- Only one exact file, the Gemma 4 E4B Q4_K_M mentioned above, has a measured larger window: 16,384 tokens
+  on the Apple Silicon test Mac with 48 GB of RAM. On smaller Macs rede estimates a smaller window.
+- Context rede gathers from the app you are in is trimmed to that budget, so local rewriting sees less of
+  a long document or mail thread than the online path does.
+
 ## Notes
 
 - First use can be slower because the model has to load and prewarm.
-- Local transcription avoids sending audio to OpenAI for the rede workflow.
-- Local rewriting and semantic email-memory embeddings use the bundled llama.cpp runtime on this Mac (local servers on `localhost`).
-- The app supports both local transcription (WhisperKit / Core ML) and local rewriting (llama.cpp / GGUF).
+- Local transcription avoids sending audio to OpenAI for the rede workflow, including local live text.
+- Local rewriting and semantic writing-memory embeddings use the bundled llama.cpp runtime on this Mac (local servers on `localhost`).
+- The app supports local transcription (WhisperKit / Core ML, Apple Speech, Moonshine) and local rewriting (llama.cpp / GGUF).
+- Model downloads (Whisper and GGUF from Hugging Face, Moonshine from `download.moonshine.ai`, Apple's speech assets through macOS) run only after an action you take. Update checks run on their schedule unless you turn them off. None of it carries dictation content, and all of it also works in secure local mode.
 - Models are downloaded on demand so the repository and app package stay small and auditable.

@@ -23,40 +23,40 @@ const de = {
     ctaPrimary: "rede laden",
     ctaSecondary: "auf github ansehen",
     smallprint:
-      "für macOS. lokal mit Whisper + llama.cpp oder online mit deinem eigenen OpenAI-key. kein konto, kein hosted backend, keine telemetrie.",
+      "für macOS. lokale spracherkennung und lokales umschreiben auf deinem mac — oder online mit deinem eigenen OpenAI-key. kein konto, kein hosted backend, keine telemetrie.",
     badgeLive: "ich hör zu",
   },
   modes: {
     heading: "ein modus pro aufgabe.",
-    sub: "jeder modus hat seinen eigenen hotkey und sein eigenes modell — von rohem diktat bis zur sendefertigen mail. nimm nur, was du brauchst.",
+    sub: "jeder modus hat seinen eigenen hotkey und sein eigenes modell — von rohem diktat bis zur fertig formulierten mail. nimm nur, was du brauchst.",
     items: [
       {
         key: "diktat",
         accent: "var(--color-mode-diktat)",
         name: "Diktat",
         tagline: "sprache rein. text raus.",
-        desc: "schnelle, präzise transkription über OpenAI. lange gedanken landen direkt als sauberer text.",
+        desc: "transkription über OpenAI. lange gedanken landen direkt als sauberer text — auf wunsch liest du schon beim sprechen in der pille mit.",
       },
       {
         key: "lokal",
         accent: "var(--color-mode-lokal)",
         name: "Diktat lokal",
         tagline: "nur lokal. kein server.",
-        desc: "transkription on-device mit Whisper. kein audio verlässt deinen mac — für alles sensible.",
+        desc: "transkription on-device — mit Whisper oder, wenn du sie wählst, Apple Speech oder Moonshine. kein audio verlässt deinen mac — gedacht für alles, was bei dir bleiben soll.",
       },
       {
         key: "email",
         accent: "var(--color-mode-text)",
         name: "E-Mail",
         tagline: "diktiert, fertig formuliert.",
-        desc: "sag grob, was rein soll — rede macht eine klar strukturierte, sendefertige mail draus, erkennt Sie/Du und nutzt den kontext aus dem feld.",
+        desc: "sag grob, was rein soll — rede macht eine klar strukturierte mail daraus, erkennt Sie/Du und kann kontext aus dem feld nutzen. in Apple Mail optional auch die geöffnete unterhaltung.",
       },
       {
         key: "prompt",
         accent: "var(--color-mode-dampf)",
         name: "Prompt",
         tagline: "gesprochen, sauber geprompted.",
-        desc: "diktier deine task — rede formt daraus einen präzisen prompt für KI-coding-agents wie Claude Code oder Codex. erfindet nichts dazu.",
+        desc: "diktier deine task — rede formt daraus einen präzisen prompt für KI-coding-agents wie Claude Code oder Codex. rede soll nichts dazudichten.",
       },
       {
         key: "social",
@@ -74,17 +74,17 @@ const de = {
       {
         n: "01",
         title: "hotkey drücken",
-        desc: "egal in welcher app — der globale kürzel startet rede sofort. halten oder umschalten, wie du magst.",
+        desc: "egal in welcher app — das globale kürzel startet rede sofort. halten oder umschalten, wie du magst.",
       },
       {
         n: "02",
         title: "einfach reden",
-        desc: "die schwebende pille zeigt dir live, dass zugehört wird. lass los, wenn du fertig bist.",
+        desc: "die schwebende pille zeigt dir, dass zugehört wird. mit live-text (optional, online oder lokal) liest du schon beim sprechen mit. lass los, wenn du fertig bist.",
       },
       {
         n: "03",
         title: "text ist da",
-        desc: "rede schreibt direkt ins aktive feld oder legt den text in die zwischenablage. fertig.",
+        desc: "rede fügt den text direkt ins aktive feld ein; zur sicherheit bleibt er auch in der zwischenablage. in den umschreib-modi kann automatik (optional) vorher erkennen, ob dein diktat eine mail oder ein ki-prompt ist.",
       },
     ],
   },
@@ -98,10 +98,13 @@ const de = {
         label: "lokal",
         title: "bleibt auf deinem mac",
         points: [
-          "lokale transkription läuft mit Whisper (CoreML) komplett on-device",
-          "lokales umschreiben + embeddings über ein gebündeltes llama.cpp auf 127.0.0.1",
+          "lokale transkription (Whisper, Apple Speech oder Moonshine) und lokales umschreiben + embeddings (gebündeltes llama.cpp auf 127.0.0.1) laufen komplett auf deinem mac",
+          "im sicheren lokalmodus gehen diktat-audio und -text nicht an OpenAI. live-text lokal läuft dort weiter — OpenAI-live-text und automatik sind aus",
+          "kontext, memory und gespeicherte Mail-verläufe nutzt im sicheren lokalmodus nur das lokale modell",
+          "Mail-verläufe speichert rede nur, wenn du es eigens einschaltest: private dateien auf deinem mac, ohne ablauf, bis du sie in den papierkorb legst",
           "kein hosted rede-backend, kein konto, keine telemetrie",
-          "temporäre audiodateien werden nach der verarbeitung gelöscht",
+          "temporäre audiodateien räumt rede nach der verarbeitung oder beim abbrechen weg — es versucht das bei jedem lauf",
+          "update-prüfung (GitHub) und modell-downloads (Hugging Face, Moonshine, Apple) bleiben möglich, tragen aber keine inhalte",
         ],
       },
       {
@@ -111,16 +114,19 @@ const de = {
         title: "geht direkt zu OpenAI",
         points: [
           "online-modi schicken audio und text direkt an OpenAI — mit deinem eigenen key",
-          "der key liegt nur in der macOS-keychain, nie auf einem server von uns",
-          "kein proxy, kein zwischenspeicher auf unserer seite",
-          "für sensibles: nutz die lokalen modi oder prüf vorher, was du sendest",
+          "der key liegt nur in der macOS-keychain; es gibt keinen proxy und keinen zwischenspeicher auf unserer seite",
+          "memory, vokabular, kontext aus der app und — wenn du es einschaltest — gespeicherte Mail-verläufe liegen lokal. nutzt ein modus sie beim online-umschreiben, gehen die passenden teile mit in die anfrage (der kontext ist auf 96.000 zeichen begrenzt)",
+          "OpenAI-live-text (optional, standardmäßig aus) sendet audio schon beim sprechen. abbrechen stoppt das weitere senden — schon gesendetes audio lässt sich nicht zurückholen",
+          "automatik (optional, standardmäßig aus) schickt einen begrenzten ausschnitt zur zweckerkennung — nie aus passwortfeldern",
+          "wie lange OpenAI anfragen aufbewahrt, steuert rede nicht",
+          "für sensibles: nutz den lokalmodus oder prüf vorher, was du sendest",
         ],
       },
     ],
   },
   shots: {
     heading: "ein blick rein",
-    sub: "echte screenshots, keine mockups.",
+    sub: "echte screenshots aus einer früheren version — die oberfläche hat sich inzwischen weiterentwickelt. die karte für lokale spracherkennung und die memory- und mail-schalter fehlen hier noch.",
     items: [
       {
         src: "/screenshots/menubar.png",
@@ -140,10 +146,10 @@ const de = {
     heading: "lass uns reden.",
     sub: "lade rede, gib ihm den hotkey deiner wahl und sprich los.",
     requirement:
-      "für macOS · signiert & notarisiert · auto-update über Sparkle",
+      "für macOS 14+ · .zip · lokal signiert, nicht notarisiert · updates über Sparkle",
     cta: "rede laden",
     secondary: "quellcode auf github",
-    note: "open source unter MIT-lizenz. experimentell — schau vor sensibler nutzung selbst drüber.",
+    note: "open source unter MIT-lizenz. fragt macOS beim ersten start nach, wähle unter datenschutz & sicherheit „trotzdem öffnen“. aktuell öffentlich: 1.1.0 (build 2) — neuere funktionen aus der doku kommen mit dem nächsten release. experimentell — schau vor sensibler nutzung selbst drüber.",
   },
   footer: {
     tagline: "voice-first. lokal-first. ehrlich.",
@@ -172,7 +178,7 @@ const de = {
       index: "übersicht",
       setup: "einrichten",
       hotkeys: "tastenkürzel",
-      openai: "OpenAI-key",
+      openai: "OpenAI, kontext & memory",
       local: "lokale modelle",
     },
     backToDocs: "zurück zur doku",
@@ -180,7 +186,7 @@ const de = {
       index: {
         title: "loslegen mit rede",
         intro:
-          "rede ist eine menüleisten-app für macOS. du brauchst keinen account — nur die app, die nötigen rechte und entweder einen OpenAI-key oder lokale modelle. starte mit dem einrichten.",
+          "rede ist eine menüleisten-app für macOS. du brauchst keinen account — nur die app, die nötigen rechte und entweder einen OpenAI-key oder lokale modelle. starte mit dem einrichten. stand: öffentlich ist 1.1.0 (build 2). was die doku zusätzlich beschreibt — lokale spracherkennung, kontext in allen apps, die Apple-Mail-anbindung —, kommt mit dem nächsten release.",
         cards: [
           {
             to: "setup",
@@ -194,13 +200,13 @@ const de = {
           },
           {
             to: "openai",
-            title: "OpenAI-key",
-            desc: "warum ein eigener key, und wo du ihn herbekommst.",
+            title: "OpenAI, kontext & memory",
+            desc: "eigener key, live-text, automatik — und wie kontext, memory und die Apple-Mail-anbindung arbeiten.",
           },
           {
             to: "local",
             title: "lokale modelle",
-            desc: "Whisper + llama.cpp komplett offline nutzen.",
+            desc: "Whisper, Apple Speech, Moonshine und llama.cpp lokal nutzen — dein diktat bleibt auf dem mac.",
           },
         ],
       },
@@ -209,19 +215,23 @@ const de = {
         blocks: [
           {
             h: "1 · installieren",
-            p: "lade die .dmg, zieh rede in den programme-ordner und starte es. beim ersten start landet es als symbol in der menüleiste — kein dock-fenster.",
+            p: "lade die aktuelle .zip von der github-release-seite, entpacke sie und zieh rede in den programme-ordner. beim ersten start landet es als symbol in der menüleiste — kein dock-fenster. die app ist mit einem lokalen zertifikat signiert, aber nicht von Apple notarisiert: fragt macOS beim ersten öffnen nach, wähle in den systemeinstellungen unter datenschutz & sicherheit „trotzdem öffnen“. das ist kein Developer-ID-vertrauen.",
           },
           {
             h: "2 · rechte geben",
-            p: "rede braucht das mikrofon (zum aufnehmen) und die bedienungshilfen (für globale hotkeys und das einfügen in andere apps). der onboarding-assistent führt dich da durch.",
+            p: "rede braucht das mikrofon (zum aufnehmen) und die bedienungshilfen (für globale hotkeys, das einfügen in andere apps und das lesen von kontext). der onboarding-assistent führt dich da durch. nur wenn du die optionale Apple-Mail-anbindung einschaltest, fragt macOS zusätzlich nach der automation-berechtigung für Mail — und nur dann.",
           },
           {
             h: "3 · verarbeitung wählen",
-            p: "entscheide dich pro modus für online (OpenAI) oder lokal (Whisper / llama.cpp). du kannst beides mischen — z. b. lokal diktieren, online umschreiben.",
+            p: "entscheide dich im modelle-tab für einen weg: online (OpenAI) oder lokal · sicher (lokale spracherkennung + llama.cpp). die wahl gilt für alle umschreib-modi. „Diktat lokal“ bleibt immer auf deinem mac. welche lokale spracherkennung läuft — Whisper (standard), Apple Speech oder Moonshine —, wählst du in der karte „lokale spracherkennung“; die wahl allein lädt nichts.",
           },
           {
             h: "4 · erster test",
             p: "der assistent hat einen sicheren test-schritt: sprich kurz rein, ohne dass irgendwo automatisch eingefügt wird. wenn der text erscheint, sitzt alles.",
+          },
+          {
+            h: "5 · updates",
+            p: "rede prüft einmal täglich bei GitHub auf neue versionen und lädt sie standardmäßig im hintergrund, damit sie beim beenden installiert werden — ein laufendes diktat unterbricht das nicht. beides schaltest du unter einstellungen → system → updates ein oder aus; was du dort schon eingestellt hast, bleibt. dabei geht nur eine normale https-anfrage mit app und version raus, keine inhalte.",
           },
         ],
       },
@@ -238,12 +248,12 @@ const de = {
           },
           {
             h: "abbrechen",
-            p: "esc bricht eine laufende aufnahme jederzeit ab — es wird nichts transkribiert und nichts eingefügt.",
+            p: "esc — oder das ✕ in der pille — bricht einen laufenden diktatlauf ab: nichts wird eingefügt, das ergebnis wird verworfen. was schon an OpenAI gesendet wurde, lässt sich nicht zurückholen; bei OpenAI-live-text ist das audio, das du bis dahin gesprochen hast. lokaler live-text sendet nichts.",
           },
         ],
       },
       openai: {
-        title: "OpenAI-key",
+        title: "OpenAI, kontext & memory",
         blocks: [
           {
             h: "warum dein eigener key",
@@ -255,7 +265,43 @@ const de = {
           },
           {
             h: "kosten",
-            p: "du zahlst nutzungsbasiert direkt an OpenAI. transkription und umschreiben sind günstig pro nutzung, aber nicht kostenlos. die genauen preise stehen auf der OpenAI-preisseite.",
+            p: "du zahlst nutzungsbasiert direkt an OpenAI — fürs transkribieren, fürs umschreiben und für die optionalen online-extras. die genauen preise stehen auf der OpenAI-preisseite.",
+          },
+          {
+            h: "modell & denkaufwand",
+            p: "neue umschreib-modi starten mit GPT-6 Luna, dem empfohlenen standard. pro modus kannst du ein anderes OpenAI-modell wählen. bei Luna gibt es zusätzlich den denkaufwand: aus ist der standard, mittel, hoch und sehr hoch lassen das modell länger nachdenken — dein text kommt dann später. bestehende modi wechselt rede nie von selbst; im modelle-tab erscheint nur ein angebot, das du auch ablehnen kannst.",
+          },
+          {
+            h: "live-text beim sprechen (OpenAI)",
+            p: "unter modelle → online-extras kannst du live-text einschalten (standardmäßig aus). dann geht dein audio schon während du sprichst an OpenAI, und die pille zeigt den text mit: gesicherte wörter kräftig, noch änderbare leiser. eingefügt wird erst am ende, wie immer. klappt live mal nicht, transkribiert rede die aufnahme danach wie gewohnt. abbrechen stoppt das weitere senden — schon gesendetes audio lässt sich nicht zurückholen. im sicheren lokalmodus ist dieser OpenAI-live-text aus. live-text lokal — erkannt auf deinem mac, ohne OpenAI — ist ein eigener schalter und läuft auch im sicheren lokalmodus (siehe „lokale modelle“).",
+          },
+          {
+            h: "automatik: zweck erkennen",
+            p: "automatik (ebenfalls standardmäßig aus) erkennt, wofür dein diktat gedacht ist — mail, anweisung an eine KI oder etwas anderes — und passt das umschreiben daran an: bei einer mail gibt es klar gegliederte absätze, bei einem ki-prompt eine präzise anweisung. ton und emoji-einstellungen deines modus bleiben, und welcher modus läuft, ändert sich nie. einschalten: erst unter modelle → online-extras, dann pro modus „zweck automatisch erkennen“. das gibt es nur in modi mit umschreib-schritt, nie im reinen diktat. unter dem ergebnis steht kurz, was passiert ist.",
+          },
+          {
+            h: "automatik: was gesendet wird",
+            p: "für die erkennung geht ein begrenzter ausschnitt an OpenAI: bis zu 2.000 zeichen diktat, 800 zeichen markierter text, 800 zeichen aus dem aktuellen feld (eigener schalter) und der app-name, insgesamt höchstens 4.000 zeichen. nie screenshots, fenstertitel, dateien oder passwortfelder. der größere umschreib-kontext und geöffnete mail-verläufe gehören nie dazu. ist die erkennung unsicher, das diktat zu kurz oder OpenAI nach 2,5 sekunden noch nicht fertig, läuft alles wie ohne automatik. sie ist ein hilfsmittel, keine garantie.",
+          },
+          {
+            h: "kontext in allen apps",
+            p: "beim umschreiben nutzt rede, was du freigibst: das aktuelle feld und deine markierung — und, wo die app es über die bedienungshilfen hergibt, das nächstgelegene dokument oder den artikel um deinen cursor. gelesen wird bis zu 128.000 zeichen; daraus wählt rede die relevantesten teile: online höchstens 96.000 zeichen, lokal nur so viel, wie das lokale modell wirklich verarbeitet. nie ein screenshot deines desktops, keine seitenleisten, feeds, navigation oder passwortfelder; rede ändert nichts an der anderen app. gibt eine app nichts her, bleibt es ehrlich bei feld und markierung. das gilt für alle apps, nicht nur für Apple Mail — aber ohne versprechen auf vollen kontext überall: für Word, Pages und Electron-apps ist die logik bisher nur gegen testdaten geprüft, nicht gegen die echten apps.",
+          },
+          {
+            h: "memory in allen apps",
+            p: "memory ist opt-in und liegt lokal. dein vokabular hilft in jeder app, nicht nur in der mail. dazu kommen passende frühere, von rede erzeugte formulierungen aus all deinen gewöhnlichen zielen (mail, chat, dokument), nicht nur aus derselben art von text; prompt- und code-ziele bekommen nie fakten aus mails. diese liste erzeugter formulierungen behält höchstens 30 tage und 300 einträge. roher text aus beliebigen dokumenten oder webseiten wird nicht dauerhaft gespeichert. nutzt ein online-modus memory, gehen die passenden begriffe und ausschnitte mit in die anfrage an OpenAI; im sicheren lokalmodus bleiben sie auf dem mac.",
+          },
+          {
+            h: "Apple Mail: tiefere anbindung (optional)",
+            p: "zusätzlich zum allgemeinen kontext gibt es eine eigene Apple-Mail-anbindung. sie ist standardmäßig aus: erst wenn du sie einschaltest (Mail muss laufen), fragt macOS nach der automation-berechtigung — der einzige moment, in dem rede danach fragt. danach liest rede nur beim start eines diktats, nur im vordersten Mail-fenster und nur lesend: die ausgewählten nachrichten und die damit über message-id, references und in-reply-to verknüpften sichtbaren nachrichten — erst kopfzeilen, dann nur die texte verknüpfter nachrichten. kein mitlesen im hintergrund, kein durchsuchen der mailbox, keine anhänge, kein quelltext, nie der text deines entwurfs. verweigerst du den zugriff, fällt rede auf das feld zurück und sagt das.",
+          },
+          {
+            h: "Apple Mail: grenzen",
+            p: "bei einer antwort gleicht rede betreff, teilnehmer und zitat ab — das bleibt eine vermutung, kein beweis. höchstens 200 nachrichten, 200.000 zeichen je nachricht, 2 mio. zeichen insgesamt und 3 sekunden; beim umschreiben kommt ein kleineres, nach relevanz gewähltes paket an. ein geschlossener satz an verweisen heißt nicht, dass der verlauf vollständig oder der neueste ist — antworten, die du nicht geöffnet hast, kann rede nicht sehen. die automatik-erkennung behält ihren kleinen ausschnitt; ein mail-verlauf geht nie dorthin.",
+          },
+          {
+            h: "Mail-verläufe lokal speichern (optional)",
+            p: "ein zweiter, getrennter schalter, ebenfalls aus. nur wenn er an ist, behält rede die roh-texte der Mail-verläufe, die du geöffnet hattest, als private dateien in deinem benutzerverzeichnis. sie laufen nicht ab; sie verschwinden erst, wenn du sie in den papierkorb legst. bei 2 GB oder 20.000 verläufen pausiert das speichern, vorhandenes bleibt. in den memory-einstellungen legst du verläufe einzeln in den papierkorb und holst sie zurück oder entfernst alle nach bestätigung — auch bei ausgeschaltetem speichern, und das schaltet das speichern nicht wieder ein. entwürfe und anhänge speichert rede nie. die liste erzeugter formulierungen (30 tage, 300 einträge) bleibt davon getrennt. lokal gespeichert heißt nicht „nie gesendet“: nutzt ein online-modus den verlauf, geht der passende kontext mit an OpenAI; im sicheren lokalmodus bleibt er auf dem mac. das nachschlagen beim diktieren startet kein modell und lädt nichts — ist die suche nicht bereit, gilt ein einfacher textabgleich.",
           },
         ],
       },
@@ -263,16 +309,48 @@ const de = {
         title: "lokale modelle",
         blocks: [
           {
-            h: "transkription mit Whisper",
-            p: "im modelle-tab lädst du ein Whisper-modell (CoreML). danach läuft die lokale transkription komplett on-device — kein audio verlässt den mac.",
+            h: "lokale spracherkennung: drei wege",
+            p: "in der karte „lokale spracherkennung“ im modelle-tab wählst du, womit rede lokal transkribiert: Whisper (wie bisher, der standard), Apple Speech oder Moonshine · Deutsch. die wahl zu speichern lädt nichts, ändert dein Whisper-modell nicht und schaltet keinen live-schalter um. rede wechselt beim start weder die engine noch lädt es modelle; was du früher gewählt hast, bleibt.",
+          },
+          {
+            h: "Whisper (standard)",
+            p: "du lädst ein Whisper-modell (CoreML) von Hugging Face. danach läuft die lokale transkription komplett on-device — kein audio verlässt den mac. Whisper ist auch der einzige rückfall, wenn eine andere lokale engine ausfällt.",
+          },
+          {
+            h: "Apple Speech",
+            p: "braucht macOS 26 auf Apple Silicon. die deutschen sprachdaten lädt macOS selbst über Apples eigenen weg, wenn du „vorbereiten“ drückst — das kann einige minuten dauern, und rede kann sie nicht entfernen. ist die engine noch nicht „bereit“, nutzt rede stattdessen dein installiertes Whisper-modell.",
+          },
+          {
+            h: "Moonshine · Deutsch",
+            p: "Moonshine German Small (streaming, version 0.1.5), MIT-lizenz, ab macOS 14, rund 122 MB. „laden“ holt die dateien von download.moonshine.ai; jede datei wird gegen eine fest hinterlegte SHA-256-prüfsumme geprüft. „prüfen“ kontrolliert installierte dateien ohne internet und lädt nichts, „entfernen“ legt sie in den papierkorb.",
+          },
+          {
+            h: "live-text lokal",
+            p: "ein eigener schalter, standardmäßig aus: die pille zeigt dann schon beim sprechen den text, erkannt auf deinem mac von Apple Speech oder Moonshine. er läuft im normalen und im sicheren lokalmodus und sendet nichts — der OpenAI-live-text unter online-extras ist ein anderer schalter und bleibt im sicheren lokalmodus gesperrt. beide engines liefern deutschen text, aber nicht fehlerfrei: namen und e-mail-adressen kommen manchmal falsch an, prüf wichtige angaben. wir behaupten nicht, dass eine engine genauer oder schneller als Whisper ist.",
+          },
+          {
+            h: "wenn live nicht sauber endet",
+            p: "endet live vollständig, übernimmt rede den text und spart die zweite transkription — „vollständig“ heißt nicht, dass jedes wort stimmt. ist das ergebnis unvollständig oder scheitert die engine, vertraut rede ihm nicht und transkribiert die aufnahme danach mit deinem installierten lokalen Whisper-modell. einen rückfall in die cloud gibt es nicht; ohne Whisper-modell auch keinen rückfall. abbrechen verwirft den lauf.",
           },
           {
             h: "umschreiben mit llama.cpp",
             p: "für lokales umschreiben und embeddings bringt rede einen llama.cpp-server mit, der nur auf 127.0.0.1 lauscht. das GGUF-modell wählst du ebenfalls im modelle-tab.",
           },
           {
+            h: "modelle auswählen",
+            p: "der katalog reicht von kleinen bis zu großen modellen: Qwen3, Gemma 3 und neuere einträge mit Qwen3.5 und Gemma 4. rede zeigt dir anhand von chip, arbeitsspeicher und freiem speicher, ob ein modell bequem, knapp oder gar nicht passt — und sperrt „laden“, wenn der speicherplatz fehlt. neue einträge tragen „neu“ und „nicht lokal geprüft“; „lokal geprüft“ heißt nur, dass genau diese datei geladen und gelaufen ist, kein qualitätsurteil. eine GGUF-datei wird erst geladen, wenn du „laden“ drückst. größenangaben sind schätzungen, kein tempo-versprechen.",
+          },
+          {
+            h: "warum keine modell-empfehlung",
+            p: "rede empfiehlt derzeit kein lokales modell. dass ein modell in den arbeitsspeicher passt oder lädt, sagt nichts über die qualität des umschreibens. in unseren kleinen deutschen umschreib-tests haben die getesteten kandidaten nicht verlässlich jede vorgegebene tatsache erhalten; deshalb ist keiner hervorgehoben, und wir veröffentlichen keine trefferzahlen als qualitätsmaß. die übrigen neuen einträge sind gar nicht auf umschreib-qualität getestet. probier ein modell an deinem eigenen text, bevor du dich darauf verlässt. hast du schon eine Gemma-4-E4B-Q4_K_M-datei im einsatz, bleibt sie gültig; der herausgeber hat diese quantisierung zurückgezogen, deshalb bieten wir sie nicht neu an.",
+          },
+          {
+            h: "kontext-fenster",
+            p: "wie viel text ein lokales modell auf einmal sieht, bestimmt der laufende server, nicht die modellkarte — „128K“ dort ist nicht das, was rede bereitstellt. lokale modelle laufen mit konservativen 4.096 tokens, auch die Qwen3.5-einträge. nur für eine exakte datei, die erwähnte Gemma-4-E4B-Q4_K_M, gibt es eine messung für ein größeres fenster (16.384 tokens auf dem 48-GB-Apple-Silicon-testrechner); auf kleineren macs schätzt rede ein kleineres. kontext aus anderen apps wird darauf zugeschnitten, ein langer text wird lokal also stärker gekürzt als online.",
+          },
+          {
             h: "alles an einem ort",
-            p: "das fenster „lokale modelle“ verwaltet transkription, umschreiben und embedding gemeinsam: laden, neu laden, löschen — pro modelltyp identisch.",
+            p: "das fenster „lokale modelle“ verwaltet Whisper-modelle, umschreib-modelle und embedding gemeinsam: laden, neu laden, löschen — pro modelltyp identisch. Apple Speech und Moonshine verwaltest du in der karte „lokale spracherkennung“. rede läuft auf Apple Silicon und Intel; die optionale Metal-beschleunigung für lokale modelle gibt es nur auf Apple Silicon, zum tempo auf Intel machen wir keine aussage.",
           },
         ],
       },
@@ -281,7 +359,7 @@ const de = {
   legal: {
     privacy: {
       title: "datenschutz",
-      updated: "stand: juni 2026",
+      updated: "stand: 19. oktober 2026",
       intro:
         "rede ist eine lokale macOS-app ohne hosted backend. diese erklärung beschreibt, welche daten die app verarbeitet und wohin sie — wenn überhaupt — gehen.",
       sections: [
@@ -291,15 +369,31 @@ const de = {
         },
         {
           h: "lokale verarbeitung",
-          p: "bei lokalen modi bleiben audio und text auf deinem mac. die transkription läuft mit Whisper on-device, umschreiben und embeddings über ein gebündeltes llama.cpp, das nur lokal (127.0.0.1) erreichbar ist. temporäre audiodateien werden nach der verarbeitung gelöscht.",
+          p: "im sicheren lokalmodus gehen dein diktat-audio und -text nicht an OpenAI: die transkription läuft on-device mit Whisper, Apple Speech oder Moonshine — je nach deiner wahl —, umschreiben und embeddings über ein gebündeltes llama.cpp, das nur lokal (127.0.0.1) erreichbar ist. live-text lokal läuft dort ebenfalls auf deinem mac und sendet nichts; OpenAI-live-text und automatik sind ausgeschaltet. der modus „Diktat lokal“ transkribiert immer auf deinem mac. temporäre audiodateien löscht rede nach der verarbeitung oder beim abbrechen; das wird bei jedem lauf versucht, eine absolute garantie ist es nicht.",
         },
         {
           h: "online-modi (OpenAI)",
-          p: "wenn du einen online-modus nutzt, werden audio bzw. text direkt an OpenAI übermittelt und dort gemäß den bedingungen von OpenAI verarbeitet. die übertragung erfolgt mit deinem eigenen api-key. wir sind an dieser übertragung technisch nicht beteiligt. bitte beachte die datenschutzhinweise von OpenAI.",
+          p: "wenn du den online-weg nutzt, werden audio bzw. text direkt an OpenAI übermittelt und dort gemäß den bedingungen von OpenAI verarbeitet. die übertragung erfolgt mit deinem eigenen api-key. wir sind an dieser übertragung technisch nicht beteiligt. wie lange OpenAI anfragen aufbewahrt, steuert rede nicht — bitte beachte die datenschutzhinweise von OpenAI und die einstellungen deines OpenAI-kontos.",
+        },
+        {
+          h: "optionale online-extras",
+          p: "OpenAI-live-text und automatik sind standardmäßig aus und im sicheren lokalmodus gesperrt. OpenAI-live-text überträgt mikrofon-audio schon, während du sprichst (zusammen mit der gewählten sprache und stichwörtern). abbrechen stoppt das weitere senden; bereits gesendetes audio lässt sich nicht zurückholen. klappt live-text nicht, kann die aufnahme danach wie gewohnt zur transkription gesendet werden. live-text lokal ist ein eigener schalter: er erkennt auf deinem mac und sendet nichts. automatik sendet zur zweckerkennung einen begrenzten ausschnitt: bis zu 2.000 zeichen diktat, 800 zeichen markierten text, 800 zeichen aus dem aktuellen feld (eigener schalter) und den app-namen (80 zeichen), insgesamt höchstens 4.000 zeichen. nicht gesendet werden screenshots, fenstertitel, dateiinhalte, inhalte aus passwortfeldern, der größere umschreib-kontext und mail-verläufe. bei unsicherem ergebnis, zeitüberschreitung (2,5 sekunden) oder fehler läuft der normale ablauf unverändert weiter.",
         },
         {
           h: "schlüssel & einstellungen",
-          p: "dein OpenAI-key wird ausschließlich in der macOS-keychain gespeichert. einstellungen und optionaler verlauf/memory liegen lokal in deinem benutzerverzeichnis und verlassen den mac nicht.",
+          p: "dein OpenAI-key wird ausschließlich in der macOS-keychain gespeichert. einstellungen und optionaler verlauf, vokabular und memory liegen lokal in deinem benutzerverzeichnis; wir rufen sie nicht ab. lokal gespeichert heißt aber nicht „nie gesendet“: nutzt ein modus beim online-umschreiben memory, vokabular, kontext oder — falls du sie speicherst — Mail-verläufe, gehen die dafür ausgewählten ausschnitte als teil der anfrage an OpenAI. im sicheren lokalmodus bleiben sie auf deinem mac. die liste erzeugter formulierungen behält höchstens 30 tage und 300 einträge.",
+        },
+        {
+          h: "kontext aus anderen apps",
+          p: "darf ein modus kontext nutzen, liest rede das aktuelle feld, deine markierung und — wo die app es über die bedienungshilfen hergibt — das nächstgelegene dokument oder den artikel (erfassung bis 128.000 zeichen; beim online-umschreiben höchstens 96.000 zeichen davon, lokal nur so viel, wie das lokale modell verarbeitet). rede macht keine screenshots, liest keine seitenleisten, feeds, navigation oder passwortfelder und ändert nichts an der anderen app. nicht klassifizierbares bleibt ungelesen; gibt eine app nichts her, bleibt es bei feld und markierung. roher text aus beliebigen dokumenten wird nicht dauerhaft gespeichert.",
+        },
+        {
+          h: "Apple Mail und gespeicherte Mail-verläufe",
+          p: "beides ist optional, standardmäßig aus und voneinander unabhängig. die Apple-Mail-anbindung liest nur beim start eines diktats, nur lesend und nur im vordersten Mail-fenster: ausgewählte und damit verknüpfte sichtbare nachrichten (höchstens 200 nachrichten, 200.000 zeichen je nachricht, 2 mio. zeichen, 3 sekunden), nie anhänge, quelltext oder den text eines entwurfs. dafür fragt macOS einmal nach der automation-berechtigung für Mail. der kontext geht beim online-umschreiben mit an OpenAI, wenn dein modus ihn nutzt. nur wenn du das speichern von Mail-verläufen eigens einschaltest, behält rede die roh-texte geöffneter verläufe als private dateien (nur für dich lesbar) in deinem benutzerverzeichnis — ohne ablauf, bis du sie in den papierkorb legst; bei 2 GB oder 20.000 verläufen pausiert das speichern. entwürfe werden nie gespeichert. du kannst verläufe einzeln in den papierkorb legen, zurückholen oder alle nach bestätigung entfernen, auch bei ausgeschaltetem speichern.",
+        },
+        {
+          h: "updates und modell-downloads",
+          p: "rede prüft einmal täglich und auf wunsch bei GitHub auf updates. die https-anfrage an den release-feed nennt app und version — kein systemprofil, keine kennungen, keine inhalte. standardmäßig lädt Sparkle ein gefundenes update (das signierte archiv aus den GitHub-releases) im hintergrund und installiert es beim beenden der app, ohne ein laufendes diktat zu unterbrechen. archive werden vor dem entpacken gegen einen fest hinterlegten EdDSA-schlüssel geprüft. beides schaltest du unter einstellungen → system → updates ein oder aus; bereits getroffene entscheidungen bleiben erhalten. modelle und die katalogliste lädt die app auf wunsch direkt von Hugging Face; die Moonshine-dateien kommen auf „laden“ von download.moonshine.ai (jede datei wird gegen eine hinterlegte prüfsumme geprüft), und die deutschen sprachdaten für Apple Speech installiert macOS auf „vorbereiten“ über Apple. diese zugriffe gibt es auch im sicheren lokalmodus; wie bei jeder web-anfrage sehen GitHub, Hugging Face bzw. Moonshine dabei technisch notwendige verbindungsdaten wie die ip-adresse.",
         },
         {
           h: "diese website",
@@ -332,7 +426,7 @@ const de = {
   meta: {
     title: "rede — einfach reden, der rest passiert",
     description:
-      "rede ist eine native macOS-menüleisten-app fürs diktieren, transkribieren und umschreiben — lokal mit Whisper + llama.cpp oder online mit deinem eigenen OpenAI-key.",
+      "rede ist eine native macOS-menüleisten-app fürs diktieren, transkribieren und umschreiben — lokal mit spracherkennung auf dem mac + llama.cpp oder online mit deinem eigenen OpenAI-key.",
   },
 } as const;
 
@@ -352,40 +446,40 @@ const en = {
     ctaPrimary: "download rede",
     ctaSecondary: "view on github",
     smallprint:
-      "for macOS. local with Whisper + llama.cpp, or online with your own OpenAI key. no account, no hosted backend, no telemetry.",
+      "for macOS. local speech recognition and local rewriting on your mac — or online with your own OpenAI key. no account, no hosted backend, no telemetry.",
     badgeLive: "listening",
   },
   modes: {
     heading: "one mode per job.",
-    sub: "each mode has its own hotkey and its own model — from raw dictation to a ready-to-send email. take only what you need.",
+    sub: "each mode has its own hotkey and its own model — from raw dictation to a fully drafted email. take only what you need.",
     items: [
       {
         key: "diktat",
         accent: "var(--color-mode-diktat)",
         name: "Dictate",
         tagline: "voice in. text out.",
-        desc: "fast, precise transcription via OpenAI. long thoughts land straight as clean text.",
+        desc: "transcription via OpenAI. long thoughts land straight as clean text — and if you like, you can read along in the pill while you speak.",
       },
       {
         key: "lokal",
         accent: "var(--color-mode-lokal)",
         name: "Dictate local",
         tagline: "local only. no server.",
-        desc: "on-device transcription with Whisper. no audio leaves your mac — for anything sensitive.",
+        desc: "on-device transcription — with Whisper or, if you choose them, Apple Speech or Moonshine. no audio leaves your mac — made for anything that should stay with you.",
       },
       {
         key: "email",
         accent: "var(--color-mode-text)",
         name: "Email",
         tagline: "dictated, fully drafted.",
-        desc: "say roughly what it should cover — rede turns it into a clearly structured, ready-to-send email, reads formal/informal and uses the field's context.",
+        desc: "say roughly what it should cover — rede turns it into a clearly structured email, reads formal/informal and can use context from the field you're in. in Apple Mail, optionally the thread you have open.",
       },
       {
         key: "prompt",
         accent: "var(--color-mode-dampf)",
         name: "Prompt",
         tagline: "spoken, cleanly prompted.",
-        desc: "dictate your task — rede shapes it into a precise prompt for AI coding agents like Claude Code or Codex. invents nothing.",
+        desc: "dictate your task — rede shapes it into a precise prompt for AI coding agents like Claude Code or Codex. it's told not to make anything up.",
       },
       {
         key: "social",
@@ -408,12 +502,12 @@ const en = {
       {
         n: "02",
         title: "just talk",
-        desc: "the floating pill shows you it's listening, live. let go when you're done.",
+        desc: "the floating pill shows you it's listening. with live text (optional, online or local) you can read along as you speak. let go when you're done.",
       },
       {
         n: "03",
         title: "text is there",
-        desc: "rede types straight into the active field or drops the text on your clipboard. done.",
+        desc: "rede types the text straight into the active field; for safety it also stays on your clipboard. in the rewrite modes, automatik (optional) can first work out whether your dictation is an email or an AI prompt.",
       },
     ],
   },
@@ -427,10 +521,13 @@ const en = {
         label: "local",
         title: "stays on your mac",
         points: [
-          "local transcription runs fully on-device with Whisper (CoreML)",
-          "local rewriting + embeddings via a bundled llama.cpp on 127.0.0.1",
+          "local transcription (Whisper, Apple Speech or Moonshine) and local rewriting + embeddings (bundled llama.cpp on 127.0.0.1) run fully on your mac",
+          "in secure local mode, dictation audio and text don't go to OpenAI. local live text keeps working there — OpenAI live text and automatik are off",
+          "in secure local mode, only the local model uses context, memory and stored mail threads",
+          "rede only stores mail threads if you switch that on separately: private files on your mac, no expiry, until you move them to the trash",
           "no hosted rede backend, no account, no telemetry",
-          "temporary audio files are deleted after processing",
+          "rede clears temporary audio files after processing or on cancel — it attempts this on every run",
+          "update checks (GitHub) and model downloads (Hugging Face, Moonshine, Apple) remain possible, but carry no content",
         ],
       },
       {
@@ -440,16 +537,19 @@ const en = {
         title: "goes straight to OpenAI",
         points: [
           "online modes send audio and text directly to OpenAI — with your own key",
-          "the key lives only in the macOS keychain, never on a server of ours",
-          "no proxy, no caching on our side",
-          "for sensitive work: use the local modes or review what you send first",
+          "the key lives only in the macOS keychain; there's no proxy and no caching on our side",
+          "memory, vocabulary, context from the app and — if you switch it on — stored mail threads live locally. if a mode uses them while rewriting online, the matching parts go along in the request (the context is capped at 96,000 characters)",
+          "OpenAI live text (optional, off by default) sends audio while you speak. cancelling stops further sending — audio already sent can't be recalled",
+          "automatik (optional, off by default) sends a bounded excerpt to work out the purpose — never from password fields",
+          "how long OpenAI keeps requests isn't something rede controls",
+          "for sensitive work: use local mode or review what you send first",
         ],
       },
     ],
   },
   shots: {
     heading: "a look inside",
-    sub: "real screenshots, no mockups.",
+    sub: "real screenshots from an earlier version — the interface has moved on since. the local speech card and the memory and mail switches aren't in them yet.",
     items: [
       {
         src: "/screenshots/menubar.png",
@@ -468,10 +568,11 @@ const en = {
   download: {
     heading: "let's talk.",
     sub: "download rede, give it the hotkey of your choice, and start speaking.",
-    requirement: "for macOS · signed & notarized · auto-update via Sparkle",
+    requirement:
+      "for macOS 14+ · .zip · signed locally, not notarized · updates via Sparkle",
     cta: "download rede",
     secondary: "source on github",
-    note: "open source under the MIT license. experimental — review it yourself before sensitive use.",
+    note: "open source under the MIT license. if macOS asks on first launch, choose “open anyway” under privacy & security. publicly available now: 1.1.0 (build 2) — newer features from the docs arrive with the next release. experimental — review it yourself before sensitive use.",
   },
   footer: {
     tagline: "voice-first. local-first. honest.",
@@ -500,7 +601,7 @@ const en = {
       index: "overview",
       setup: "setup",
       hotkeys: "hotkeys",
-      openai: "OpenAI key",
+      openai: "OpenAI, context & memory",
       local: "local models",
     },
     backToDocs: "back to docs",
@@ -508,7 +609,7 @@ const en = {
       index: {
         title: "getting started with rede",
         intro:
-          "rede is a menu bar app for macOS. no account needed — just the app, the required permissions, and either an OpenAI key or local models. start with setup.",
+          "rede is a menu bar app for macOS; its interface is in german. no account needed — just the app, the required permissions, and either an OpenAI key or local models. start with setup. status: the public download is 1.1.0 (build 2). what the docs describe on top of that — local speech recognition, context in all apps, the Apple Mail connector — arrives with the next release.",
         cards: [
           {
             to: "setup",
@@ -522,13 +623,13 @@ const en = {
           },
           {
             to: "openai",
-            title: "OpenAI key",
-            desc: "why your own key, and where to get it.",
+            title: "OpenAI, context & memory",
+            desc: "your own key, live text, automatik — and how context, memory and the Apple Mail connector work.",
           },
           {
             to: "local",
             title: "local models",
-            desc: "use Whisper + llama.cpp fully offline.",
+            desc: "use Whisper, Apple Speech, Moonshine and llama.cpp locally — your dictation stays on the mac.",
           },
         ],
       },
@@ -537,19 +638,23 @@ const en = {
         blocks: [
           {
             h: "1 · install",
-            p: "download the .dmg, drag rede into your applications folder and launch it. on first start it appears as a menu bar icon — no dock window.",
+            p: "download the latest .zip from the github releases page, unpack it and drag rede into your applications folder. on first start it appears as a menu bar icon — no dock window. the app is signed with a local certificate but not notarized by Apple: if macOS asks on first launch, open system settings → privacy & security and choose “open anyway”. that is not Developer ID trust.",
           },
           {
             h: "2 · grant permissions",
-            p: "rede needs the microphone (to record) and accessibility (for global hotkeys and pasting into other apps). the onboarding wizard walks you through it.",
+            p: "rede needs the microphone (to record) and accessibility (for global hotkeys, pasting into other apps and reading context). the onboarding wizard walks you through it. only if you switch on the optional Apple Mail connector does macOS additionally ask for automation permission for Mail — and only then.",
           },
           {
             h: "3 · choose processing",
-            p: "pick online (OpenAI) or local (Whisper / llama.cpp) per mode. you can mix both — e.g. dictate locally, rewrite online.",
+            p: "pick one path in the models tab: online (OpenAI) or local · secure (local speech recognition + llama.cpp). the choice applies to all rewrite modes. “Dictate local” always stays on your mac. which local speech recognition runs — Whisper (default), Apple Speech or Moonshine — you choose in the “lokale spracherkennung” card; choosing alone downloads nothing.",
           },
           {
             h: "4 · first test",
             p: "the wizard has a safe test step: speak briefly without anything being auto-pasted. if the text shows up, you're set.",
+          },
+          {
+            h: "5 · updates",
+            p: "once a day rede checks GitHub for new versions and, by default, downloads them in the background so they install when you quit — that never interrupts a running dictation. both are switches under settings → system → updates, and anything you've already set there stays. all that leaves your mac is a normal https request with the app and its version, no content.",
           },
         ],
       },
@@ -566,12 +671,12 @@ const en = {
           },
           {
             h: "cancel",
-            p: "esc cancels a running recording at any time — nothing is transcribed and nothing is pasted.",
+            p: "esc — or the ✕ in the pill — cancels a running dictation: nothing is pasted and the result is discarded. whatever has already been sent to OpenAI can't be recalled; with OpenAI live text, that includes the audio you spoke up to that point. local live text sends nothing.",
           },
         ],
       },
       openai: {
-        title: "OpenAI key",
+        title: "OpenAI, context & memory",
         blocks: [
           {
             h: "why your own key",
@@ -583,7 +688,43 @@ const en = {
           },
           {
             h: "cost",
-            p: "you pay usage-based directly to OpenAI. transcription and rewriting are cheap per use, but not free. exact prices are on the OpenAI pricing page.",
+            p: "you pay usage-based directly to OpenAI — for transcribing, for rewriting and for the optional online extras. exact prices are on the OpenAI pricing page.",
+          },
+          {
+            h: "model & thinking effort",
+            p: "new rewrite modes start on GPT-6 Luna, the recommended default. you can pick a different OpenAI model per mode. for Luna there's also a thinking effort: off is the default, while medium, high and very high let the model think longer — so your text arrives later. rede never switches your existing modes on its own; the models tab only shows an offer, and you can turn it down.",
+          },
+          {
+            h: "live text while you speak (OpenAI)",
+            p: "under models → online extras you can switch on live text (off by default). your audio then goes to OpenAI while you speak, and the pill shows the text as it comes: settled words in solid, still-changing ones quieter. the text is inserted at the end, as always. if live text doesn't work out, rede transcribes the recording afterwards as usual. cancelling stops further sending — audio already sent can't be recalled. in secure local mode this OpenAI live text is off. local live text — recognized on your mac, without OpenAI — is its own switch and also works in secure local mode (see “local models”).",
+          },
+          {
+            h: "automatik: working out the purpose",
+            p: "automatik (also off by default) works out what your dictation is for — an email, an instruction for an AI, or something else — and adapts the rewrite: clearly paragraphed text for an email, a precise instruction for an AI prompt. your mode's tone and emoji settings stay as they are, and which mode runs never changes. to switch it on: first under models → online extras, then per mode with the “zweck automatisch erkennen” switch. it only exists in modes with a rewrite step, never in plain dictation. a short line under the result says what happened.",
+          },
+          {
+            h: "automatik: what gets sent",
+            p: "for the detection, a bounded excerpt goes to OpenAI: up to 2,000 characters of dictation, 800 characters of selected text, 800 characters from the current field (its own switch) and the app name, at most 4,000 characters in total. never screenshots, window titles, files or password fields. the larger rewrite context and opened mail threads are never part of it. if the detection is unsure, the dictation is too short, or OpenAI hasn't answered after 2.5 seconds, everything runs as it would without automatik. it's a helper, not a guarantee.",
+          },
+          {
+            h: "context in all apps",
+            p: "when rewriting, rede uses what you allow: the current field and your selection — and, where the app exposes it through accessibility, the nearest document or article around your cursor. up to 128,000 characters are read; rede picks the most relevant parts: online at most 96,000 characters, locally only as much as the local model really handles. never a screenshot of your desktop, no sidebars, feeds, navigation or password fields; rede changes nothing in the other app. if an app exposes nothing, it honestly stays with the field and selection. this applies to all apps, not just Apple Mail — but without a promise of full context everywhere: for Word, Pages and Electron apps the logic is so far only checked against test data, not against the real apps.",
+          },
+          {
+            h: "memory in all apps",
+            p: "memory is opt-in and lives locally. your vocabulary helps in every app, not just in mail. on top come relevant earlier phrasings that rede itself generated, drawn from across all your ordinary destinations (mail, chat, document), not only the same kind of text; prompt and code targets never get facts from mails. that list of generated phrasings keeps at most 30 days and 300 entries. raw text from arbitrary documents or web pages isn't stored permanently. if an online mode uses memory, the matching terms and excerpts go along in the request to OpenAI; in secure local mode they stay on the mac.",
+          },
+          {
+            h: "Apple Mail: a deeper connector (optional)",
+            p: "on top of the general context there is a dedicated Apple Mail connector. it's off by default: only when you switch it on (Mail has to be running) does macOS ask for automation permission — the only moment rede asks. after that rede reads only when a dictation starts, only in the front Mail window and read-only: the selected messages and the visible messages linked to them by message-id, references and in-reply-to — headers first, then only the text of linked messages. no background watching, no crawling the mailbox, no attachments, no source, never the text of your draft. if you deny access, rede falls back to the field and says so.",
+          },
+          {
+            h: "Apple Mail: limits",
+            p: "for a reply, rede matches subject, participants and quote — that stays a guess, not proof. at most 200 messages, 200,000 characters per message, 2 million characters in total and 3 seconds; the rewrite receives a smaller pack chosen by relevance. a closed set of references doesn't mean the thread is complete or the latest — rede can't see replies you haven't opened. the automatik detection keeps its small excerpt; a mail thread never goes there.",
+          },
+          {
+            h: "store mail threads locally (optional)",
+            p: "a second, separate switch, also off. only when it's on does rede keep the raw text of the mail threads you had open, as private files in your user directory. they don't expire; they only go away when you move them to the trash. at 2 GB or 20,000 threads storing pauses, and what's there stays. in the memory settings you move single threads to the trash and restore them, or remove all after confirming — even while storing is off, and that doesn't turn storing back on. rede never stores drafts or attachments. the list of generated phrasings (30 days, 300 entries) stays separate. stored locally doesn't mean “never sent”: if an online mode uses the thread, the matching context goes to OpenAI too; in secure local mode it stays on the mac. looking it up while you dictate starts no model and downloads nothing — if the search isn't ready, a simple text match applies.",
           },
         ],
       },
@@ -591,16 +732,48 @@ const en = {
         title: "local models",
         blocks: [
           {
-            h: "transcription with Whisper",
-            p: "in the models tab you download a Whisper model (CoreML). after that local transcription runs fully on-device — no audio leaves the mac.",
+            h: "local speech recognition: three ways",
+            p: "in the “lokale spracherkennung” card in the models tab you choose what rede transcribes with locally: Whisper (as before, the default), Apple Speech or Moonshine · Deutsch. saving the choice downloads nothing, doesn't change your Whisper model and flips no live switch. at launch rede neither switches the engine nor downloads models; whatever you chose earlier stays.",
+          },
+          {
+            h: "Whisper (default)",
+            p: "you download a Whisper model (CoreML) from Hugging Face. after that local transcription runs fully on-device — no audio leaves the mac. Whisper is also the only fallback when another local engine fails.",
+          },
+          {
+            h: "Apple Speech",
+            p: "needs macOS 26 on Apple silicon. macOS itself downloads the german speech data through Apple's own channel when you press “vorbereiten” — that can take a few minutes, and rede can't remove it. if the engine isn't “bereit” yet, rede uses your installed Whisper model instead.",
+          },
+          {
+            h: "Moonshine · Deutsch",
+            p: "Moonshine German Small (streaming, version 0.1.5), MIT license, from macOS 14, about 122 MB. “laden” fetches the files from download.moonshine.ai; every file is checked against a pinned SHA-256 checksum. “prüfen” checks installed files without internet and downloads nothing; “entfernen” moves them to the trash.",
+          },
+          {
+            h: "local live text",
+            p: "its own switch, off by default: the pill then shows the text while you speak, recognized on your mac by Apple Speech or Moonshine. it works in normal and in secure local mode and sends nothing — the OpenAI live text under online extras is a different switch and stays blocked in secure local mode. both engines produce german text, but not flawlessly: names and email addresses sometimes come out wrong, so check important details. we don't claim that either engine is more accurate or faster than Whisper.",
+          },
+          {
+            h: "when live doesn't end cleanly",
+            p: "if live ends completely, rede takes the text and saves the second transcription — “completely” doesn't mean every word is right. if the result is incomplete or the engine fails, rede doesn't trust it and transcribes the recording afterwards with your installed local Whisper model. there is no cloud fallback; without a Whisper model there is no fallback at all. cancelling discards the run.",
           },
           {
             h: "rewriting with llama.cpp",
             p: "for local rewriting and embeddings rede bundles a llama.cpp server that only listens on 127.0.0.1. you pick the GGUF model in the models tab too.",
           },
           {
+            h: "choosing a model",
+            p: "the catalog runs from small to large models: Qwen3, Gemma 3 and newer entries with Qwen3.5 and Gemma 4. based on your chip, memory and free disk, rede shows whether a model fits comfortably, tightly or not at all — and disables “laden” when disk space is short. new entries carry “neu” and “nicht lokal geprüft”; “lokal geprüft” only means that exact file loaded and ran, not a quality verdict. a GGUF file downloads only when you press “laden”. sizes are estimates, not a speed promise.",
+          },
+          {
+            h: "why no model recommendation",
+            p: "rede currently recommends no local model. a model fitting in memory or loading says nothing about how well it rewrites. in our small german rewrite tests the candidates we tried didn't reliably keep every given fact, so none is highlighted, and we don't publish pass counts as a quality measure. the other new entries haven't been tested for rewrite quality at all. try a model on your own text before relying on it. if you already use a Gemma 4 E4B Q4_K_M file, it stays valid; the publisher withdrew that quantization, so we don't offer it anew.",
+          },
+          {
+            h: "context window",
+            p: "how much text a local model sees at once is set by the running server, not by the model card — “128K” there isn't what rede provides. local models run with a conservative 4,096 tokens, the Qwen3.5 entries included. only for one exact file, the Gemma 4 E4B Q4_K_M mentioned above, is there a measurement for a larger window (16,384 tokens on the 48 GB Apple silicon test mac); on smaller macs rede estimates a smaller one. context from other apps is trimmed to that, so a long text is cut harder locally than online.",
+          },
+          {
             h: "all in one place",
-            p: "the “local models” window manages transcription, rewriting and embedding together: load, reload, delete — identical per model type.",
+            p: "the “local models” window manages Whisper models, rewrite models and embedding together: load, reload, delete — identical per model type. you manage Apple Speech and Moonshine in the “lokale spracherkennung” card. rede runs on Apple silicon and Intel; the optional Metal acceleration for local models is Apple silicon only, and we make no statement about speed on Intel.",
           },
         ],
       },
@@ -609,7 +782,7 @@ const en = {
   legal: {
     privacy: {
       title: "privacy",
-      updated: "last updated: june 2026",
+      updated: "last updated: october 19, 2026",
       intro:
         "rede is a local macOS app with no hosted backend. this notice describes what data the app processes and where it goes — if anywhere.",
       sections: [
@@ -619,15 +792,31 @@ const en = {
         },
         {
           h: "local processing",
-          p: "in local modes, audio and text stay on your mac. transcription runs on-device with Whisper, rewriting and embeddings via a bundled llama.cpp reachable only locally (127.0.0.1). temporary audio files are deleted after processing.",
+          p: "in secure local mode, your dictation audio and text don't go to OpenAI: transcription runs on-device with Whisper, Apple Speech or Moonshine — your choice —, rewriting and embeddings via a bundled llama.cpp reachable only locally (127.0.0.1). local live text also runs on your mac there and sends nothing; OpenAI live text and automatik are switched off. the “Dictate local” mode always transcribes on your mac. rede deletes temporary audio files after processing or on cancel; this is attempted on every run, but it is not an absolute guarantee.",
         },
         {
           h: "online modes (OpenAI)",
-          p: "when you use an online mode, audio or text is sent directly to OpenAI and processed there under OpenAI's terms. the transfer uses your own api key. we are not technically involved in this transfer. please review OpenAI's privacy information.",
+          p: "when you use the online path, audio or text is sent directly to OpenAI and processed there under OpenAI's terms. the transfer uses your own api key. we are not technically involved in this transfer. how long OpenAI retains requests isn't something rede controls — please review OpenAI's privacy information and the settings of your OpenAI account.",
+        },
+        {
+          h: "optional online extras",
+          p: "OpenAI live text and automatik are off by default and blocked in secure local mode. OpenAI live text transmits microphone audio while you speak (together with the chosen language and keywords). cancelling stops further sending; audio already sent can't be recalled. if live text doesn't work out, the recording may be sent afterwards for transcription as usual. local live text is its own switch: it recognizes on your mac and sends nothing. to work out the purpose, automatik sends a bounded excerpt: up to 2,000 characters of dictation, 800 characters of selected text, 800 characters from the current field (its own switch) and the app name (80 characters), at most 4,000 characters in total. screenshots, window titles, file contents, content from password fields, the larger rewrite context and mail threads are not sent. on an unsure result, a timeout (2.5 seconds) or an error, the normal flow continues unchanged.",
         },
         {
           h: "key & settings",
-          p: "your OpenAI key is stored solely in the macOS keychain. settings and optional history/memory live locally in your user directory and never leave the mac.",
+          p: "your OpenAI key is stored solely in the macOS keychain. settings and optional history, vocabulary and memory live locally in your user directory; we don't retrieve them. stored locally doesn't mean never sent, though: if a mode uses memory, vocabulary, context or — if you store them — mail threads while rewriting online, the excerpts chosen for that go along as part of the request to OpenAI. in secure local mode they stay on your mac. the list of generated phrasings keeps at most 30 days and 300 entries.",
+        },
+        {
+          h: "context from other apps",
+          p: "when a mode may use context, rede reads the current field, your selection and — where the app exposes it through accessibility — the nearest document or article (capture up to 128,000 characters; for online rewriting at most 96,000 characters of that, locally only as much as the local model handles). rede takes no screenshots, reads no sidebars, feeds, navigation or password fields, and changes nothing in the other app. anything it can't classify stays unread; if an app exposes nothing, it stays with the field and selection. raw text from arbitrary documents isn't stored permanently.",
+        },
+        {
+          h: "Apple Mail and stored mail threads",
+          p: "both are optional, off by default and independent of each other. the Apple Mail connector reads only when a dictation starts, only read-only and only in the front Mail window: selected and linked visible messages (at most 200 messages, 200,000 characters per message, 2 million characters, 3 seconds), never attachments, source or the text of a draft. macOS asks once for automation permission for Mail. while rewriting online, that context goes along to OpenAI if your mode uses it. only if you separately switch on storing mail threads does rede keep the raw text of opened threads as private files (readable only by you) in your user directory — no expiry until you move them to the trash; at 2 GB or 20,000 threads storing pauses. drafts are never stored. you can move threads to the trash one by one, restore them, or remove all after confirming, even while storing is off.",
+        },
+        {
+          h: "updates and model downloads",
+          p: "once a day, and on request, rede checks GitHub for updates. the https request to the release feed names the app and its version — no system profile, no identifiers, no content. by default Sparkle downloads a found update (the signed archive from the GitHub releases) in the background and installs it when the app quits, without interrupting a running dictation. archives are checked against a pinned EdDSA key before extraction. you can switch both off under settings → system → updates; choices you've already made are kept. models and the catalog list are fetched directly from Hugging Face when you ask for them; the Moonshine files come from download.moonshine.ai when you press “laden” (every file is checked against a stored checksum), and macOS installs the german speech data for Apple Speech from Apple when you press “vorbereiten”. these requests also happen in secure local mode; as with any web request, GitHub, Hugging Face and Moonshine technically see connection data such as your ip address.",
         },
         {
           h: "this website",
@@ -660,7 +849,7 @@ const en = {
   meta: {
     title: "rede — just talk, the rest just happens",
     description:
-      "rede is a native macOS menu bar app for dictation, transcription and rewriting — local with Whisper + llama.cpp or online with your own OpenAI key.",
+      "rede is a native macOS menu bar app for dictation, transcription and rewriting — local with on-device speech recognition + llama.cpp or online with your own OpenAI key.",
   },
 } as const;
 

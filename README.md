@@ -4,7 +4,7 @@
 
 ### Sprich. Es wird Text. Auf deinem Mac, für deinen Mac.
 
-**A native macOS menu-bar app that turns your voice into finished text — a clean e-mail, a sharp AI prompt, a social post — using a local LLM that runs entirely on your machine.**
+**A native macOS menu-bar app that turns your voice into finished text — a clean e-mail, a sharp AI prompt, a social post — with local models that run on your own Mac, or with OpenAI and your own key.**
 
 No account. No cloud requirement. No telemetry. Bring your own OpenAI key only if you _want_ the online path.
 
@@ -21,14 +21,19 @@ No account. No cloud requirement. No telemetry. Bring your own OpenAI key only i
 
 > 🇩🇪 The app UI is **German** (informal, by design). Code, docs and this README are English.
 
+> 📌 **Release status.** The public download is **1.1.0 (build 2)**: signed with a stable local
+> identity, not notarized. This README describes the current source, which goes beyond that build —
+> the local speech engines, all-app context, the Apple Mail connector and Mail thread Memory below are
+> prepared for the next release and are not in the 1.1.0 download yet.
+
 ---
 
 ## Why rede is not "just another dictation app"
 
 Most Mac dictation tools stop at speech-to-text. rede starts there and keeps going: it **transcribes**,
-then **rewrites** what you said into the thing you actually need — and it does the AI part **locally**,
+then **rewrites** what you said into the thing you actually need — and it can do the AI part **locally**,
 on a model it downloads and runs itself. It **learns your words**, **remembers how you write**, and
-**recommends the right model for your exact Mac**. It's free, open source (MIT), and German-first.
+**shows which models fit your Mac's memory**. It's free, open source (MIT), and German-first.
 
 The honest one-liner: **a local-AI writing workflow that happens to start with your voice.**
 
@@ -40,32 +45,146 @@ The honest one-liner: **a local-AI writing workflow that happens to start with y
 
 Local rewriting runs on a **bundled [llama.cpp](https://github.com/ggml-org/llama.cpp) server** the app
 starts on `127.0.0.1`. **No Ollama, no Docker, no `pip install`, no separate runtime.** rede downloads
-GGUF model files, checksum-verifies them, and runs them itself — and so does transcription
-(**WhisperKit / Core ML**, on device). In local mode, **nothing leaves your Mac.**
+GGUF model files, checksum-verifies them, and runs them itself — and transcription runs on device too:
+**WhisperKit / Core ML** as before, or the optional **Apple Speech** and **Moonshine** engines (next
+section). In secure local mode, your dictation audio and text **stay on your Mac**. (Model downloads
+and update checks are separate network calls that carry no content — see
+[Privacy](#-privacy--by-proof-not-by-promise).)
 
-### 🗂️ A model catalog that grows by itself — and picks the right model _for your Mac_
+### 🎙️ Local speech engines and local live text
 
-This is the part nobody else does:
+Under **Modelle → lokale spracherkennung** you choose what transcribes locally:
 
-- **Curated, checksum-pinned models** covering every Mac size (Qwen3 1.7B→32B, Gemma 3 4B→27B).
-- **A live Hugging Face feed** that auto-discovers brand-new GGUFs from trusted orgs — models like
-  Gemma 4 or gpt-oss show up **without an app update**. Junk repos are filtered, oversized models
-  hidden, LFS hashes verified on download.
+| Engine                                         | Needs                      | Notes                                                                                                                                  |
+| ---------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **Whisper** (WhisperKit / Core ML)             | macOS 14+                  | The existing choice and still the default. Also the only fallback.                                                                     |
+| **Apple Speech**                               | macOS 26+, Apple Silicon   | Uses the German speech assets macOS itself downloads and manages.                                                                      |
+| **Moonshine · Deutsch** (German Small, v0.1.5) | macOS 14+                  | About 122 MB, MIT license. Files come from `download.moonshine.ai`; each one is checked against a pinned SHA-256 before it is used.    |
+
+- **Nothing happens by itself.** Choosing an engine only saves your preference. Only an explicit action
+  fetches anything: **laden** (Moonshine) or **vorbereiten** (Apple's language data, via macOS).
+  **prüfen** re-checks files that are already installed, offline. rede never switches your engine or
+  downloads a model at launch, and the Whisper model you already chose stays as it is.
+- **Local live text** (**live-text lokal beim sprechen**, off by default) shows your words in the
+  floating pill while you speak — **on your Mac, in normal and in secure local mode**. It is a separate
+  switch from OpenAI live text, which stays blocked in secure local mode.
+- **When live finishes cleanly,** rede reuses that text instead of transcribing again. **A result that
+  is incomplete or failed is not trusted:** rede transcribes the recording afterwards with your already
+  installed local Whisper model, and with nothing else — local engines never fall back to the cloud.
+  Without an installed Whisper model there is no fallback. Cancelling discards the run.
+- **Honest limits.** Both engines give German live text, but names and e-mail addresses sometimes come
+  out wrong, and "finished cleanly" does not mean every word is right. rede's own vocabulary correction
+  still runs afterwards and helps with some names, not all. We don't claim either engine is more
+  accurate or faster than Whisper — or accurate in general.
+
+### 🗂️ A model catalog that grows by itself — with RAM-fit hints, not a "best model" verdict
+
+- **A curated, checksum-pinned catalog** from small Macs to large ones: Qwen3 (1.7B–32B) and
+  Gemma 3 (4B–27B), plus newer Qwen3.5 (4B, 9B) and Gemma 4 (E2B, E4B in Q4_0) entries. Newer entries
+  carry the tags _neu_ and _nicht lokal geprüft_ until that exact file has been load-tested on a Mac;
+  _lokal geprüft_ means only that the file loaded and ran with rede's bundled llama.cpp build — not that
+  it writes well. A GGUF file downloads only when you press **laden**.
+- **A live Hugging Face feed** that discovers new GGUFs from trusted orgs, so fresh models can show up
+  **without an app update**. Junk repos are filtered, oversized models hidden, LFS hashes verified on
+  download.
 - **Any `.gguf` URL** — paste a link to a niche fine-tune and run it on the spot.
-- **Hardware-aware recommendation** — rede reads your chip, RAM and free disk and tells you the best
-  model that _fits comfortably_: _Qwen3-32B_ on a 48 GB Mac, _Qwen3-1.7B_ on an 8 GB Mac. Models that
-  won't run are hidden; tight-but-usable ones are shown but not pushed.
+- **RAM fit, not a quality recommendation.** rede reads your chip, RAM and free disk and tells you
+  whether a model's estimated memory need fits comfortably, tightly or not at all, and disables **laden**
+  when the disk is too small. It does **not** pick a "best" model for you: the candidates we tested did
+  not reliably keep every fact intact in rede's own small German rewrite checks, so no entry is
+  promoted, and we don't publish pass counts as a quality score. Fitting in RAM or loading successfully
+  says nothing about rewrite quality. The Qwen3.5 and Gemma 4 entries are listed for you to try, unranked.
+  Sizes and RAM figures are estimates, not a speed promise.
+- **Context window.** How much text a local model sees at once is set by the running server, not by the
+  model card — a "128K" figure on a model card is not what rede serves. Local models run with a
+  conservative **4K-token** window. Only one exact file — a Gemma 4 E4B Q4_K_M you may already have
+  installed (the publisher withdrew that quantization, so rede doesn't offer or recommend it, but your copy
+  keeps working) — has a measured larger window: 16K on a 48 GB Apple Silicon test Mac, a smaller
+  estimate on smaller Macs. Qwen and every other model stay at 4K, so long context is trimmed harder on
+  the local path than online.
 
-### 🧩 Memory that actually learns from you (all local, all opt-in)
+### 🧩 Context and Memory in every app (opt-in, stored on your Mac)
 
-- **Semantic e-mail memory** — opt in, and the more you dictate, the better it gets. A **local vector
-  store** (a `nomic-embed-text` GGUF on a second llama.cpp server) embeds your finished drafts so rede
-  can recall **how you phrased similar cases before** and feed that back as quiet background context.
-  Capped, retention-aware, never uploaded.
-- **Vocabulary & term learning** — your names, jargon and domain terms are learned and injected into
-  future prompts, with **fuzzy correction** for words Whisper mangles.
+- **Context from the app you're in** — rede starts from the focused field and your selection and, where
+  the app exposes it through Accessibility, adds the nearest clearly scoped document or article around
+  your cursor. Capture is capped at 128K characters; from that, rede keeps the most relevant pack — at
+  most 96K characters online, and only what the local model's real token budget allows locally. It
+  never screenshots your desktop, skips sidebars, feeds, navigation and password fields, and changes
+  nothing in the other app. If an app doesn't expose its text, rede falls back to field and selection
+  and says so. This is general support — **not Apple-Mail-only, and no promise of full context in every
+  app**; the Word, Pages and Electron handling is contract-tested only, not yet proven in those apps.
+- **Memory in every app** — your **vocabulary** (names, jargon, domain terms, with **fuzzy correction**
+  for words speech recognition mangles) and relevant earlier _rede-generated_ writing examples from
+  across your ordinary destinations (e-mail, chat, document) inform the rewrite. Prompt and code
+  targets never receive raw mail facts. Raw text from arbitrary documents is not stored permanently.
+- **Semantic writing memory** — opt in, and rede can recall **how you phrased similar cases before** and
+  feed that back as quiet background context. A **local vector store** (a `nomic-embed-text` GGUF on a
+  second llama.cpp server) embeds rede's finished drafts on your Mac and keeps them for at most
+  **30 days / 300 records**.
 - **Correction learning** — rede mines the edits you make to its output and gets better at _your_ style
   over time.
+
+Memory is **stored** locally, but stored locally is not the same as never sent: when a mode rewrites
+online and uses memory or context, the matching snippets and terms are part of that request to
+OpenAI. In secure local mode they stay on your Mac.
+
+### ✉️ Apple Mail — a deeper opt-in connector and permanent thread Memory
+
+Two additional switches, both **off by default** and independent of each other. Neither limits the
+all-app context above.
+
+- **Apple Mail connector.** Switching it on (with Mail running) makes macOS ask for Automation
+  permission for Mail — the only prompt; if you decline, rede falls back to field context and says so.
+  After that rede reads Mail **only when you start a dictation**: the selected messages
+  of the front viewer and the visible messages linked to them by their References / In-Reply-To
+  headers — metadata first, bodies only for linked messages. No passive watching, no mailbox crawl, no
+  attachments, no message source, and never the text of an outgoing draft. For a reply draft rede
+  matches subject, participants and the quoted text — a heuristic, not proof. Earlier messages that
+  Memory already holds can fill gaps. Bounds: 200 messages, 200K characters per message, 2M in total and
+  3 seconds; the rewrite gets a smaller, relevance-ranked pack. A closed set of references **never means
+  the thread is complete or the latest**. How much of a thread Mail exposes can vary; rede reports what
+  it could read.
+- **Mail thread Memory** (permanent). Only with this second switch on does rede keep the raw text of
+  the Mail threads you actually opened — private local files under
+  `~/Library/Application Support/rede/mail-memory/v1/` (folders 0700, files 0600), with no expiry until
+  you move them to the Trash. At 2 GB or 20,000 threads storing pauses and what is there stays. In the
+  Memory settings you can trash and restore single threads, or clear everything after confirming — also
+  while storing is off, without turning it on. Drafts are never stored. This is separate from the
+  30-day / 300-record writing store above.
+- **Stored locally ≠ never sent.** Retrieved Mail context goes to OpenAI if the current mode is online
+  and its context and Memory settings allow it; in secure local mode it stays on your Mac. Looking up
+  Memory while you dictate never starts a model or downloads anything — if the semantic index isn't
+  ready, rede falls back to a simple text match. We make no claim about how good the matches are.
+- The small excerpt for automatic purpose detection is **unchanged** (below); a Mail thread never goes
+  into it.
+
+### ☁️ Online extras — optional, off by default
+
+Two opt-in features for the OpenAI path, under **Modelle → online-extras**. Both stay unavailable in
+secure local mode. (Local live text, above, is a different switch and works in secure local mode.)
+
+- **Live text while you speak (OpenAI)** — the floating pill shows your words as they are recognized: settled
+  text in solid, still-changing text a little quieter. The result is inserted when you stop, exactly as
+  before; the live text is a caption, not typing. If live text can't deliver a usable transcript, rede
+  transcribes the recording afterwards as usual. Audio is streamed to OpenAI _while_ you speak, so
+  cancelling stops further sending but cannot recall what was already sent.
+- **Automatic purpose detection ("Automatik")** — for E-Mail, Prompt, Social and your own rewrite
+  modes (never plain dictation), rede asks OpenAI one question: is this dictation the body of an
+  **e-mail**, an **instruction for an AI assistant**, or **something else**? If the answer is clear, the
+  rewrite gets matching formatting guidance — an e-mail body with clear paragraphs, or a precise
+  instruction for an AI assistant — while the mode's own tone and emoji settings stay in charge. A quiet
+  line under the result says what happened ("als e-mail erkannt — umschreiben angepasst."). It never
+  changes which mode runs. The request carries a bounded excerpt (up to 2,000 characters of dictation,
+  800 of selected text, 800 of the focused field, 80 of the app name, 4,000 in total; no screenshots,
+  window titles or files; nothing from password fields), and the field text has its own switch. The
+  larger rewrite context and opened Mail threads are never part of it. If it's unsure, too short or
+  slower than 2.5 seconds, everything runs exactly as without it. It's a helper, not a guarantee.
+
+**Rewrite model and thinking effort** — a model setting, not one of the two opt-ins above. New rewrite
+modes start on **GPT-6 Luna**, the recommended default; you can pick another OpenAI model per mode. For
+Luna, **denkaufwand** (thinking effort) is off by default and can be raised to medium, high or very
+high — higher means a longer wait. For modes you already have, rede only _offers_ the switch to Luna
+in a banner; it never changes them silently.
 
 ### 🎯 Five purpose-built modes — speech in, the _finished thing_ out
 
@@ -75,12 +194,15 @@ Not five settings — five different finished artifacts. Each is a hotkey; each 
 
 - **Two-variant preview** — turn it on per mode and a rewrite pauses with **two versions** in the
   floating pill; pick the one you like.
-- **Context awareness** — modes can optionally read the focused field, your text selection and
-  content-type hints to ground the rewrite.
+- **Context awareness** — modes can optionally read the focused field, your selection and the nearby
+  document to ground the rewrite (details above). On the online path that context travels with the
+  rewrite request.
 - **Improve-your-prompt** — every mode's system prompt is yours to edit, with a one-click
   "verbessern" that sharpens it using the same local/online engine.
 - **It just pastes** — the result lands in the field you're already in, with a copy-only fallback if
   paste is blocked. Opt-in everything; calm defaults.
+- **A calmer cancel** — in the floating pill's cancelled state the ✕ is centered and the shadow gets
+  more room to fade.
 
 ---
 
@@ -89,13 +211,15 @@ Not five settings — five different finished artifacts. Each is a hotkey; each 
 | Mode             | Default hotkey      | Speech in → finished thing out                                                              |
 | ---------------- | ------------------- | ------------------------------------------------------------------------------------------- |
 | **Diktat**       | `fn + Shift`        | Pure speech → clean text via OpenAI. Nothing else.                                          |
-| **Diktat lokal** | `fn + Shift + Ctrl` | Speech → text fully on-device with Whisper. No audio leaves your Mac.                       |
-| **E-Mail**       | `fn + Ctrl`         | Rough spoken notes → a structured, ready-to-send e-mail (reads Sie/Du, uses field context). |
+| **Diktat lokal** | `fn + Shift + Ctrl` | Speech → text fully on-device with your chosen local engine (Whisper by default). No audio leaves your Mac. |
+| **E-Mail**       | `fn + Ctrl`         | Rough spoken notes → a structured, ready-to-send e-mail (reads Sie/Du, can use field and document context; in Apple Mail optionally the open thread). |
 | **Prompt**       | `fn + Option`       | A dictated task → a precise prompt for AI coding agents like Claude Code or Codex.          |
 | **Social**       | `fn + Cmd`          | Spoken text → a social post with tasteful emoji (density adjustable).                       |
 
-Rename any mode, rebind its hotkey, switch its backend (online/local), rewrite its system prompt, set
-tone & context, toggle memory/enrichment — or duplicate it for a different client or context.
+Rename any mode, rebind its hotkey, pick its model, rewrite its system prompt, set tone & context,
+toggle memory/enrichment — or duplicate it for a different client or context. Online (OpenAI) or
+secure local is **one global switch** under **Modelle → verarbeitung**; _Diktat lokal_ always stays
+on your Mac.
 
 ---
 
@@ -106,48 +230,99 @@ tone & context, toggle memory/enrichment — or duplicate it for a different cli
 | ![Menu bar popover](docs/screenshots/menubar.png) | ![Local models manager](docs/screenshots/local-models.png) | ![Mode configuration](docs/screenshots/modes.png) |
 |       Pick a mode, see its hotkey & backend       |   Install, activate & recommend GGUF models for your Mac   |  Tune prompt, tone, memory & enrichment per mode  |
 
+_These captures come from an earlier build of the app, from before the rename to rede; the current
+interface differs in places — they don't show the local speech card, local live text or the Memory
+and Mail switches described above._
+
 ---
 
 ## 🔐 Privacy — by proof, not by promise
 
 You don't have to trust a marketing claim; **the code is open, read it.**
 
-- **Local-first & fail-closed** — local modes never silently fall back to the cloud.
-- **No App Sandbox by design**, but a tight entitlement set (audio input + network client only).
-- **`URLSessionConfiguration.ephemeral`** for network calls; temp audio deleted after use.
+- **Local-first & fail-closed** — secure local mode never silently falls back to the cloud, and it
+  keeps OpenAI live text and automatic purpose detection from opening any OpenAI connection. Local
+  speech engines never fall back to the cloud either: their only fallback is your installed Whisper.
+- **No App Sandbox by design**, but a tight entitlement set: audio input, network client and Apple
+  Events (Automation) — the last one is used only by the optional Apple Mail connector, and macOS asks
+  you before it does anything.
+- **`URLSessionConfiguration.ephemeral`** for network calls; temporary audio files are deleted after
+  processing or cancellation (rede attempts this on every run).
 - **Keychain-only** storage for your OpenAI key. **No accounts, no analytics, no hosted backend.**
 
 ```text
-Online transcription:  Your Mac → OpenAI Audio Transcriptions API
-Online rewriting:      Your Mac → OpenAI Chat Completions API
-Local transcription:   Your Mac → WhisperKit / Core ML (on device)
-Local rewriting:       Your Mac → bundled llama.cpp server (localhost)
-E-mail embeddings:     Your Mac → bundled llama.cpp embedding server (localhost)
-Model downloads:       Hugging Face → your Mac (checksum-verified GGUF files)
+Online transcription:        Your Mac → OpenAI Audio Transcriptions API
+Live text, OpenAI (opt.):    Your Mac → OpenAI realtime transcription (audio streams while you speak)
+Online rewriting:            Your Mac → OpenAI Chat Completions API
+Purpose detection (opt.):    Your Mac → OpenAI Decisions API (bounded excerpt, 2.5 s timeout)
+Local transcription:         Your Mac → WhisperKit / Core ML, Apple Speech or Moonshine (on device)
+Local live text (opt.):      Your Mac → Apple Speech or Moonshine (on device, nothing uploaded)
+Local rewriting:             Your Mac → bundled llama.cpp server (localhost)
+Embeddings:                  Your Mac → bundled llama.cpp embedding server (localhost)
+Apple Mail connector (opt.): rede → Mail via Apple Events on your Mac (read-only, at dictation start)
+Mail thread Memory (opt.):   Your Mac → private local files (no upload)
+Model downloads:             Hugging Face → your Mac (checksum-verified GGUF files)
+                             download.moonshine.ai → your Mac (Moonshine files, pinned SHA-256)
+                             Apple → your Mac (Apple Speech language data, via macOS)
+Update checks:               Your Mac → GitHub Releases (appcast, plus the signed archive if
+                             automatic downloads are on)
 ```
 
 The online path (optional) goes **straight to OpenAI with your own key** — no proxy, no telemetry in
-between. Mix per mode: dictate locally, rewrite online, or the reverse. Read
-[docs/privacy.md](docs/privacy.md) before using with sensitive content.
+between. Online or secure local is one global choice; _Diktat lokal_ always transcribes on-device.
+
+What to keep in mind:
+
+- **Stored locally ≠ never sent.** Memory, vocabulary, field context and — if you turn Mail thread
+  Memory on — retrieved Mail context live on your Mac, but on the online path the parts a mode uses
+  become part of its OpenAI request. In secure local mode they stay on your Mac.
+- **Live text from OpenAI sends audio while you speak.** Cancelling stops further sending; audio that
+  has already been sent cannot be recalled. Local live text uploads nothing.
+- **OpenAI's retention is OpenAI's.** How long OpenAI keeps requests is governed by your OpenAI
+  account and its terms — rede makes no promise about it.
+- **Mail thread Memory keeps raw text until you remove it.** It is off by default, opt-in, and
+  separate from the 30-day / 300-record writing store. See [docs/privacy.md](docs/privacy.md).
+- **Network use beyond your dictation** — update checks and model downloads you start — works in local
+  mode too; none of it carries your content.
+
+Read [docs/privacy.md](docs/privacy.md) before using with sensitive content.
 
 ---
 
 ## 🔄 Updates
 
-A daily (and on-demand) check against the release feed, powered by [Sparkle](https://sparkle-project.org):
-one HTTPS request for the appcast carrying only the app version — no profile, no identifiers, and an off
-switch. Update archives are **EdDSA-signed** and verified before extraction.
+rede checks the release feed on GitHub once a day and on demand, powered by
+[Sparkle](https://sparkle-project.org) 2: a standard HTTPS request for `appcast.xml` that identifies the
+app and its version — no system profile, no identifiers. By default a found update is also downloaded
+in the background (the signed archive from GitHub Releases) and installed when you quit rede — rede
+never forces a quit during a dictation. Both are switches under **Einstellungen → System → Updates**, and choices you
+already made are kept; with the daily check off, no scheduled update traffic remains. Archives are
+verified against rede's pinned **EdDSA** key before extraction. That is separate from Apple
+notarization, which rede does not have (see [Install & requirements](#-install--requirements)).
 
 ---
 
-## ✅ Requirements
+## ✅ Install & requirements
 
-- macOS **14.0+** (Sonoma or newer), Apple Silicon or Intel.
-- For **local AI**: a few GB of free disk per model (~1.3 GB smallest, ~20 GB largest).
-- For the **online path**: your own OpenAI API key.
-- **Microphone** permission, and **Accessibility** permission for direct paste.
+- macOS **14.0+** (Sonoma or newer). The app and its bundled local runtime are universal binaries
+  (Apple Silicon and Intel); the optional Metal backend for local models is Apple Silicon only, and
+  local-model speed on Intel Macs has not been evaluated. The Apple Speech engine needs macOS 26 on
+  Apple Silicon; Whisper and Moonshine work from macOS 14.
+- **Install:** download the `.zip` from the [latest release](https://github.com/aslomon/rede/releases/latest),
+  unpack it and drag `rede.app` into Applications. The release is signed with a stable local
+  identity (`rede Local Dev`) and is **not notarized**, so on a fresh install macOS may ask for
+  confirmation: open **System Settings → Privacy & Security** and choose **Open Anyway**. That is
+  not Apple Developer ID trust.
+- For **local AI**: a few GB of free disk per rewrite model (about 1.3 GB for the smallest curated model,
+  about 20 GB for the largest); the Moonshine speech engine is about 122 MB.
+- For the **online path**: your own OpenAI API key (a ChatGPT subscription is not enough).
+- **Microphone** permission, and **Accessibility** permission for direct paste and for reading
+  context. **Automation** permission for Mail only if you switch on the Apple Mail connector.
 
-The build pulls one Swift Package automatically: [`argmax-oss-swift`](https://github.com/argmaxinc/argmax-oss-swift) (WhisperKit).
+The build pulls three Swift packages automatically, pinned to exact versions in `RedeMac/project.yml`:
+[`argmax-oss-swift`](https://github.com/argmaxinc/argmax-oss-swift) 0.18.0 (WhisperKit),
+[`moonshine-swift`](https://github.com/moonshine-ai/moonshine-swift) 0.1.5 (Moonshine speech engine) and
+[Sparkle](https://github.com/sparkle-project/Sparkle) 2.9.3 (updates).
 
 ---
 
@@ -174,7 +349,14 @@ cd rede
 ```
 
 For quick UI iteration without the runtime, add `--allow-missing-llamacpp-helper` (local rewrite is then
-unavailable). The dev `.app` is ad-hoc signed; a public release needs Developer ID signing + notarization.
+unavailable).
+
+**Signing.** `build.sh` signs with the stable local identity `rede Local Dev` when it exists (create it
+once with `scripts/create-dev-cert.sh`) and falls back to ad-hoc signing otherwise; the stable identity
+keeps Accessibility and Microphone permissions across rebuilds. Releases use that same local identity
+plus EdDSA signatures for Sparkle updates. There is no Developer ID signing or Apple notarization yet —
+see [docs/release-process.md](docs/release-process.md).
+
 On first launch, the onboarding wizard walks you through permissions, processing path, models and a safe
 test dictation. Slower walkthrough: [docs/setup.md](docs/setup.md), [docs/local-models.md](docs/local-models.md).
 
@@ -188,9 +370,10 @@ Layered **App → Features → Services**, native Swift + SwiftUI + AppKit:
 RedeMac/
   App/        Lifecycle, paste handling, menu-bar/pill/onboarding/local-models windows, AppState
   Features/   Workflows, menu-bar UI, onboarding, settings, local-model UI
-  Services/   Recording, transcription (WhisperKit + OpenAI), the llama.cpp runtime/catalog/download/
-              embedding stack, memory (semantic e-mail store, vocabulary, correction mining), hotkeys,
-              storage, context capture
+  Services/   Recording, transcription (WhisperKit, Apple Speech, Moonshine and OpenAI, incl. optional
+              live text), purpose routing, the llama.cpp runtime/catalog/download/embedding stack,
+              memory (semantic writing store, vocabulary, correction mining, Mail thread store),
+              hotkeys, storage, all-app context capture, the Apple Mail connector, Sparkle updates
   Tests/      XCTest suite for pure logic, Codable migrations, prompts and decisions
 docs/         Setup, privacy, local models, roadmap and planning notes
 web/          Bilingual marketing + docs website (Next.js, static-exported to GitHub Pages)
@@ -209,8 +392,9 @@ secrets) and [ROADMAP.md](ROADMAP.md).
 ## 📄 License & origin
 
 MIT — see [LICENSE](LICENSE); names/logos/icons are not trademarks (see [TRADEMARKS.md](TRADEMARKS.md)).
-The bundled runtime is **llama.cpp** by ggml-org; models come from **Hugging Face** under their own
-licenses. rede is the standalone, heavily extended spin-off of the original open-source **Blitztext** by
+The bundled runtime is **llama.cpp** by ggml-org; GGUF models come from **Hugging Face** under their own
+licenses. Speech engines: **WhisperKit** (Argmax), **Moonshine Voice** by Moonshine AI (MIT) and Apple's
+Speech framework. rede is the standalone, heavily extended spin-off of the original open-source **Blitztext** by
 [cmagnussen](https://github.com/cmagnussen/blitztext-app). Impressum & privacy for the website live under
 `web/` (`/[locale]/impressum`, `/[locale]/datenschutz`) — fill in real details before a public launch.
 

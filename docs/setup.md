@@ -9,7 +9,7 @@ This guide is for people who want to build and inspect the preview themselves.
 - XcodeGen
 - Homebrew, if you want to install XcodeGen with `brew install xcodegen`
 - Optional for online workflows: an OpenAI API key
-- Optional for secure local transcription: a local WhisperKit/CoreML model
+- Optional for secure local transcription: a local speech engine — a WhisperKit/CoreML model, Moonshine (about 122 MB), or Apple Speech (macOS 26 on Apple Silicon)
 
 Install XcodeGen manually if needed:
 
@@ -31,31 +31,40 @@ To launch after building:
 ./build.sh --run
 ```
 
+Building from the current source includes features that the public download does not have yet. The latest public release is 1.1.0 (build 2), signed with a stable local identity and not notarized; local speech engines, all-app context, the Apple Mail connector and Mail thread Memory are prepared for the next release. The build resolves three Swift packages at exact versions (WhisperKit via `argmax-oss-swift`, `moonshine-swift`, Sparkle); see `RedeMac/project.yml`.
+
 ## 3. Configure OpenAI For Online Workflows
 
 Open the app settings and paste your own OpenAI API key if you want online transcription or rewriting workflows.
 
-The preview currently uses:
+The app currently uses:
 
-- `whisper-1` for transcription
-- `gpt-4o-mini` for lightweight rewriting
-- `gpt-4o` for the calmer-message workflow
+- `gpt-transcribe` for file transcription. If that model is not available to your account, rede retries with `whisper-1`.
+- `gpt-6-luna` as the recommended default for rewriting. New modes start on it, and you can pick another OpenAI model per mode. If a chosen model is unavailable to your account, rede falls back to `gpt-4o-mini` and tells you.
+- `gpt-6-luna` also supports an optional per-mode thinking effort (**denkaufwand**). It is off by default; higher levels take longer.
+
+Two further OpenAI-backed features are **off by default** and live under **Modelle > online-extras**. Both are unavailable in secure local mode (local live text, see section 4, is a separate on-device switch):
+
+- **Live text** streams microphone audio to OpenAI (`gpt-live-transcribe`) while you speak and shows the text in the floating pill. The final result is still inserted when you stop. If live text cannot produce a usable transcript, rede transcribes the recording afterwards as usual.
+- **Automatik** (automatic purpose detection) asks OpenAI (`gpt-6-luna`) once per run whether the dictation is an e-mail, an instruction for an AI assistant, or something else, and adapts the rewrite of modes that have a rewrite step. It must also be switched on per mode. See [privacy.md](privacy.md) for exactly what is sent.
 
 You are responsible for API access, billing, and data handling in your own OpenAI account.
 
 Never commit your API key into this repository, issues, logs, or screenshots.
 
-You can skip this step if you only want to test local transcription with a local WhisperKit model.
+You can skip this step if you only want to test local transcription with a local speech engine.
 
 ## 4. Optional Local Transcription
 
-To use secure local transcription, choose a compatible WhisperKit CoreML model in the app and click **Installieren**. rede stores models in:
+To use secure local transcription, open **Modelle > lokale spracherkennung** and choose an engine:
 
-```text
-~/Library/Application Support/rede/models/whisperkit/
-```
+- **Whisper** (the default): choose a compatible WhisperKit CoreML model in the app and click **laden**. rede stores models in `~/Library/Application Support/rede/models/whisperkit/`. Recommended first model: `openai_whisper-small_216MB`.
+- **Moonshine · Deutsch**: click **laden** (about 122 MB from `download.moonshine.ai`, checked against pinned SHA-256 hashes), then **nutzen**.
+- **Apple Speech** (macOS 26 on Apple Silicon): click **vorbereiten** so macOS installs the German speech assets, then **nutzen**.
 
-Recommended first model: `openai_whisper-small_216MB`.
+Choosing an engine only saves a preference; only **laden** and **vorbereiten** fetch anything, and **prüfen** re-checks installed files offline. rede does not switch engines or download models at launch.
+
+The switch **live-text lokal beim sprechen** (off by default) shows your words in the pill while you speak, recognized on your Mac. It also works in secure local mode and is separate from OpenAI live text. If live does not finish cleanly, rede transcribes the recording afterwards with your installed local Whisper model; there is no cloud fallback.
 
 See [local-models.md](local-models.md) for the exact command, model links, and expected folder layout.
 
@@ -63,19 +72,33 @@ See [local-models.md](local-models.md) for the exact command, model links, and e
 
 The app needs Microphone permission to record audio.
 
-For automatic paste into the previous app, grant Accessibility permission in macOS System Settings. Without it, you can still copy and paste manually.
+For automatic paste into the previous app, grant Accessibility permission in macOS System Settings. Without it, you can still copy and paste manually. Accessibility is also how rede reads the field, selection and nearby document for context.
+
+Only if you switch on the optional Apple Mail connector (with Mail running), macOS asks for Automation permission for Mail. rede never asks in the middle of a dictation and does not work around a "no".
 
 rede does not need Full Disk Access. Auto-paste uses the Accessibility permission because the app simulates Cmd+V after putting the result on the clipboard.
+
+## 6. Optional: Context, Memory And Apple Mail
+
+All of this is opt-in and stays on your Mac unless a mode rewrites online (see [privacy.md](privacy.md)).
+
+- **Context from other apps:** modes that use context read the focused field, your selection and, where the app exposes it, the nearby document or article. Apps that expose nothing fall back to field and selection.
+- **Memory:** vocabulary and earlier generated writing examples help in every app. The generated-writing store keeps at most 30 days and 300 records.
+- **Apple Mail connector** (off by default): when you start a dictation, rede reads the front Mail viewer, read-only, with the limits described in [privacy.md](privacy.md).
+- **Mail thread Memory** (off by default, separate switch): keeps the raw text of Mail threads you opened as private local files until you move them to the Trash. You can trash, restore or clear them in the Memory settings.
 
 ## Troubleshooting
 
 - If `xcodebuild` reports that the active developer directory is only Command Line Tools, run `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`.
 - If the build cannot find XcodeGen, install it explicitly with `brew install xcodegen`.
 - If online transcription fails immediately, check whether the API key is present and valid.
-- If secure local mode is disabled, check whether a WhisperKit model is installed in the expected folder.
+- If secure local mode is disabled, check the **lokale spracherkennung** card: the chosen engine has to be ready, or a WhisperKit model has to be installed in the expected folder.
+- If Apple Speech shows as unavailable, it needs macOS 26 on Apple Silicon and the German speech assets (**vorbereiten**). If an engine shows **nicht geprüft** after an update, use **prüfen**; it works offline.
+- If the Apple Mail connector reports that access was denied, enable rede for Mail under **System Settings → Privacy & Security → Automation**, with Mail running. After a denial rede backs off and falls back to field context.
 - If transcription works but paste does not, this is not an OpenAI billing issue. Check **Privacy & Security -> Accessibility**, restart rede after changing the permission, and make sure the cursor is focused in a text field before starting the workflow.
 - If macOS shows multiple rede entries under Accessibility, remove or disable stale entries, run the app from the final location (`/Applications` if you used `./build.sh --install`), then grant the permission again.
 - Every completed dictation stays on the clipboard, including after successful auto-paste, until you copy something else. Press Cmd+V to reuse it later. If insertion is blocked or no target is found, a floating card shows the result and manual paste guidance.
 - Opening the menu while recording or processing keeps modes and settings accessible. A compact status line indicates the active run; use the floating pill to stop or cancel it.
+- If macOS refuses to open a downloaded release because it is not notarized, open **Privacy & Security** in System Settings and choose **Open Anyway**. Releases are signed with a stable local identity, not with an Apple Developer ID.
 - If audio is missing, check Microphone permission and macOS input settings.
 - If you see OpenAI errors, verify model access and account billing.
