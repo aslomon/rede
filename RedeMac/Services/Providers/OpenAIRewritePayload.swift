@@ -18,9 +18,21 @@ struct OpenAIRewriteRequest: Encodable {
 
 struct OpenAIRewriteResponseMessage: Decodable { let content: String? }
 
+private enum OpenAIRewriteChoiceCodingKeys: String, CodingKey {
+  case message
+  case finishReason = "finish_reason"
+}
+
 struct OpenAIRewriteResponse: Decodable {
   struct Choice: Decodable {
     let message: OpenAIRewriteResponseMessage?
+    let finishReason: String?
+
+    init(from decoder: Decoder) throws {
+      let fields = try decoder.container(keyedBy: OpenAIRewriteChoiceCodingKeys.self)
+      message = try fields.decodeIfPresent(OpenAIRewriteResponseMessage.self, forKey: .message)
+      finishReason = try fields.decodeIfPresent(String.self, forKey: .finishReason)
+    }
   }
   let choices: [Choice]?
 }

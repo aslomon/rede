@@ -175,6 +175,9 @@ struct OpenAIRewriteProvider: RewriteProvider {
       try throwAPIError(data: data, status: http.statusCode, attempt: attempt)
     }
     let result = try JSONDecoder().decode(OpenAIRewriteResponse.self, from: data)
+    if result.choices?.first?.finishReason == "length" {
+      throw LLMError.apiError("Die Antwort wurde am Tokenlimit abgeschnitten.")
+    }
     guard let content = result.choices?.first?.message?.content,
       !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw LLMError.noContent }
     return content.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -7,15 +7,16 @@ private func llamaClientMilliseconds(since start: Date, until end: Date = Date()
   Int((end.timeIntervalSince(start) * 1000).rounded())
 }
 
+private enum LlamaChatChoiceCodingKeys: String, CodingKey {
+  case message
+  case finishReason = "finish_reason"
+}
+
 struct LlamaCppServerClient: Sendable {
   enum HealthStatus: Equatable, Sendable {
     case ready
     case loading
     case unavailable
-  }
-
-  private struct HealthPayload: Decodable {
-    let status: String?
   }
 
   private struct ChatRequest: Encodable {
@@ -52,6 +53,13 @@ struct LlamaCppServerClient: Sendable {
         let content: String?
       }
       let message: Message?
+      let finishReason: String?
+
+      init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: LlamaChatChoiceCodingKeys.self)
+        message = try fields.decodeIfPresent(Message.self, forKey: .message)
+        finishReason = try fields.decodeIfPresent(String.self, forKey: .finishReason)
+      }
     }
     let choices: [Choice]?
     let timings: ChatTimings?
@@ -95,6 +103,7 @@ struct LlamaCppServerClient: Sendable {
   let baseURL: URL
   let apiKey: String
   let session: URLSession
+  let servedContextTokens: Int
 
   init(
     baseURL: URL,
@@ -106,33 +115,13 @@ struct LlamaCppServerClient: Sendable {
       configuration.timeoutIntervalForRequest = 120
       configuration.timeoutIntervalForResource = 120
       return URLSession(configuration: configuration)
-    }()
+    }(),
+    servedContextTokens: Int = 4_096
   ) {
     self.baseURL = baseURL
     self.apiKey = apiKey
     self.session = session
-  }
-
-  func healthStatus() async -> HealthStatus {
-    let url = baseURL.appendingPathComponent("health")
-    do {
-      let (data, response) = try await session.data(from: url)
-      guard let http = response as? HTTPURLResponse else { return .unavailable }
-      return try Self.healthStatus(statusCode: http.statusCode, data: data)
-    } catch {
-      return .unavailable
-    }
-  }
-
-  static func healthStatus(statusCode: Int, data: Data) throws -> HealthStatus {
-    if statusCode == 200 { return .ready }
-    if statusCode == 503 { return .loading }
-    if let payload = try? JSONDecoder().decode(HealthPayload.self, from: data),
-      payload.status?.lowercased().contains("loading") == true
-    {
-      return .loading
-    }
-    return .unavailable
+    self.servedContextTokens = max(0, servedContextTokens)
   }
 
   func chatCompletion(
@@ -141,11 +130,13 @@ struct LlamaCppServerClient: Sendable {
     userText: String,
     temperature: Double
   ) async throws -> String {
+    let promptTokens = try await promptTokenCount(systemPrompt: systemPrompt, userText: userText)
     let request = try makeChatRequest(
       modelID: modelID,
       systemPrompt: systemPrompt,
       userText: userText,
-      temperature: temperature
+      temperature: temperature,
+      promptTokens: promptTokens
     )
 
     let startedAt = Date()
@@ -190,8 +181,15 @@ struct LlamaCppServerClient: Sendable {
     modelID: String,
     systemPrompt: String,
     userText: String,
-    temperature: Double
+    temperature: Double,
+    promptTokens: Int? = nil
   ) throws -> URLRequest {
+    let count = promptTokens ?? systemPrompt.utf8.count + userText.utf8.count + 256
+    let limit = LocalContextBudget(modelID: modelID, servedContextTokens: servedContextTokens)
+      .completionLimit(promptTokens: count, requested: Self.maxCompletionTokens(for: userText))
+    guard limit > 0 else {
+      throw LLMError.localModelUnavailable("Der Text überschreitet den lokalen Modellkontext.")
+    }
     let url = baseURL.appendingPathComponent("v1/chat/completions")
     let payload = ChatRequest(
       model: modelID,
@@ -201,7 +199,7 @@ struct LlamaCppServerClient: Sendable {
       ],
       stream: false,
       temperature: temperature,
-      maxTokens: Self.maxCompletionTokens(for: userText),
+      maxTokens: limit,
       chatTemplateOptions: .init(enableThinking: false)
     )
 
@@ -221,6 +219,9 @@ struct LlamaCppServerClient: Sendable {
 
   static func decodeChatContent(_ data: Data) throws -> String {
     let result = try JSONDecoder().decode(ChatResponse.self, from: data)
+    if result.choices?.first?.finishReason == "length" {
+      throw LLMError.apiError("Der Text überschreitet den lokalen Modellkontext.")
+    }
     guard
       let content = result.choices?.first?.message?.content?
         .trimmingCharacters(in: .whitespacesAndNewlines),

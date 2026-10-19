@@ -2,8 +2,8 @@ import Foundation
 
 extension LlamaCppModelCatalog {
   /// Publisher metadata verified on 2026-10-19. Revision URLs and checksums refer to the same
-  /// immutable artifacts. RAM values are conservative estimates; neutral ranks preserve existing
-  /// recommendations until these models have been benchmarked for rewriting on supported Macs.
+  /// immutable artifacts. RAM values are conservative estimates. Recommendations require separate
+  /// exact-artifact benchmark evidence; legacy ranks do not establish runtime compatibility.
   static let currentModels: [Model] = [
     Model(
       id: "qwen3.5-4b-q4-k-m",

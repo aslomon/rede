@@ -46,27 +46,29 @@ struct SystemCapabilities: Equatable {
     downloadGB + 2.0 <= freeDiskGB
   }
 
-  /// The single best model to recommend: the highest-quality catalog entry whose estimated
-  /// runtime RAM stays within the *comfortable* budget and whose download fits on disk.
-  /// Falls back to the best one that merely fits (`tight`), then to the smallest model.
+  /// Recommend only current exact artifacts that passed the synthetic rewrite benchmark.
+  /// Fit on other hardware remains an estimate; a recommendation never changes stored selection.
   func recommendedModel(from catalog: [LlamaCppModelCatalog.Model] = LlamaCppModelCatalog.models)
     -> LlamaCppModelCatalog.Model?
   {
-    let byQuality = catalog.sorted { $0.qualityRank > $1.qualityRank }
+    let bySpeed = catalog.filter { $0.rewriteBenchmark?.canRecommend == true }.sorted {
+      ($0.rewriteBenchmark?.warmMedianSeconds ?? .infinity)
+        < ($1.rewriteBenchmark?.warmMedianSeconds ?? .infinity)
+    }
 
-    if let best = byQuality.first(where: {
+    if let best = bySpeed.first(where: {
       diskFits(downloadGB: $0.downloadGB)
         && fit(forRuntimeRAMGB: $0.estimatedRuntimeRAMGB) == .comfortable
     }) {
       return best
     }
-    if let fits = byQuality.first(where: {
+    if let fits = bySpeed.first(where: {
       diskFits(downloadGB: $0.downloadGB)
         && fit(forRuntimeRAMGB: $0.estimatedRuntimeRAMGB) != .tooLarge
     }) {
       return fits
     }
-    return catalog.min { $0.downloadGB < $1.downloadGB }
+    return nil
   }
 
   /// Human-readable reason for the recommendation, e.g. "Passt komfortabel in deine 48 GB RAM".
