@@ -339,6 +339,59 @@ No new visual language: `SettingsSection`, `ModelSelectRow`, `RedeStatusPill`, `
 - Open: the „Lokale Modelle“ (local models) window does not show these engines yet; management
   lives in the Modelle (models) tab.
 
+## Apple Mail & permanent mail history (additive)
+
+No new visual language: three `SettingsSection` cards in the Vokabular tab, directly under the
+Memory card (`MailMemorySettingsSection`), with flat `.tokenCard` / `.tintBanner` rows inside.
+Decisions live in `Features/Shared/Controls/` (`MailMemorySettingsModel`, `MailMemorySettingsCopy`,
+`MailConnectorSettingsController`, `MailMemoryManagementModel`); the views only render them.
+
+- **Cards, in order**: `Apple Mail` (`envelope`) · `mail-verlauf` (`tray.full`) · `zuletzt gelesen`
+  (`scope`; renders nothing until a dictation produced a coverage). Status pills sit in the
+  headers. New icons, one per concept: mail `envelope`, stored mail history `tray.full`, manage
+  list `list.bullet`, restore from the Trash `arrow.uturn.backward`.
+- **Independent switches.** "Apple Mail verbinden" and "geöffnete threads dauerhaft speichern" are
+  separate from each other and from the archive/Memory master. Neither writes another privacy
+  setting; in particular Mail never toggles `isUnifiedMemoryEnabled` (which sets `archiveEnabled`).
+  The Memory card says it covers archive learning and the generated writing examples (30 days, 300
+  examples) from every rewrite mode, not only E-Mail, and that Mail is separate. Prompt and code
+  targets only ever draw Prompt-mode examples, and stored Mail threads only reach e-mail targets.
+- **Connector switch.** The single path that forwards it is the Toggle setter's task
+  (`MailConnectorSettingsController.userSet`). `.task`, `onAppear` and `onChange` never call it, so
+  opening the tab cannot raise the system Automation prompt. "zugriff prüfen" is the non-prompting
+  read. A stored "on" with the default automation state reads "nicht geprüft", not "aus". While a
+  call runs the switch keeps the chosen value, is disabled, and the pill reads "prüfe …".
+- **Retention is stated next to the switch.** The history card carries a permanent 10.5pt caption
+  (raw mail text, local only, no expiry, until the user removes it). A retention promise is not
+  hidden behind a disclosure; what is read, stored and sent, the caps and the classifier boundary
+  are, behind `InfoDisclosure`.
+- **Off stops saving and retrieval; managing still works.** The switch gates both writing a thread
+  and using stored mail while rewriting; the copy says so and that existing files remain.
+  "gespeicherte mails verwalten" is an explicit gesture; only it, and the list/trash/restore
+  gestures inside it, open the store with `forManagement: true`. With the switch off the card shows
+  no counts (never "0 threads") and the tab does not load the store. Managing never turns capture,
+  retrieval or learning on.
+- **Expansion contents.** Count and size, a cap banner (`.tintBanner(.orange)`: saving is paused at
+  2 GB or 20,000 threads; nothing is removed, merged or expired automatically), a query-free paged
+  list (subject · participants · date · message count; nested `ScrollView` capped at 240pt, "mehr
+  anzeigen"), up to three undo rows from the persisted receipts, and "alle in den papierkorb".
+- **Trash, not delete.** Removal moves files to the macOS Trash. Copy says "papierkorb" and
+  "zurückholen, solange du den papierkorb nicht leerst"; it never says "löschen", "endgültig" or that
+  space is freed. One thread goes to the Trash without a dialog (recoverable; the undo row appears).
+  Clear-all has its own confirmation (`MailMemoryTrashAllButton`, the shape of
+  `DestructiveClearButton` with the honest action label) that names the concrete counts only.
+- **Failures** are typed (`MailMemoryFailure`) and shown as one orange 10.5pt line with the next step
+  (restore conflict, item no longer in the Trash, I/O). Never a path, never a system error text.
+- **Coverage honesty.** "zuletzt gelesen" shows labels and counts only: no text, no window titles.
+  A closed Mail reference set reads "referenzierte nachrichten erfasst (N)" with the line "sagt
+  nichts darüber, ob der verlauf vollständig ist oder neuere folgen"; generic Accessibility reads
+  "zugänglicher text gelesen". Every `ContextCoverage.Source` has its own label (field, window,
+  document area around the field, selection, Apple Mail), a missing Accessibility grant and several
+  candidate document areas are named in the detail line, and the card never asks for a permission.
+  Never "alle", "vollständig", "aktuell" or an all-app guarantee.
+- **Status words.** The capture pill says "an", never "bereit". Waiting states name what is missing
+  ("Apple Mail fehlt", "wartet auf zugriff", "pausiert").
+
 ## Regeln
 
 - Keine neuen Akzentfarben ohne Grund; bestehende Modus-Akzente nutzen.

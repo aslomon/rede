@@ -10,6 +10,8 @@ import SwiftUI
 ///     (manual) and auto-learned Memory terms into ONE list; functionally identical.
 ///  4. "Diktier-Wörterbuch" — say A → write B, plus spoken punctuation.
 /// The underlying stores and the term-injection pipeline are unchanged; this only unifies the UI.
+/// Apple Mail and the permanent mail history sit right under the Memory card as their own cards
+/// (`MailMemorySettingsSection`): independent switches, independent storage.
 struct VocabularySettingsView: View {
   @Bindable var appState: AppState
 
@@ -18,6 +20,7 @@ struct VocabularySettingsView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 20) {
       memorySection
+      MailMemorySettingsSection(appState: appState)
       identitySection
       recognizeSection
     }
@@ -203,7 +206,9 @@ struct VocabularySettingsView: View {
       action: (
         label: "prüfen",
         perform: { Task { await appState.localModelManager.refresh() } }
-      )
+      ),
+      caption:
+        "lernen aus dem archiv und frühere schreibbeispiele aus allen umschreib-modi. Apple Mail steht darunter, getrennt."
     ) {
       // 1. Master toggle + status pill
       HStack {
@@ -240,13 +245,16 @@ struct VocabularySettingsView: View {
               "vokabular-memory: sucht im archiv nach wiederkehrenden namen und fachbegriffen. namen/fremdwörter werden nach zwei vorkommen übernommen, fachbegriffe nach drei."
             )
             Text(
-              "E-Mail-Memory: speichert fertige E-Mail-Antworten lokal mit embeddings und findet beim nächsten E-Mail-Modus ähnliche frühere antworten als hintergrund."
+              "E-Mail-Memory: speichert fertige, von rede erzeugte texte aus den umschreib-modi — nicht nur E-Mail, auch Prompt und Social — lokal mit embeddings (höchstens 30 tage, 300 beispiele). beim nächsten umschreiben findet es ähnliche frühere beispiele als hintergrund, in jeder app. bei prompt- und code-zielen kommen nur beispiele aus dem Prompt-modus infrage, und gespeicherte mail-threads fließen nur bei e-mail-zielen ein."
             )
             Text(
               "korrekturlernen: liest nach dem einfügen optional nochmal den feldinhalt, um deine manuellen korrekturen als vorschläge zu erkennen."
             )
             Text(
-              "memory aus stoppt lernen und kontextsuche. bereits gelernte begriffe bleiben als vokabular aktiv."
+              "memory aus stoppt nur das lernen aus dem archiv und die suche nach früheren schreibbeispielen. bereits gelernte begriffe bleiben als vokabular aktiv und werden weiter zum erkennen, schreiben und korrigieren genutzt."
+            )
+            Text(
+              "Apple Mail und der dauerhafte mail-verlauf darunter haben eigene schalter und einen eigenen speicher. memory ein- oder auszuschalten ändert an diesen beiden schaltern nichts."
             )
           }
         }
