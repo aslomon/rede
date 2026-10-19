@@ -44,7 +44,7 @@ final class AccessibilityContextReader {
       guard let ancestor = next else { break }
       guard seen.insert(Int(bitPattern: CFHash(ancestor))).inserted else { break }
       let parentFacts = self.facts(ancestor)
-      facts.ancestorRoles += [parentFacts.role, parentFacts.subrole] + parentFacts.domClasses
+      facts.ancestorRoles += parentFacts.exclusionMetadata
       if parentFacts.role == "AXWindow" || parentFacts.role == "AXApplication" { break }
       next = parent(ancestor)
     }

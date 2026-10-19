@@ -46,6 +46,15 @@ final class ContentScopePolicyTests: XCTestCase {
     XCTAssertNil(rejected.regionAncestorIndex)
   }
 
+  func testNavigationAncestorIdentifierRevokesEditableClaim() {
+    for ancestor in [AXNodeFacts(role: "AXGroup", identifier: "addressBar"),
+      AXNodeFacts(role: "AXGroup", roleDescription: "navigation sidebar")] {
+      let result = ContextAdapterRegistry.select(
+        focused: .init(role: "AXTextField", editable: true, focused: true), ancestors: [ancestor])
+      XCTAssertEqual(result.kind, .selectionOnly)
+    }
+  }
+
   func testReadOnlyNativeAndElectronDocumentsAreScopedWithoutEnablingAXManually() {
     for region in [AXNodeFacts(role: "AXDocumentText"), AXNodeFacts(role: "AXGroup", domClasses: ["article"])] {
       let selected = ContextAdapterRegistry.select(

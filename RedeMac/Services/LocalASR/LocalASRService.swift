@@ -54,11 +54,7 @@ actor LocalASRService: LocalASRServicing {
 
     func transcribeFile(selection: LocalASRSelection, url: URL, language: String,
                         terms: [String]) async throws -> String {
-        let state = await readiness(selection, language: language)
-        if state.state == .notVerified { try await verifyInstalled(selection, language: language) }
-        if state.state == .needsDownload { throw LocalASRFailure.assetsMissing }
-        if state.state == .unavailable { throw LocalASRFailure.unsupported }
-        guard await readiness(selection, language: language).canTranscribe else { throw LocalASRFailure.notVerified }
+        try await verifyInstalled(selection, language: language)
         try Task.checkCancellation()
         return try await engine(for: selection).transcribeFile(url: url, language: language, terms: terms)
     }

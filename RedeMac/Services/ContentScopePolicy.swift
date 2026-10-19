@@ -11,6 +11,8 @@ struct AXNodeFacts: Sendable, Equatable {
   var hasSelection = false
   var ancestorRoles: [String] = []
   var insideContentRegion = false
+
+  var exclusionMetadata: [String] { [role, subrole, roleDescription, identifier] + domClasses }
 }
 
 enum ContentScopePolicy {
@@ -41,8 +43,7 @@ enum ContentScopePolicy {
   }
 
   private static func isExcluded(_ facts: AXNodeFacts) -> Bool {
-    let metadata = ([facts.role, facts.subrole, facts.roleDescription, facts.identifier]
-      + facts.domClasses + facts.ancestorRoles).joined(separator: " ").lowercased()
+    let metadata = (facts.exclusionMetadata + facts.ancestorRoles).joined(separator: " ").lowercased()
     let forbidden = ["secure", "password", "search", "addressbar", "address bar", "locationbar", "location bar",
       "toolbar", "navigation", "sidebar", "outline", "axlist", "axrow", "tablerow", "table row",
       "complementary", "banner", "axmenu", "axbutton", "axfeed", "axlink", "axcombobox"]

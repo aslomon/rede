@@ -9,6 +9,7 @@ final class TextImprovementWorkflow: Workflow, WorkflowContextReporting {
   var phase: WorkflowPhase = .idle {
     didSet { onPhaseChange?(phase) }
   }
+  var onMailCoverage: ((MailThreadCoverage) -> Void)?
   var onContextCoverage: ((ContextCoverage) -> Void)?
   var onOutput: WorkflowOutputHandler?
   var onPhaseChange: WorkflowPhaseChangeHandler?
@@ -45,7 +46,7 @@ final class TextImprovementWorkflow: Workflow, WorkflowContextReporting {
   private let runs = WorkflowRunTracker()
   private let transcriptionOverride: WorkflowTranscriptionOverride?
   private let localContextTokenLimit: Int
-  private let localContextLimit: (@Sendable () async -> Int?)?
+  private let localContextLimit: (@Sendable () async throws -> Int?)?
   private var memoryOperation: BoundedContextOperation<[EmailMemoryMatch]>?
 
   init(
@@ -68,7 +69,7 @@ final class TextImprovementWorkflow: Workflow, WorkflowContextReporting {
     routing: PurposeRoutingPlan? = nil,
     transcriptionOverride: WorkflowTranscriptionOverride? = nil,
     localContextTokenLimit: Int = 4096,
-    localContextLimit: (@Sendable () async -> Int?)? = nil
+    localContextLimit: (@Sendable () async throws -> Int?)? = nil
   ) {
     self.rewrite = rewrite
     self.provider = provider
@@ -98,7 +99,6 @@ final class TextImprovementWorkflow: Workflow, WorkflowContextReporting {
   var didTruncateAtMaxDuration: Bool { recorder.didStopAtMaxDuration }
   /// Live text while speaking (display only); nil unless live is active for this run.
   var liveTranscript: LiveTranscriptSnapshot? { remote.live?.snapshot }
-  var liveDisplayState: LiveDisplayState? { remote.live?.displayState }
   // MARK: - Workflow Protocol
 
   func start() {
@@ -146,7 +146,7 @@ final class TextImprovementWorkflow: Workflow, WorkflowContextReporting {
     } else {
       processingTask?.cancel()
       memoryOperation?.cancel()
-      automaticContext?.prefetch?.cancel()
+      automaticContext?.cancelPendingCapture()
       remote.live?.cancel()
       runs.invalidate()
       phase = .idle
@@ -224,11 +224,12 @@ final class TextImprovementWorkflow: Workflow, WorkflowContextReporting {
         try WorkflowContextPreparation.validate(transcription.cleanedText, duration: recordingDuration)
 
         phase = .running("text wird verbessert …")
-        let resolvedContext = await automaticRewriteContext?.resolved()
+        let liveContext = await automaticRewriteContext?.resolved()
+        let resolvedContext = await liveContext?.addingStoredMail(dictatedText: transcription.cleanedText)
         try Task.checkCancellation()
         guard runs.isCurrent(runID) else { return }
-        if let resolvedContext { onContextCoverage?(resolvedContext.coverage) }
-        let servedLimit = await readyContextLimit?() ?? contextTokenLimit
+        reportContext(resolvedContext)
+        let servedLimit = try await readyContextLimit?() ?? contextTokenLimit
         try Task.checkCancellation()
         guard runs.isCurrent(runID) else { return }
         let contextBudget = WorkflowContextPreparation.budget(
@@ -286,10 +287,12 @@ final class TextImprovementWorkflow: Workflow, WorkflowContextReporting {
 }
 
 extension TextImprovementWorkflow {
+  var liveDisplayState: LiveDisplayState? { remote.live?.displayState }
+
   func reset() {
     processingTask?.cancel()
     memoryOperation?.cancel()
-    automaticContext?.prefetch?.cancel()
+    automaticContext?.cancelPendingCapture()
     remote.live?.cancel()
     runs.invalidate()
     if recorder.isRecording {

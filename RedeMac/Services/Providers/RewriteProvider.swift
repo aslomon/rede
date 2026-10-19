@@ -62,6 +62,10 @@ struct AutomaticRewriteContext: Sendable {
   var draftContainedInWindow: Bool = false
   var segments: [AccessibleContextSegment] = []
   var prefetch: BoundedContextOperation<AutomaticRewriteContext>?
+  var mailPrefetch: BoundedContextOperation<AutomaticRewriteContext>?
+  var mailThread: MailThreadSnapshot?
+  var mailCoverage: MailThreadCoverage?
+  var storedMailLookup: (@Sendable (String, MailThreadSnapshot?) async -> [AccessibleContextSegment])?
 
   var isEmpty: Bool {
     text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

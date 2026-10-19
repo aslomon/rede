@@ -23,17 +23,20 @@ enum RewritePromptContext {
     let current = currentPack(
       rewrite: rewrite, context: input.automaticContext, dictatedText: dictatedText,
       budget: remainingBudget(budget, consumed: RewriteGrounding.rules + selected), base: grounded)
-    let memory = memoryPack(
-      input.emailMemory, dictatedText: dictatedText,
+    let stored = storedPack(input.automaticContext, dictatedText: dictatedText,
       budget: remainingBudget(budget, consumed: RewriteGrounding.rules + selected + current.text),
       base: grounded + current.text)
+    let memory = memoryPack(
+      input.emailMemory, dictatedText: dictatedText,
+      budget: remainingBudget(budget, consumed: RewriteGrounding.rules + selected + current.text + stored),
+      base: grounded + current.text + stored)
     rewriteContextLogger.debug(
       """
       context_chars=\(current.text.count, privacy: .public) \
       omitted_chars=\(current.omittedCharacters, privacy: .public) not_fit=\(current.didNotFit, privacy: .public)
       """)
-    guard !selected.isEmpty || !current.text.isEmpty || !memory.isEmpty else { return base }
-    return grounded + current.text + memory
+    guard !selected.isEmpty || !current.text.isEmpty || !stored.isEmpty || !memory.isEmpty else { return base }
+    return grounded + current.text + stored + memory
   }
 
   private static func remainingBudget(_ budget: RewriteContextBudget, consumed: String) -> RewriteContextBudget {
@@ -48,13 +51,24 @@ enum RewritePromptContext {
     guard rewrite.useAutomaticFieldContext, let context else {
       return .init(text: "", omittedCharacters: 0)
     }
-    let text = RewriteGrounding.contextText(context)
+    let text = RewriteGrounding.contextText(context, includeStored: false)
     guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
       return .init(text: "", omittedCharacters: 0)
     }
     return RewriteContextAssembler.assemble(
       text: RewriteGrounding.sourceDescription(context) + text,
       dictatedText: dictatedText, budget: budget, basePrompt: base)
+  }
+
+  private static func storedPack(
+    _ context: AutomaticRewriteContext?, dictatedText: String,
+    budget: RewriteContextBudget, base: String
+  ) -> String {
+    let history = context?.segments.filter { $0.kind == .content && $0.provenance == .storedMail }.map(\.text) ?? []
+    guard !history.isEmpty else { return "" }
+    return RewriteContextAssembler.assemble(
+      text: "Stored thread history — secondary background:\n" + ContextTextMerge.merge(history, limit: 96_000),
+      dictatedText: dictatedText, budget: budget, basePrompt: base).text
   }
 
   private static func memoryPack(
