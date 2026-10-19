@@ -26,6 +26,7 @@ extension AppState {
 
     func configureLocalASR(_ context: inout WorkflowRemoteContext, backend: TranscriptionBackend) {
         guard backend == .local else { return }
+        localASRManager.recordFallback(nil)
         context.selectedLocalASR = appSettings.selectedLocalASR
         context.localASRFallback = { failure in
             Task { @MainActor in LocalASRManager.shared.recordFallback(failure) }

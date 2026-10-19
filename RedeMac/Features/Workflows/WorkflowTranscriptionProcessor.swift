@@ -12,11 +12,13 @@ typealias WorkflowTranscriptionOverride =
 
 enum WorkflowProcessingError: LocalizedError {
   case noSpeech
+  case localASR(LocalASRFailure)
 
   var errorDescription: String? {
     switch self {
     case .noSpeech:
       return TranscriptionQualityService.noSpeechMessage
+    case .localASR(let failure): return LocalASRWorkflowFailure.message(failure)
     }
   }
 }
@@ -70,14 +72,15 @@ enum WorkflowTranscriptionProcessor {
         isRemoteAllowed: isRemoteAllowed
       )
     case .local:
-      text = try await LocalTranscriptionService.shared.transcribe(
-        audioURL: audioURL,
-        language: language,
-        modelName: localModelName,
-        customTerms: vocabularyHints,
-        selection: selectedLocalASR,
-        onFallback: localASRFallback
-      )
+      do {
+        text = try await LocalTranscriptionService.shared.transcribe(
+          audioURL: audioURL, language: language, modelName: localModelName,
+          customTerms: vocabularyHints, selection: selectedLocalASR, onFallback: localASRFallback)
+      } catch let failure as LocalASRFailure {
+        if failure == .cancelled { throw CancellationError() }
+        if failure == .noSpeech { throw WorkflowProcessingError.noSpeech }
+        throw WorkflowProcessingError.localASR(failure)
+      }
     }
     let transcriptionCompletedAt = Date()
     WorkflowLatencyDiagnostics.logStage(

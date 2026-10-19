@@ -39,6 +39,7 @@ extension AppState {
           apiKey: { KeychainService.load(key: .openAIAPIKey) })
       })
     }
+    configureLocalASR(&context, backend: backend)
     return context
   }
 

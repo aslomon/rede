@@ -77,6 +77,8 @@ final class AppState {
   /// Backs the "Lokale Modelle" management window (installed models, downloads).
   let localModelManager: LocalModelManager
   private var activeLaunchSource: WorkflowLaunchSource = .manual
+  var lastContextCoverage: ContextCoverage?
+  private var contextRunGeneration = UUID()
   private var activeModeID: ModeConfig.ID?
   private var activePasteTarget: PasteTarget?
   private var lastPopoverPasteTarget: PasteTarget?
@@ -115,12 +117,16 @@ final class AppState {
       {
         prewarmLocalRewriteIfNeeded()
       }
+      if oldValue.selectedLocalASR != appSettings.selectedLocalASR { refreshLocalASRReadiness() }
       reloadHotkeys()
       applyRecordingSettings()
     }
   }
   var transcriptionSettings: TranscriptionSettings {
-    didSet { saveSettings() }
+    didSet {
+      saveSettings()
+      if oldValue.language != transcriptionSettings.language { refreshLocalASRReadiness() }
+    }
   }
   var textImprovementSettings: TextImprovementSettings {
     didSet { saveSettings() }
@@ -138,6 +144,7 @@ final class AppState {
   let memoryStore = MemoryStore()
   let emailSemanticMemoryStore = EmailSemanticMemoryStore()
   private let emailMemoryWarmup = EmailMemoryWarmup()
+  private let prewarmEnginesEnabled: Bool
   let memoryCoordinator: MemoryCoordinator
 
   // MEM-1: on-device "Office Memory" — where dictations land. Metadata only, logged with the
@@ -207,6 +214,7 @@ final class AppState {
     settingsFileURL: URL? = nil,
     lifecycleCenter: NotificationCenter = .default
   ) {
+    self.prewarmEnginesEnabled = prewarmEnginesAtLaunch
     self.credentialPresence = credentialPresence
     self.settingsFileURL = settingsFileURL ?? Self.settingsURL
     let resolvedModelManager = localModelManager ?? LocalModelManager()
@@ -240,9 +248,10 @@ final class AppState {
     suppressLocalRewritePrewarm = false
     prewarmLocalTranscriptionIfNeeded()
     if prewarmEnginesAtLaunch {
+      refreshLocalASRReadiness()
       prewarmLocalRewriteIfNeeded()
       if let config = appSettings.modes.values.first(where: {
-        $0.slot == .textImprover && $0.rewrite.useSemanticEmailMemory
+        $0.kind.rewritesText && $0.rewrite.useSemanticEmailMemory
       }) { startEmailMemoryWarmup(for: config) }
     }
     applyRecordingSettings()
@@ -1304,11 +1313,18 @@ final class AppState {
     lastRewriteFallbackNote = nil
     activeLaunchSource = source
     activeModeID = config.id
+    contextRunGeneration = UUID()
+    lastContextCoverage = nil
     startEmailMemoryWarmup(for: config)
     lastRoutingNote = nil
     activePasteTarget = capturePasteTarget(for: source)
     let selection = captureSelectionContext(for: config, source: source)
     let automaticContext = captureAutomaticContext(for: config, source: source)
+    if config.rewrite.useAutomaticFieldContext {
+      var coverage = automaticContext?.coverage ?? .unknown
+      coverage.accessibilityDenied = !AXIsProcessTrusted()
+      lastContextCoverage = coverage
+    }
     logRewriteContextCapture(
       modeID: config.id,
       source: source,
@@ -1373,7 +1389,8 @@ final class AppState {
         emailMemoryLevel: config.rewrite.semanticEmailEnrichmentLevel,
         emailMemoryLoader: emailMemoryLoader(for: config),
         remote: remote,
-        routing: routingPlan
+        routing: routingPlan,
+        localContextLimit: localContextLimitProvider(for: config)
       )
       configureWorkflowHandlers(workflow)
       workflow.onRoutingNote = { [weak self] note in self?.lastRoutingNote = note }
@@ -1401,9 +1418,11 @@ final class AppState {
         localModelName: selectedLocalModelName,
         automaticContext: automaticContext,
         memoryContext: memoryContext(for: config),
+        emailMemoryLoader: emailMemoryLoader(for: config),
         userIdentity: userIdentityContext,
         remote: remote,
-        routing: routingPlan
+        routing: routingPlan,
+        localContextLimit: localContextLimitProvider(for: config)
       )
       configureWorkflowHandlers(workflow)
       workflow.onRoutingNote = { [weak self] note in self?.lastRoutingNote = note }
@@ -1430,7 +1449,10 @@ final class AppState {
         backend: rewriteTranscriptionBackend,
         localModelName: selectedLocalModelName,
         remote: remote,
-        routing: routingPlan
+        routing: routingPlan,
+        automaticContext: automaticContext, memoryContext: memoryContext(for: config),
+        emailMemoryLoader: emailMemoryLoader(for: config),
+        localContextLimit: localContextLimitProvider(for: config)
       )
       configureWorkflowHandlers(workflow)
       workflow.onRoutingNote = { [weak self] note in self?.lastRoutingNote = note }
@@ -1533,7 +1555,7 @@ final class AppState {
   private func captureAutomaticContext(for config: ModeConfig, source: WorkflowLaunchSource)
     -> AutomaticRewriteContext?
   {
-    guard config.slot == .textImprover || config.slot == .dampfAblassen else { return nil }
+    guard config.kind.rewritesText else { return nil }
     guard config.rewrite.useAutomaticFieldContext else { return nil }
     guard let target = activePasteTarget else { return nil }
     if source == .manual {
@@ -1585,6 +1607,7 @@ final class AppState {
   }
 
   func resetCurrentWorkflow() {
+    contextRunGeneration = UUID()
     activeWorkflow?.reset()
     activeWorkflow = nil
     activeModeID = nil
@@ -1945,6 +1968,19 @@ final class AppState {
     appSettings.hasAutoSelectedFastLocalModel = true
   }
 
+  private func refreshLocalASRReadiness() {
+    guard prewarmEnginesEnabled else { return }
+    let language = transcriptionSettings.language
+    let selection = appSettings.selectedLocalASR
+    Task { [weak self] in
+      guard let self else { return }
+      await localASRManager.refresh(language: language)
+      guard appSettings.selectedLocalASR == selection, transcriptionSettings.language == language,
+        let selection, localASRManager.state(for: selection).state == .notVerified else { return }
+      localASRManager.verifyInstalled(selection, language: language)
+    }
+  }
+
   private func prewarmLocalTranscriptionIfNeeded() {
     guard appSettings.secureLocalModeEnabled else { return }
     prepareLocalModel(resolvedLocalModelName)
@@ -2015,6 +2051,13 @@ final class AppState {
   }
 
   private func configureWorkflowHandlers<T: Workflow>(_ workflow: T) {
+    let generation = contextRunGeneration
+    if let reporting = workflow as? any WorkflowContextReporting {
+      reporting.onContextCoverage = { [weak self] coverage in
+        guard let self, contextRunGeneration == generation, activeWorkflow?.phase.isActive == true else { return }
+        lastContextCoverage = coverage
+      }
+    }
     workflow.onOutput = { [weak self] text in
       self?.handleWorkflowOutput(text)
     }
@@ -2092,7 +2135,7 @@ final class AppState {
   private func ingestEmailSemanticMemoryIfNeeded(_ record: ArchiveRunRecord) {
     guard appSettings.archiveEnabled else { return }
     guard appSettings.semanticEmailMemoryEnabled else { return }
-    guard record.mode == .textImprover else { return }
+    guard record.mode.isRewriteCapable else { return }
     let modeID = record.modeID ?? activeModeID ?? record.mode.rawValue
     let target = activePasteTarget
     let modelID = appSettings.selectedEmbeddingModelName
@@ -2191,6 +2234,12 @@ final class AppState {
     resetCurrentWorkflow()
   }
 
+  private func localContextLimitProvider(for config: ModeConfig) -> (@Sendable () async -> Int?)? {
+    guard resolvedRewriteBackend(for: config) == .local else { return nil }
+    let modelID = appSettings.selectedLocalLLM.modelID
+    return { await LlamaCppRuntimeService.shared.contextTokenLimit(for: modelID) }
+  }
+
   private func startEmailMemoryWarmup(for config: ModeConfig) {
     guard emailMemoryLoader(for: config) != nil else { return }
     let modelID = selectedEmbeddingModelName
@@ -2201,13 +2250,17 @@ final class AppState {
   private func emailMemoryLoader(for config: ModeConfig) -> EmailMemoryMatchLoader? {
     guard appSettings.archiveEnabled else { return nil }
     guard appSettings.semanticEmailMemoryEnabled else { return nil }
-    guard config.slot == .textImprover else { return nil }
+    guard config.kind.rewritesText else { return nil }
     guard config.rewrite.useSemanticEmailMemory else { return nil }
     let modelID = appSettings.selectedEmbeddingModelName
       .trimmingCharacters(in: .whitespacesAndNewlines)
     guard !modelID.isEmpty else { return nil }
     let level = config.rewrite.semanticEmailEnrichmentLevel
     let store = emailSemanticMemoryStore
+    let category = PasteContextCategory.categorize(bundleID: activePasteTarget?.bundleIdentifier,
+      role: activePasteTarget?.elementRole, windowTitle: activePasteTarget?.windowTitle)
+    let destination = MemoryRoute.destination(slot: config.slot, category: category)
+    let modes = appSettings.modes
 
     return { queryText in
       guard !Task.isCancelled else { return [] }
@@ -2220,7 +2273,8 @@ final class AppState {
       guard !Task.isCancelled,
         let queryEmbedding = try? await client.embed(modelID: modelID, text: queryText),
         !Task.isCancelled else { return [] }
-      let records = await MainActor.run { store.records }
+      let stored = await MainActor.run { store.records }
+      let records = MemoryRoute.writingExamples(stored, destination: destination, modeConfigs: modes)
       return EmailMemoryRetriever.retrieve(
         queryEmbedding: queryEmbedding,
         records: records,

@@ -3,7 +3,7 @@ import Foundation
 /// Coverage describes accessible text only. Even exhausted AX traversal cannot prove a full email
 /// thread: collapsed, unloaded or application-hidden messages may remain unavailable.
 struct ContextCoverage: Sendable, Equatable {
-  enum Source: String, Sendable { case unknown, focusedFieldOnly, windowAX }
+  enum Source: String, Sendable { case unknown, focusedFieldOnly, windowAX, scopedDocument, selectionOnly, appleMail }
   enum Status: String, Sendable { case complete, truncated, partial, empty }
   var source: Source = .unknown
   var visitedNodes = 0
@@ -19,6 +19,8 @@ struct ContextCoverage: Sendable, Equatable {
   var omittedChars = 0
   var segmentCount = 0
   var traversalFinished = false
+  var ambiguousRegions = false
+  var accessibilityDenied = false
 
   static let unknown = ContextCoverage()
 

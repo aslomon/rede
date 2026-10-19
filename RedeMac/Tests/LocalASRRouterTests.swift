@@ -52,6 +52,17 @@ final class LocalASRRouterTests: XCTestCase {
         } catch { XCTAssertTrue(error is CancellationError) }
     }
 
+    func testTypedCancellationNeverRunsLegacyOrRecordsFallback() async {
+        let router = LocalASRRouter(selected: { _, _, _, _ in throw LocalASRFailure.cancelled },
+            legacy: { _, _, _, _ in XCTFail("Cancelled run cannot fall back"); return "" },
+            verifiedLegacy: { _ in true })
+        do {
+            _ = try await router.transcribe(selection: .appleSpeech, url: url, language: "de", terms: [],
+                legacyModelName: "installed", onFallback: { _ in XCTFail("No fallback status on cancel") })
+            XCTFail("Expected cancellation")
+        } catch { XCTAssertTrue(error is CancellationError) }
+    }
+
     private var url: URL { URL(fileURLWithPath: "/synthetic/test.wav") }
 }
 

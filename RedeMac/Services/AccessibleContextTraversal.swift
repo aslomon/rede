@@ -7,6 +7,7 @@ struct AccessibleContextNode: Sendable {
   var kind: AccessibleContextSegment.Kind = .content
   var secure = false
   var isContentRegion = false
+  var omittedCharacters = 0
 }
 
 protocol AccessibleContextNodeSource: Sendable {
@@ -86,7 +87,8 @@ enum AccessibleContextTraversal {
   ) {
     let text = node.text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.isEmpty else { return }
-    coverage.charsRead += text.count
+    coverage.charsRead += text.count + node.omittedCharacters
+    coverage.omittedChars += node.omittedCharacters
     let room = max(0, limit - coverage.charsKept)
     let kept = String(text.prefix(room))
     if node.kind == .content {
