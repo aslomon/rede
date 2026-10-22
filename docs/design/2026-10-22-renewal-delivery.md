@@ -38,3 +38,9 @@ The owner waived functional tests. No test suite, dictation, microphone, Mail ac
 Default SwiftLint over touched files still reports 12 inherited serious style violations and 83 warnings (the old corresponding files had 14 serious violations). No serious violation remains in newly added files; six advisory warnings there concern SwiftUI trailing-closure patterns and the existing master terminology. A global style cleanup is outside this design task.
 
 The previous installed app and a private settings snapshot are retained for rollback. Installation preserves saved processing, model, reasoning effort, speech choices and privacy settings; the installation receipt records the result.
+
+## Start-page follow-up — build 7
+
+The owner rejected the new dashboard-like launcher strip on the menu-bar start page. A focused Sonnet5.5 1M revision removes that strip, puts the existing locked online/local selector in the brand header, and groups recent dictations into one quieter card. Modes now follow the header directly. The settings/hub routes and every stored choice remain available and unchanged. DESIGN.md records the revised hierarchy.
+
+Independent Codex source review approved commit83ffebe. Universal Release build7 and deep/strict signing passed. No functional test or native rendering check was performed; the menu app could not be bound through CUA without an open popover.

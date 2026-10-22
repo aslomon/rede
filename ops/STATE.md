@@ -7,3 +7,5 @@
 - No functional tests, recordings, Mail activity, benchmarks or paid inference (owner waiver).
 - Next: source review, one Release build, signed installation and settings preservation check.
 - Previous installation receipt retained outside repository; build5 backup retained beside it.
+
+- Start-page revision83ffebe reviewed, integrated; universal build7 and deep/strict signing passed. Installing now.
