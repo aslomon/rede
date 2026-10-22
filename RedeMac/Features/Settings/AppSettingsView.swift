@@ -1,9 +1,11 @@
 import AppKit
 import SwiftUI
 
-// MARK: - System Settings (Tab 4: system)
+// MARK: - App settings (Tab 4: app)
 
-struct SystemSettingsView: View {
+/// Tab "app": maintenance of the app itself. No dictation behaviour lives here any more —
+/// recording, hotkeys and sounds are the first card of the modi tab (`DictationBehaviorSection`).
+struct AppSettingsView: View {
   @Bindable var appState: AppState
 
   @Environment(\.colorScheme) private var colorScheme
@@ -14,29 +16,18 @@ struct SystemSettingsView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 20) {
-      // Section order per DESIGN.md:
+      // Section order (DESIGN.md D2 renewal):
       // (1) Bedienungshilfen — blocking prerequisite
       // (2) Installation & Start — blocking prerequisite
-      // (3) Tastenkürzel
-      // (4) Diktat — recording length + silence trimming
-      // (5) Akustisches Feedback
-      // (6) Einrichtung
-      // (7) Updates
-      // (8) Über & Lizenzen
-      // (9) Sauber Entfernen — destructive, always trails
+      // (3) Einrichtung
+      // (4) Updates
+      // (5) Über & Lizenzen
+      // (6) Sauber Entfernen — destructive, always trails
       AccessibilityPermissionSection(appState: appState)
         .settingsGroupBackground()
+        .id(SettingsAnchor.accessibility)
 
       installationAndStartSection
-        .settingsGroupBackground()
-
-      hotkeysSection
-        .settingsGroupBackground()
-
-      dictationSection
-        .settingsGroupBackground()
-
-      feedbackSection
         .settingsGroupBackground()
 
       setupSection
@@ -190,181 +181,6 @@ struct SystemSettingsView: View {
         Label("einrichtung erneut starten", systemImage: "arrow.counterclockwise")
       }
       .buttonStyle(PopoverActionButtonStyle(.secondary))
-    }
-  }
-
-  // MARK: - Tastenkürzel
-  // One section heading, then the hold/toggle decision with its explainer, then the read-only
-  // per-mode table. Editing a combination lives in the mode card (Modi tab) — the caption
-  // says so instead of duplicating a recorder here.
-
-  private var hotkeysSection: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      SectionLabel(text: "tastenkürzel", icon: "keyboard")
-
-      VStack(alignment: .leading, spacing: 6) {
-        Picker("", selection: $appState.appSettings.hotkeyMode) {
-          ForEach(HotkeyMode.allCases) { mode in
-            Text(mode.displayName).tag(mode)
-          }
-        }
-        .pickerStyle(.segmented)
-        .controlSize(.small)
-        .labelsHidden()
-
-        Text(appState.appSettings.hotkeyMode.description)
-          .font(.system(size: 10.5))
-          .foregroundStyle(.secondary)
-          .fixedSize(horizontal: false, vertical: true)
-
-        // Warnings immediately below the picker
-        hotkeyWarnings
-      }
-
-      // Read-only per-mode table below the picker (shared ModeHotkeyRow — same art as onboarding)
-      VStack(spacing: 8) {
-        ForEach(appState.mainMenuModeConfigs) { config in
-          let hotkey = appState.hotkeyConfig(for: config.id)
-          ModeHotkeyRow(
-            icon: config.slot.icon,
-            accent: config.slot.accentColorValue,
-            name: appState.displayName(for: config),
-            hotkeyLabel: hotkey.isConfigured && hotkey.isEnabled ? hotkey.label : nil
-          )
-        }
-      }
-
-      Text("ändern kannst du jede kombination pro modus im tab modi.")
-        .font(.system(size: 10.5))
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-  }
-
-  @ViewBuilder
-  private var hotkeyWarnings: some View {
-    if !appState.hotkeyValidationIssues.isEmpty {
-      VStack(alignment: .leading, spacing: 6) {
-        ForEach(hotkeyWarningRows, id: \.self) { row in
-          HStack(alignment: .top, spacing: 6) {
-            Image(systemName: "exclamationmark.triangle.fill")
-              .font(.system(size: 10, weight: .semibold))
-              .foregroundStyle(.orange)
-            Text(row)
-              .font(.system(size: 10.5))
-              .foregroundStyle(.orange)
-              .fixedSize(horizontal: false, vertical: true)
-          }
-        }
-      }
-      .padding(.horizontal, 8)
-      .padding(.vertical, 7)
-      // Flat tint — nested inside the hotkeys card, so no glass layer (DESIGN.md).
-      .tintBanner(.orange, cornerRadius: 8)
-    }
-  }
-
-  private var hotkeyWarningRows: [String] {
-    appState.hotkeyValidationIssues.map { issue in
-      switch issue {
-      case .duplicate(let label, let modeIDs):
-        let names = modeIDs.map(modeDisplayName).joined(separator: ", ")
-        return "\(label): \(names)"
-      }
-    }
-  }
-
-  private func modeDisplayName(_ modeID: ModeConfig.ID) -> String {
-    guard let config = appState.modeConfig(for: modeID) else { return modeID }
-    return appState.displayName(for: config)
-  }
-
-  // MARK: - Diktat (Länge + Pausen)
-
-  /// Selectable dictation length caps (minutes). The cap is only a runaway guard — these are all
-  /// comfortably under whisper-1's 25 MB online limit at 16 kHz mono.
-  private static let dictationLengthOptions = [3, 10, 30, 60]
-
-  private var dictationSection: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      SectionLabel(text: "diktat", icon: "mic")
-
-      Text("maximale aufnahmelänge")
-        .font(.system(size: 11))
-        .foregroundStyle(.secondary)
-
-      Picker("", selection: $appState.appSettings.maxDictationMinutes) {
-        ForEach(Self.dictationLengthOptions, id: \.self) { minutes in
-          Text("\(minutes) Min").tag(minutes)
-        }
-      }
-      .pickerStyle(.segmented)
-      .labelsHidden()
-
-      Toggle(isOn: $appState.appSettings.silenceTrimmingEnabled) {
-        Label("sprechpausen automatisch kürzen", systemImage: "scissors")
-          .labelStyle(QuietToggleLabelStyle())
-      }
-      .toggleStyle(.switch)
-      .controlSize(.small)
-      .padding(.top, 4)
-
-      // Privacy-relevant one-liner stays visible; the long rationale moves behind the disclosure.
-      Text("pausen-kürzung läuft komplett auf deinem Mac — es wird nichts zusätzlich verschickt.")
-        .font(.system(size: 10.5))
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
-
-      InfoDisclosure("wie funktioniert das?") {
-        VStack(alignment: .leading, spacing: 5) {
-          Text(
-            "die aufnahmelänge schützt nur vor vergessenen aufnahmen — du kannst problemlos "
-              + "mehrere minuten am stück diktieren. bei der online-transkription bleibt das "
-              + "25-MB-Limit von OpenAI bestehen."
-          )
-          Text(
-            "pausen-kürzung schneidet längere gesprächspausen vor der transkription heraus — "
-              + "kürzeres audio, schnellere und günstigere online-verarbeitung."
-          )
-        }
-      }
-    }
-  }
-
-  // MARK: - Akustisches Feedback
-
-  private var feedbackSection: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      SectionLabel(text: "akustisches feedback", icon: "speaker.wave.2")
-
-      Toggle(
-        "töne bei start, fertig und fehler",
-        isOn: $appState.appSettings.soundFeedbackEnabled
-      )
-      .toggleStyle(.switch)
-      .controlSize(.small)
-
-      Text(
-        "kurze systemtöne als rückmeldung — praktisch für diktate per hintergrund-hotkey, ohne "
-          + "hinzusehen."
-      )
-      .font(.system(size: 10.5))
-      .foregroundStyle(.secondary)
-      .fixedSize(horizontal: false, vertical: true)
-
-      if appState.appSettings.soundFeedbackEnabled {
-        HStack(spacing: 12) {
-          Text("anhören:")
-            .font(.system(size: 10.5))
-            .foregroundStyle(.secondary)
-          Button("start") { EarconPlayer.play(.start) }
-            .buttonStyle(PopoverActionButtonStyle(.quiet))
-          Button("fertig") { EarconPlayer.play(.done) }
-            .buttonStyle(PopoverActionButtonStyle(.quiet))
-          Button("fehler") { EarconPlayer.play(.error) }
-            .buttonStyle(PopoverActionButtonStyle(.quiet))
-        }
-      }
     }
   }
 

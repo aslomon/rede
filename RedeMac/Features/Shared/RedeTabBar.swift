@@ -8,7 +8,8 @@ import SwiftUI
 // "segmented = wertauswahl, RedeTabBar = navigation".
 //
 // Known trade-off vs. the native segmented control: no arrow-key cycling; the items are regular
-// buttons (Full Keyboard Access reachable) carrying .isSelected traits.
+// buttons (Full Keyboard Access reachable) carrying .isSelected traits. ⌘1…⌘9 select the first nine
+// items, so a keyboard user reaches every destination without tabbing through the bar.
 
 struct RedeTabItem<Tag: Hashable>: Identifiable {
   let tag: Tag
@@ -29,25 +30,26 @@ struct RedeTabBar<Tag: Hashable>: View {
 
   var body: some View {
     HStack(spacing: 2) {
-      ForEach(items) { item in
-        tabButton(item)
+      ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+        tabButton(item, shortcutIndex: index)
       }
     }
     .accessibilityElement(children: .contain)
   }
 
-  private func tabButton(_ item: RedeTabItem<Tag>) -> some View {
+  private func tabButton(_ item: RedeTabItem<Tag>, shortcutIndex: Int) -> some View {
     let isActive = item.tag == selection
     return Button {
-      withAnimation(.easeInOut(duration: 0.15)) { selection = item.tag }
+      withRedeAnimation(.easeInOut(duration: 0.15)) { selection = item.tag }
     } label: {
       HStack(spacing: 4) {
         Image(systemName: item.icon)
           .font(.system(size: 11, weight: .semibold))
+          .accessibilityHidden(true)
         Text(item.label)
-          .font(.system(size: 10, weight: isActive ? .semibold : .medium))
+          .font(.system(size: 10.5, weight: isActive ? .semibold : .medium))
           .lineLimit(1)
-          .minimumScaleFactor(0.8)
+          .minimumScaleFactor(0.9)
       }
       .foregroundStyle(isActive ? AnyShapeStyle(.white) : AnyShapeStyle(inactiveForeground))
       .padding(.horizontal, 4)
@@ -63,6 +65,7 @@ struct RedeTabBar<Tag: Hashable>: View {
     }
     .accessibilityLabel(accessibilityLabel(for: item))
     .accessibilityAddTraits(isActive ? .isSelected : [])
+    .modifier(TabShortcut(index: shortcutIndex))
   }
 
   @ViewBuilder
@@ -88,7 +91,7 @@ struct RedeTabBar<Tag: Hashable>: View {
   private func badgeView(_ count: Int?) -> some View {
     if let count, count > 0 {
       Text("\(count)")
-        .font(.system(size: 8, weight: .bold))
+        .font(.system(size: 10, weight: .bold))
         .foregroundStyle(.white)
         .padding(.horizontal, 3.5)
         .padding(.vertical, 1)
@@ -103,5 +106,18 @@ struct RedeTabBar<Tag: Hashable>: View {
       return "\(item.label), \(count) " + (count == 1 ? "Vorschlag" : "Vorschläge")
     }
     return item.label
+  }
+}
+
+/// ⌘1…⌘9 for the first nine tabs. Later items simply have no shortcut.
+private struct TabShortcut: ViewModifier {
+  let index: Int
+
+  func body(content: Content) -> some View {
+    if index < 9, let character = String(index + 1).first {
+      content.keyboardShortcut(KeyEquivalent(character), modifiers: .command)
+    } else {
+      content
+    }
   }
 }

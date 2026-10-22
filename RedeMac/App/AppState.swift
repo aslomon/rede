@@ -26,6 +26,8 @@ final class AppState {
   var activeWorkflow: (any Workflow)?
   var page: PopoverPage = .main
   var settingsTabSelection = 0
+  /// One-shot scroll target inside the selected settings tab (deep links); cleared once applied.
+  var settingsScrollTarget: SettingsAnchor?
   var isPopoverShown = false
   var menuBarStatus: MenuBarStatus = .idle {
     didSet {
@@ -75,7 +77,7 @@ final class AppState {
   private var currentPasteText: String?
   private var pendingVariantChoice: PendingRewriteVariants?
 
-  /// Backs the "Lokale Modelle" management window (installed models, downloads).
+  /// Backs the `modelle` hub window (installed models, downloads).
   let localModelManager: LocalModelManager
   private var activeLaunchSource: WorkflowLaunchSource = .manual
   let mailContextServices = MailContextServices()
@@ -911,8 +913,9 @@ final class AppState {
     openSettings(tab: 0)
   }
 
-  func openSettings(tab: Int = 0) {
+  func openSettings(tab: Int = 0, anchor: SettingsAnchor? = nil) {
     settingsTabSelection = min(max(tab, 0), 4)
+    settingsScrollTarget = anchor
     page = .settings
   }
 
@@ -1014,7 +1017,7 @@ final class AppState {
   /// Re-runs the rewrite step on an already-archived raw transcript using a CHOSEN rewrite mode —
   /// no new recording. Reuses the exact provider, prompt and gating of a live run, but never pastes
   /// or captures a live selection. On success optionally appends a fresh archive record.
-  /// Errors (empty text, missing key, Ollama down …) surface via `LocalizedError` for the UI.
+  /// Errors (empty text, missing key, local model not ready …) surface via `LocalizedError` for the UI.
   func rerunRewrite(
     rawTranscript: String,
     as mode: WorkflowType,
@@ -1630,7 +1633,7 @@ final class AppState {
   }
 
   /// Download a specific Whisper model from the unified model-management surface. Makes it the active
-  /// transcription model on success (like the Ollama "Laden & nutzen") but never flips secure-local
+  /// transcription model on success (like "laden & nutzen" in the models hub) but never flips secure-local
   /// mode — that stays an explicit, separate switch.
   func installLocalModel(named modelName: String, selectOnSuccess: Bool = true) {
     performLocalModelDownload(
@@ -2599,12 +2602,13 @@ private struct SettingsContainer: Codable, Sendable {
 
 extension Notification.Name {
   static let dismissPopover = Notification.Name("dismissPopover")
-  /// Posted by settings to open the standalone "Lokale Modelle" management window.
+  /// Posted by settings to open the standalone `modelle` hub window.
   static let openLocalModelsWindow = Notification.Name("openLocalModelsWindow")
   /// Posted by the empty-state nudges and the "Einrichtung erneut starten" action to open the
   /// standalone first-run onboarding wizard window.
   static let openOnboardingWindow = Notification.Name("openOnboardingWindow")
-  /// Posted by the archive tab to open the standalone "Transkriptions-Archiv" window.
+  /// Posted to open the `gedächtnis & privatsphäre` hub window. `object` may be a `MemoryHubFacet`
+  /// to deep-link to one facet; nil opens the last shown (or the overview).
   static let openArchiveWindow = Notification.Name("openArchiveWindow")
 }
 

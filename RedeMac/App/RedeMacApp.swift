@@ -82,7 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
       object: nil
     )
 
-    // Open the standalone "Lokale Modelle" management window on request from settings.
+    // Open the standalone `modelle` hub window on request from settings.
     NotificationCenter.default.addObserver(
       self,
       selector: #selector(handleOpenLocalModelsWindow),
@@ -90,7 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
       object: nil
     )
 
-    // Open the standalone "Transkriptions-Archiv" window on request from the archive tab.
+    // Open the standalone `gedächtnis & privatsphäre` hub window (optionally on one facet).
     NotificationCenter.default.addObserver(
       self,
       selector: #selector(handleOpenArchiveWindow),
@@ -124,12 +124,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     localModelsWindowController.show()
   }
 
-  @objc private func handleOpenArchiveWindow() {
+  @objc private func handleOpenArchiveWindow(_ notification: Notification) {
     if popover.isShown {
       popover.performClose(nil)
       appState.isPopoverShown = false
     }
-    archiveWindowController.show()
+    archiveWindowController.show(facet: notification.object as? MemoryHubFacet)
   }
 
   @objc private func handleOpenOnboardingWindow() {

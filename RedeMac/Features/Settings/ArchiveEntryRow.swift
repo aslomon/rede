@@ -14,6 +14,7 @@ struct ArchiveEntryRow: View {
   let onDelete: () -> Void
 
   @State private var expanded = false
+  @State private var confirmingDelete = false
 
   private var displayName: String {
     let storedName = entry.modeName?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -48,7 +49,7 @@ struct ArchiveEntryRow: View {
   private var disclosureHeader: some View {
     HStack(spacing: 6) {
       Button {
-        withAnimation(.easeInOut(duration: 0.15)) { expanded.toggle() }
+        withRedeAnimation(.easeInOut(duration: 0.15)) { expanded.toggle() }
       } label: {
         HStack(spacing: 8) {
           Circle()
@@ -76,13 +77,15 @@ struct ArchiveEntryRow: View {
       ArchiveQuickCopyButton(text: entry.finalText)
 
       Image(systemName: expanded ? "chevron.up" : "chevron.down")
-        .font(.system(size: 9, weight: .semibold))
+        .font(.system(size: 10, weight: .semibold))
         .foregroundStyle(.tertiary)
-        // A little breathing room so the ~9pt glyph gets a usable tap target.
-        .padding(3)
+        // 24×24pt hit area for the small glyph (DESIGN.md D2 floor); the row button next to it
+        // already exposes the same action to VoiceOver, so the glyph itself stays hidden.
+        .frame(width: 24, height: 24)
         .contentShape(Rectangle())
+        .accessibilityHidden(true)
         .onTapGesture {
-          withAnimation(.easeInOut(duration: 0.15)) { expanded.toggle() }
+          withRedeAnimation(.easeInOut(duration: 0.15)) { expanded.toggle() }
         }
     }
   }
@@ -102,11 +105,21 @@ struct ArchiveEntryRow: View {
 
       HStack {
         Spacer()
-        Button(action: onDelete) {
+        Button {
+          confirmingDelete = true
+        } label: {
           Image(systemName: "trash")
         }
         .buttonStyle(PopoverIconButtonStyle(.danger))
-        .accessibilityLabel("Eintrag löschen")
+        .accessibilityLabel("eintrag löschen")
+        .confirmationDialog(
+          "eintrag löschen?", isPresented: $confirmingDelete, titleVisibility: .visible
+        ) {
+          Button("löschen", role: .destructive, action: onDelete)
+          Button("abbrechen", role: .cancel) {}
+        } message: {
+          Text(MemoryPrivacyCopy.deleteEntryMessage)
+        }
       }
     }
     .padding(.top, 2)
@@ -115,7 +128,7 @@ struct ArchiveEntryRow: View {
   private func labelledText(label: String, text: String) -> some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(label.uppercased())
-        .font(.system(size: 9, weight: .medium))
+        .font(.system(size: 10, weight: .medium))
         .foregroundStyle(.tertiary)
       Text(text.isEmpty ? "—" : text)
         .font(.system(size: 11))
