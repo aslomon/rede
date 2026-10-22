@@ -4,7 +4,7 @@ The app-wide design renewal follows the corrected 20 October audit and the accep
 
 ## Delivered surfaces
 
-- Quick menu with the global processing selector and focused window launchers.
+- Quick menu with the global processing selector. Build 6 put it in a strip with two window launchers; build 7 replaced the strip with a compact selector in the header (see DESIGN.md, „Start page (revised after build 6)“) and the hubs open from the `modelle` / `gedächtnis` tabs.
 - Settings destinations: modi, modelle, wörter, gedächtnis, app; separate scroll identity and keyboard selection. Recording behavior belongs with modes/hotkeys; app maintenance has its own shorter area.
 - Persistent models hub with exclusive online/local controls. Installed, current, older and oversized GGUF rows have consistent actions, neutral evidence, source/catalog dates and hardware estimates. Apple Speech and Moonshine also appear in local setup.
 - Persistent memory/privacy hub: overview, history, memory and logs. Dependencies, local storage versus provider use, the optional embedding download and clear scopes are explicit. Paused Memory is displayed as paused.

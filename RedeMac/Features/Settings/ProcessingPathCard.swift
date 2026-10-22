@@ -9,23 +9,51 @@ import SwiftUI
 /// while a dictation runs, because the switch also closes / opens the OpenAI gate for the very next
 /// request of that run.
 struct ProcessingPathPicker: View {
+  /// `full` fills its row with the provider names (hub, tab). `compact` is the popover header form:
+  /// short labels at intrinsic width, with the data-flow sentence (or the lock reason) as help text.
+  /// Both bind the same field and share the same lock.
+  enum Style {
+    case full
+    case compact
+  }
+
   @Bindable var appState: AppState
+  var style: Style = .full
+
+  private var path: ProcessingPath { ProcessingPath(settings: appState.appSettings) }
 
   /// Same predicate that rejects a second workflow start (`blocksNewWorkflowStart`).
   private var isLocked: Bool {
     ProcessingPath.selectorIsLocked(during: appState.currentPhase)
   }
 
-  var body: some View {
+  private var onlineLabel: String { style == .compact ? "online" : "online · OpenAI" }
+  private var localLabel: String { style == .compact ? "lokal" : "lokal · sicher" }
+
+  private var picker: some View {
     Picker("", selection: $appState.appSettings.secureLocalModeEnabled) {
-      Text("online · OpenAI").tag(false)
-      Text("lokal · sicher").tag(true)
+      Text(onlineLabel).tag(false)
+      Text(localLabel).tag(true)
     }
     .pickerStyle(.segmented)
     .controlSize(.small)
     .labelsHidden()
     .accessibilityLabel("verarbeitung")
     .disabled(isLocked)
+  }
+
+  var body: some View {
+    switch style {
+    case .full:
+      picker
+    case .compact:
+      picker
+        .fixedSize()
+        .help(
+          isLocked
+            ? ProcessingPath.selectorLockedHint
+            : "verarbeitung: \(path.caption(in: appState.appSettings))")
+    }
   }
 }
 

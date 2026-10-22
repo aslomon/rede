@@ -213,7 +213,8 @@ hotkey-modus, aufnahmelänge, enrichment, verarbeitung online/lokal) — immer t
   Sprachmodell). Jeder Modelltyp muss löschbar und neu prüfbar bzw. neu ladbar sein.
 - **Offline-/Lokal-Hinweis**: orange Info-Banner-Muster wie `accessibilityHintBanner`.
 - **Letzte Diktate im Popover**: unter den Glass-Workflow-Reihen sitzt eine bewusst ruhigere
-  Sektion „letzte diktate" (max 3, `clock.arrow.circlepath`) — flache `.tokenCard`-Reihen statt
+  Sektion „letzte diktate“ (max 3, `clock.arrow.circlepath`) — eine flache `.tokenCard` mit
+  Haarlinien-Trennern (Start-page revision, siehe D2-Abschnitt; früher je Eintrag eine Karte) statt
   Glass, damit die Hierarchie stimmt: Workflow-Reihen bleiben das visuelle Primär, der Verlauf ist
   Sekundär. Die Sektion rendert NICHTS ohne Daten (Popover bleibt für frische Nutzer
   pixelidentisch). Jede Reihe ist EIN `.plain`-Copy-Button: Modus-Punkt, einzeilige Vorschau,
@@ -704,10 +705,9 @@ docs pass reconciles the older text.
   the mode cards. Hotkeys are edited where they are shown (the mode cards); the read-only hotkey
   table of the old system tab is gone. **app** = accessibility → installation & start → einrichtung →
   updates → über & lizenzen → sauber entfernen: maintenance only, no dictation behaviour.
-- **Start page** gains a quick strip under the header: the `verarbeitung` selector (same binding and
-  lock as the hub, `ProcessingPathPicker`) and two launchers, `modelle` and `gedächtnis`, each with a
-  status pill. The model pill is `unvollständig` (warning) as soon as any enabled mode misses a key
-  or model, otherwise `online bereit` / `lokal bereit`.
+- **Start page**: the build-6 quick strip (full-width `verarbeitung` selector, two launcher cards with
+  status pills) is **superseded** by „Start page (revised after build 6)“ below. The selector now
+  lives in the header; there are no launchers and no model/memory pills on the start page.
 - **modelle** (popover) is a quick view: processing selector, one status row per path card, the
   button `modelle öffnen`. Heavy management lives in the hub window. The OpenAI key entry lives in the
   hub (a transient popover is the wrong place to type a secret).
@@ -729,6 +729,39 @@ docs pass reconciles the older text.
   custom prompt. Retired in UI copy: `fensterkontext`, `kontext · wo du diktierst`, `aktivieren` /
   `deaktivieren` (for models and Memory), `transkriptions-archiv`, `lokale modelle` (as window name),
   `angepasst` (as a pill), `korrekturlernen`.
+
+### Start page (revised after build 6)
+
+Owner-approved revision of the build-6 start page, which the owner rejected. Assessment: the strip put
+~72 pt of settings (a full-width segmented control plus two equal launcher cards) between the brand
+and the modes, so the core task started lower; it read as a settings dashboard on a dictation
+surface; and it said the processing state three times (the selector, the `online bereit` pill, the
+footer `läuft` pill). A fast dictation menu needs the modes directly under the brand.
+
+- **Order**: header → activity line → banners (only when needed) → mode rows → `letzte diktate` →
+  footer. Nothing sits between the brand header and the modes.
+- **Header** (`MainPageView.headerBand`): brand lockup left; right, the compact `verarbeitung`
+  selector (`ProcessingPathPicker(style: .compact)`) and the gear. Short labels `online` / `lokal`,
+  intrinsic width, native segmented control at small size (root violet tint). Its help text is the
+  data-flow sentence of the active path; the full names `online · OpenAI` / `lokal · sicher` stay in
+  the hub and the `modelle` tab. Same binding (`secureLocalModeEnabled`) and same lock
+  (`ProcessingPath.selectorIsLocked`) as everywhere; the selector still edits nothing else.
+- **Lock**: while a dictation runs the selector is disabled, its help names the reason, and the
+  activity line carries it in the same sentence („aufnahme läuft — wechsel möglich, sobald dein
+  diktat fertig ist.“). No second status line.
+- **One state, said once.** The selector is the only place the path appears as state; there is no
+  pill for it. Readiness keeps exactly one pill (footer `läuft` / `eingeschränkt`) with its
+  explanation (the orange readiness banner). The start page adds no third signal.
+- **No launchers.** `modelle` and `gedächtnis & privatsphäre` open from the popover tabs (gear →
+  `modelle` / `gedächtnis` → `… öffnen`), from the readiness banner CTA `modelle` and from the
+  recents `alle anzeigen`. Settings dashboards do not belong above dictation actions.
+- **Column**: `MenuBarTokens.pageGutter` (18 pt) is the content column. Brand mark, mode tiles,
+  section label and activity text start there; the gear and the keycaps end 18 pt from the right.
+  Surfaces (banners, cards, footer pill) keep the 16 pt screen padding.
+- **Recents** are one flat `.tokenCard` (radius 10) with hairline separators and 26 pt rows instead of
+  one box per entry; the copy glyph stays `.tertiary` until hover. Up to 3 entries, unchanged.
+- Static `ImageRenderer` previews of this page were not produced for this revision; judge density,
+  alignment and the segmented control on the installed build.
 
 ### Shared primitives introduced by the renewal
 

@@ -14,7 +14,7 @@ Base `0578156` on `feature/rede-design-renewal-20261022`. Owner authorization fo
 
 ## 1. Target architecture (D2)
 **Popover** (410pt, 5 tabs, same width): **modi · modelle · wörter · gedächtnis · app**
-- *Main page*: a quick strip under the header with a `verarbeitung` segmented control (same binding and lock as the hub) and two launchers, `modelle` (`shippingbox`) and `gedächtnis` (`brain`), each with a header status pill. Modes, recents and footer stay as they are.
+- *Main page*: a quick strip under the header with a `verarbeitung` segmented control (same binding and lock as the hub) and two launchers, `modelle` (`shippingbox`) and `gedächtnis` (`brain`), each with a header status pill. Modes, recents and footer stay as they are. (Superseded after build 6: the strip is gone; the selector is compact in the header and there are no launchers — see DESIGN.md, „Start page (revised after build 6)“.)
 - *modi*: a new first card, `aufnahme & tastenkürzel`, moved from System: hold/toggle, length, pauses, sounds. Then the mode cards. The System read-only hotkey table is removed, because recorders and keycaps already live here, so the split task is gone.
 - *modelle* (quick): processing selector, caption and stored-choices note, then one status row per path card (pill only), then CTA `modelle öffnen` (`macwindow`). Keep the existing `.task` adopt/refresh here unchanged. Move the OpenAI key entry to the hub; it leaves the transient popover.
 - *wörter*: identity, begriffe, ersetzungen (current `VocabularySettingsView` minus Memory/Mail), plus one status row `gedächtnis: an/aus · öffnen`.
