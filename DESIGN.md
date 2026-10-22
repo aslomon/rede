@@ -688,6 +688,10 @@ docs pass reconciles the older text.
   the mode cards. Hotkeys are edited where they are shown (the mode cards); the read-only hotkey
   table of the old system tab is gone. **app** = accessibility → installation & start → einrichtung →
   updates → über & lizenzen → sauber entfernen: maintenance only, no dictation behaviour.
+- **Start page** gains a quick strip under the header: the `verarbeitung` selector (same binding and
+  lock as the hub, `ProcessingPathPicker`) and two launchers, `modelle` and `gedächtnis`, each with a
+  status pill. The model pill is `unvollständig` (warning) as soon as any enabled mode misses a key
+  or model, otherwise `online bereit` / `lokal bereit`.
 - **modelle** (popover) is a quick view: processing selector, one status row per path card, the
   button `modelle öffnen`. Heavy management lives in the hub window. The OpenAI key entry lives in the
   hub (a transient popover is the wrong place to type a secret).
@@ -709,6 +713,16 @@ docs pass reconciles the older text.
   custom prompt. Retired in UI copy: `fensterkontext`, `kontext · wo du diktierst`, `aktivieren` /
   `deaktivieren` (for models and Memory), `transkriptions-archiv`, `lokale modelle` (as window name),
   `angepasst` (as a pill), `korrekturlernen`.
+
+### Shared primitives introduced by the renewal
+
+`ModelManagementRow` (one row for every model type), `NeutralEvidencePill` (outlined, never green),
+`QuickStatusRow` (icon · title · optional detail · pill · optional jump, flat `.tokenCard`),
+`CollapsibleGroup` (collapsed group of controls; `InfoDisclosure` stays for text), `HubHeader`/`HubWindow`
+(shared hub chrome and size), `ProcessingPathPicker`/`ProcessingPathCard`, `EffectiveStateChip`,
+`CopyOnlyCopy` (the one copy-only sentence) and `Motion.swift`. Pure logic and copy live in
+`LocalModelCatalogPresentation`, `HuggingFaceFeedPresentation`, `MemoryPrivacyCopy`,
+`ModelsStatusPills` and `LlamaCppModelPresentationMetadata` (presentation-only metadata).
 
 ### Models hub (A1–A6, E4)
 
@@ -748,8 +762,11 @@ docs pass reconciles the older text.
   are unchanged: `adoptInstalledLocalModelsIfNeeded()` still runs only on the models quick tab and may
   pick the first installed model again. The row says so behind an `InfoDisclosure`. No selection
   migration and no new setting.
-- **Hugging Face feed.** The UI renders the typed feed state (offline, error, empty, ok) with a retry,
-  labelled `nur ggml-org · Q4_K_M` and the last-checked time. The feed contract lives in the service.
+- **Hugging Face feed.** The UI renders the typed feed state (offline, HTTP error, unreadable
+  response, transport, empty, list) with a retry, labelled `nur ggml-org · Q4_K_M / Q4_0 · begrenzte
+  stichprobe` and the last-checked time. `HuggingFaceFeedSnapshot.init(manager:)` is the single adapter
+  to the manager; until the manager reports its check outcome, an empty list reads as „leer oder
+  nicht erreichbar“ — never as a confirmed empty answer.
 
 ### Memory and privacy hub (B3, C2, C3)
 

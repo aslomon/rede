@@ -40,7 +40,8 @@ enum HuggingFaceFeedPresentation {
     case list
     /// The feed answered and nothing is left to show.
     case empty
-    /// Not asked yet, or the manager gives no outcome: neither „empty“ nor „failed“ is claimed.
+    /// The manager reports no outcome: the feed was empty, failed or not asked yet — none of these
+    /// is claimed. Replaced by `.empty` / `.failed` once the manager exposes the check result.
     case unknown
     case failed(HuggingFaceFeedIssue)
   }
@@ -62,7 +63,9 @@ enum HuggingFaceFeedPresentation {
     case .loading: return "lädt aktuelle modelle …"
     case .list: return nil
     case .empty: return "keine zusätzlichen modelle gefunden — das ist die antwort des katalogs."
-    case .unknown: return "noch nicht geprüft — „neu laden“ fragt den katalog."
+    case .unknown:
+      return "keine zusätzlichen modelle zu sehen — der katalog war leer oder nicht erreichbar. "
+        + "„neu laden“ fragt erneut."
     case .failed(let issue): return failureCopy(issue)
     }
   }
