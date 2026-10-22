@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Tab "Modi": every visible mode. Each card owns its name, hotkey, behavior and reset.
+/// Tab "modi": the recording card (`aufnahme & tastenkürzel`) first, then every visible mode. Each
+/// mode card owns its name, hotkey, behavior and reset.
 struct PromptsSettingsView: View {
   @Bindable var appState: AppState
   /// Jump to another settings tab (e.g. "Zu Modelle" when no rewrite engine is connected yet).
@@ -8,6 +9,8 @@ struct PromptsSettingsView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 20) {
+      DictationBehaviorSection(appState: appState)
+
       HStack(spacing: 8) {
         SectionLabel(text: "modi", icon: "rectangle.stack")
         RedeStatusPill(
@@ -67,6 +70,6 @@ struct PromptsSettingsView: View {
   private var missingRewriteEngineCaption: String {
     appState.appSettings.secureLocalModeEnabled
       ? "lokale modi brauchen ein geladenes llama.cpp/GGUF-Modell. online-key und lokales modell werden nicht gemischt."
-      : "online-modi brauchen einen OpenAI API-Key. lokale modelle werden im online-modus nicht verwendet."
+      : "online-modi brauchen einen OpenAI API-Key. lokale sprachmodelle gelten nur bei „lokal · sicher“."
   }
 }

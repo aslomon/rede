@@ -40,6 +40,7 @@ struct OnboardingRecapRow: View {
         .font(.system(size: 13, weight: .semibold))
         .foregroundStyle(isPositive ? Color.green : Color.secondary)
         .frame(width: 18, height: 18)
+        .accessibilityHidden(true)
 
       VStack(alignment: .leading, spacing: 1) {
         Text(title)

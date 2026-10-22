@@ -29,7 +29,7 @@ struct PopoverActionButtonStyle: ButtonStyle {
       .overlay(borderShape)
       .opacity(isEnabled ? 1 : 0.45)
       .scaleEffect(configuration.isPressed ? 0.98 : 1)
-      .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+      .redeAnimation(.easeOut(duration: 0.1), value: configuration.isPressed)
   }
 
   private var foregroundColor: Color {
@@ -55,7 +55,8 @@ struct PopoverActionButtonStyle: ButtonStyle {
   private var backgroundColor: Color {
     switch role {
     case .primary:
-      return Color.accentColor
+      // E3 (DESIGN.md D2): the primary action is brand violet, not the system accent.
+      return RedeBrand.violet
     case .secondary:
       return colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.045)
     case .warning:
@@ -108,7 +109,7 @@ struct PopoverIconButtonStyle: ButtonStyle {
       )
       .opacity(isEnabled ? 1 : 0.45)
       .scaleEffect(configuration.isPressed ? 0.96 : 1)
-      .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+      .redeAnimation(.easeOut(duration: 0.1), value: configuration.isPressed)
   }
 
   private var foregroundColor: Color {
@@ -122,7 +123,7 @@ struct PopoverIconButtonStyle: ButtonStyle {
 
   private var backgroundColor: Color {
     switch role {
-    case .primary: return Color.accentColor
+    case .primary: return RedeBrand.violet
     case .danger: return Color.red.opacity(colorScheme == .dark ? 0.13 : 0.07)
     case .warning: return Color.orange.opacity(colorScheme == .dark ? 0.13 : 0.07)
     case .secondary: return colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.045)
@@ -177,9 +178,10 @@ struct RedeStatusPill: View {
   var body: some View {
     HStack(spacing: 4) {
       Image(systemName: state.icon)
-        .font(.system(size: 9.5, weight: .semibold))
+        .font(.system(size: 10, weight: .semibold))
+        .accessibilityHidden(true)
       Text(label)
-        .font(.system(size: 10, weight: .medium))
+        .font(.system(size: 10.5, weight: .medium))
         .lineLimit(1)
     }
     .foregroundStyle(state.tint)
@@ -207,18 +209,19 @@ struct InfoDisclosure<Content: View>: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
       Button {
-        withAnimation(.easeInOut(duration: 0.14)) { isOpen.toggle() }
+        withRedeAnimation(.easeInOut(duration: 0.14)) { isOpen.toggle() }
       } label: {
         Label(label, systemImage: isOpen ? "info.circle.fill" : "info.circle")
       }
       .buttonStyle(PopoverActionButtonStyle(.quiet))
+      .accessibilityValue(isOpen ? "offen" : "zu")
 
       if isOpen {
         content
           .font(.system(size: 10.5))
           .foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
-          .transition(.opacity.combined(with: .move(edge: .top)))
+          .redeTransition(.opacity.combined(with: .move(edge: .top)))
       }
     }
   }

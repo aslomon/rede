@@ -112,17 +112,53 @@ extension ModeCardView {
     }
   }
 
-  // MARK: - Memory context (rewrite modes only)
+  // MARK: - Field text and memory (rewrite modes only)
 
+  /// `feldtext einbeziehen`: the mode reads the text of the focused field. The destination is said
+  /// at the switch, per path, and the missing accessibility right is named with a jump to it.
   @ViewBuilder
   var automaticFieldContextToggle: some View {
-    Toggle(isOn: bind(\.rewrite.useAutomaticFieldContext)) {
-      Label("fensterkontext automatisch lesen", systemImage: "scope")
-        .labelStyle(QuietToggleLabelStyle())
+    VStack(alignment: .leading, spacing: 3) {
+      Toggle(isOn: bind(\.rewrite.useAutomaticFieldContext)) {
+        Label("feldtext einbeziehen", systemImage: "text.cursor")
+          .labelStyle(QuietToggleLabelStyle())
+      }
+      .toggleStyle(.switch)
+      .controlSize(.small)
+      .font(.system(size: 11))
+
+      Text(
+        "liest den text im aktuellen feld (gekürzt) — "
+          + MemoryPrivacyCopy.fieldTextModeLine(ProcessingPath(settings: appState.appSettings))
+          + "."
+      )
+      .font(.system(size: 10.5))
+      .foregroundStyle(.secondary)
+      .fixedSize(horizontal: false, vertical: true)
+
+      if config.rewrite.useAutomaticFieldContext, !appState.accessibilityPermissionGranted {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+          Text("ohne die freigabe „bedienungshilfen“ kann rede keinen feldtext lesen.")
+            .font(.system(size: 10.5))
+            .foregroundStyle(.orange)
+            .fixedSize(horizontal: false, vertical: true)
+          Button("zur freigabe") {
+            appState.openSettings(tab: 4, anchor: .accessibility)
+          }
+          .buttonStyle(PopoverActionButtonStyle(.quiet))
+        }
+      }
     }
-    .toggleStyle(.switch)
-    .controlSize(.small)
-    .font(.system(size: 11))
+  }
+
+  /// The global Memory gate for this mode's kind: the Memory master switches the underlying
+  /// settings, and a per-mode switch can only take effect while they are on.
+  private var memoryGateIsOpen: Bool {
+    if type == .textImprover {
+      return appState.appSettings.memoryContextEnabled
+        || appState.appSettings.semanticEmailMemoryEnabled
+    }
+    return appState.appSettings.memoryContextEnabled
   }
 
   @ViewBuilder
@@ -135,8 +171,24 @@ extension ModeCardView {
       .toggleStyle(.switch)
       .controlSize(.small)
       .font(.system(size: 11))
+      .disabled(!memoryGateIsOpen)
 
-      if type == .textImprover, config.rewrite.useSemanticEmailMemory {
+      if !memoryGateIsOpen {
+        // Effective state: the toggle reads off and is disabled while the global gate is off. The
+        // stored per-mode value is untouched and applies again once memory is switched on.
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+          Text("memory ist aus — einschalten im tab gedächtnis.")
+            .font(.system(size: 10.5))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+          Button("zu gedächtnis") {
+            appState.openSettings(tab: 3)
+          }
+          .buttonStyle(PopoverActionButtonStyle(.quiet))
+        }
+      }
+
+      if type == .textImprover, config.rewrite.useSemanticEmailMemory, memoryGateIsOpen {
         Picker("", selection: bind(\.rewrite.semanticEmailEnrichmentLevel)) {
           ForEach(SemanticEmailEnrichmentLevel.allCases) { level in
             Text(level.displayName).tag(level)
@@ -144,6 +196,7 @@ extension ModeCardView {
         }
         .pickerStyle(.segmented)
         .controlSize(.small)
+        .accessibilityLabel("memory-umfang")
       }
     }
   }
@@ -151,8 +204,12 @@ extension ModeCardView {
   private var unifiedMemoryBinding: Binding<Bool> {
     Binding(
       get: {
+        // Effective, not stored: a closed global gate reads off.
+        guard memoryGateIsOpen else { return false }
         if type == .textImprover {
-          return config.rewrite.useMemoryContext || config.rewrite.useSemanticEmailMemory
+          return (config.rewrite.useMemoryContext && appState.appSettings.memoryContextEnabled)
+            || (config.rewrite.useSemanticEmailMemory
+              && appState.appSettings.semanticEmailMemoryEnabled)
         }
         return config.rewrite.useMemoryContext
       },

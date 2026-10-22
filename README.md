@@ -22,9 +22,10 @@ No account. No cloud requirement. No telemetry. Bring your own OpenAI key only i
 > 🇩🇪 The app UI is **German** (informal, by design). Code, docs and this README are English.
 
 > 📌 **Release status.** The public download is **1.1.0 (build 2)**: signed with a stable local
-> identity, not notarized. This README describes the current source, which goes beyond that build —
-> the local speech engines, all-app context, the Apple Mail connector and Mail thread Memory below are
-> prepared for the next release and are not in the 1.1.0 download yet.
+> identity, not notarized. This README describes the current source, which is not a published release
+> and goes beyond that build — the local speech engines, all-app context, the Apple Mail connector,
+> Mail thread Memory and the reorganized models and memory windows below are prepared for the next
+> release and are not in the 1.1.0 download yet.
 
 ---
 
@@ -52,7 +53,8 @@ your Mac**; with the online path selected, none of these local engines or models
 downloads and update checks are separate network calls that carry no content — see
 [Privacy](#-privacy--by-proof-not-by-promise).)
 
-**Online or local is one exclusive choice** under **Modelle → verarbeitung**. **Online**: all
+**Online or local is one exclusive choice** under **modelle → verarbeitung** (in the menu bar popover or
+the **rede modelle** window). **Online**: all
 transcription, live text and rewriting go to OpenAI, and nothing is processed on a local engine in its
 place. **lokal · sicher**: all of it runs on your Mac, and nothing is sent to OpenAI. rede does not
 switch from one side to the other when something fails — a fallback stays on the side you chose. Your
@@ -61,9 +63,10 @@ switch) are kept and take effect only when you switch to that side.
 
 ### 🎙️ Local speech engines and local live text
 
-With **verarbeitung** set to **lokal · sicher**, you choose under **Modelle → lokale spracherkennung**
-what transcribes locally. The card, its engines and local live text appear only under **lokal · sicher**;
-with **online** selected they are not shown and rede does not transcribe locally in their place:
+With **verarbeitung** set to **lokal · sicher**, you choose in the **lokale spracherkennung** card of the
+**rede modelle** window what transcribes locally; the **modelle** tab only shows its status and opens the
+window. The card, its engines and local live text appear only under **lokal · sicher**; with **online**
+selected they are not shown and rede does not transcribe locally in their place:
 
 | Engine                                         | Needs                      | Notes                                                                                                                                  |
 | ---------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -72,9 +75,12 @@ with **online** selected they are not shown and rede does not transcribe locally
 | **Moonshine · Deutsch** (German Small, v0.1.5) | macOS 14+                  | About 122 MB, MIT license. Files come from `download.moonshine.ai`; each one is checked against a pinned SHA-256 before it is used.    |
 
 - **Nothing happens by itself.** Choosing an engine only saves your preference. Only an explicit action
-  fetches anything: **laden** (Moonshine) or **vorbereiten** (Apple's language data, via macOS).
-  **prüfen** re-checks files that are already installed, offline. rede never switches your engine or
-  downloads a model at launch, and the Whisper model you already chose stays as it is.
+  fetches anything: **laden** (Moonshine, Whisper, GGUF models) or **vorbereiten** (Apple's language
+  data, via macOS). **prüfen** re-checks files that are already installed, offline. rede never switches
+  your engine or downloads a model at launch, and the Whisper model you already chose stays as it is.
+- **Removing is per engine.** Deleting a Whisper or GGUF model asks first, then deletes its files at once
+  — they do not go to the Trash. Only Moonshine's **entfernen** moves its files to the Trash. Whisper's
+  **neu laden** removes the files and loads them fresh; a GGUF row's **neu prüfen** only re-reads the disk.
 - **Local live text** (**live-text lokal beim sprechen**, off by default) shows your words in the
   floating pill while you speak — **on your Mac, only under lokal · sicher**. It is the local
   counterpart of OpenAI live text, which belongs to the online path only: just the side you selected
@@ -95,19 +101,27 @@ with **online** selected they are not shown and rede does not transcribe locally
   downloaded; smaller Qwen3.5 (4B, 9B) and Gemma 4 (E2B, E4B) options and the older Qwen3 (1.7B–32B)
   and Gemma 3 (4B–27B) entries remain. The new entries use exact publisher revisions and SHA-256 pins.
   New entries carry the tags _neu_ and _nicht lokal geprüft_ until that exact file has been load-tested;
-  _lokal geprüft_ means only that the file loaded and ran with the llama.cpp build shown on its tag,
+  _lädt und läuft_ means only that the file loaded and ran with the llama.cpp build shown on its tag,
   not that it writes well. A GGUF file downloads only when you press **laden**.
+- **One row per model in the models window.** Each row shows family, generation, parameters, quantization,
+  size, license and the catalog date. No marketing blurb and no quality adjective is shown. The window
+  groups installed models first, then the current generation, then older generations and models too large
+  for your Mac (both collapsed). Grouping does not change which model is active.
 - **A live Hugging Face feed** that checks the 32 most recently updated `ggml-org` GGUF repos, a bounded
   discovery pool by update time, not a popularity ranking or a complete release list. It accepts
   single-file Q4_K_M or Q4_0 exports, skips draft/MTP and multimodal-projection companion files, hides
-  models too large for your Mac, and pins each download to the repository revision and LFS hash it returned.
+  models already installed or too large for your Mac, and pins each download to the repository revision
+  and LFS hash it returned. The feed tells its outcomes apart: offline, an HTTP error, an unreadable answer, an interrupted
+  connection and an answer with nothing left to show each read differently. After a failed check the rows
+  from the last successful one stay, marked with their age, and the reload button asks again.
 - **Any `.gguf` URL** — paste a link to a niche fine-tune and run it on the spot.
 - **RAM fit, not a quality recommendation.** rede reads your chip, RAM and free disk and tells you
   whether a model's estimated memory need fits comfortably, tightly or not at all, and disables **laden**
   when the disk is too small. It does **not** pick a "best" model for you: the candidates we tested did
   not reliably keep every fact intact in rede's own small German rewrite checks, so no entry is
-  promoted, and we don't publish pass counts as a quality score. Fitting in RAM or loading successfully
-  says nothing about rewrite quality. The Qwen3.5 and Gemma 4 entries are listed for you to try, unranked.
+  promoted. Where rede has checked an exact file itself, the models window shows that check as a neutral
+  count next to the file, not as a score or a ranking. Fitting in RAM or loading successfully says
+  nothing about rewrite quality. The Qwen3.5 and Gemma 4 entries are listed for you to try, unranked.
   Sizes and RAM figures are estimates, not a speed promise.
 - **Context window.** How much text a local model sees at once is set by the running server, not by the
   model card — a "128K" figure on a model card is not what rede serves. Local models run with a
@@ -128,6 +142,10 @@ with **online** selected they are not shown and rede does not transcribe locally
   nothing in the other app. If an app doesn't expose its text, rede falls back to field and selection
   and says so. This is general support — **not Apple-Mail-only, and no promise of full context in every
   app**; the Word, Pages and Electron handling is contract-tested only, not yet proven in those apps.
+- **Field text, per mode, with its route shown.** Each rewrite mode has its own switch for reading the
+  text of the focused field. New E-Mail and Prompt modes start with it on, other new modes with it off.
+  The overview in the **gedächtnis & privatsphäre** window states where that text goes on the active path:
+  with **online** it travels with the rewrite request to OpenAI; with **lokal · sicher** it stays on your Mac.
 - **Memory in every app** — your **vocabulary** (names, jargon, domain terms, with **fuzzy correction**
   for words speech recognition mangles) and relevant earlier _rede-generated_ writing examples from
   across your ordinary destinations (e-mail, chat, document) inform the rewrite. Prompt and code
@@ -135,7 +153,8 @@ with **online** selected they are not shown and rede does not transcribe locally
 - **Semantic writing memory** — opt in, and rede can recall **how you phrased similar cases before** and
   feed that back as quiet background context. A **local vector store** (a `nomic-embed-text` GGUF on a
   second llama.cpp server) embeds rede's finished drafts on your Mac and keeps them for at most
-  **30 days / 300 records**.
+  **30 days / 300 records**. Its model is managed in the **gedächtnis & privatsphäre** window, not with the
+  rewrite models, and it runs on this Mac on both the online and the local path.
 - **Correction learning** — rede mines the edits you make to its output and gets better at _your_ style
   over time.
 
@@ -163,8 +182,8 @@ all-app context above.
   the Mail threads you actually opened — private local files under
   `~/Library/Application Support/rede/mail-memory/v1/` (folders 0700, files 0600), with no expiry until
   you move them to the Trash. At 2 GB or 20,000 threads storing pauses and what is there stays. In the
-  Memory settings you can trash and restore single threads, or clear everything after confirming — also
-  while storing is off, without turning it on. Drafts are never stored. This is separate from the
+  **gedächtnis & privatsphäre** window (facet **gedächtnis**) you can trash and restore single threads, or
+  clear everything after confirming — also while storing is off, without turning it on. Drafts are never stored. This is separate from the
   30-day / 300-record writing store above.
 - **Stored locally ≠ never sent.** Retrieved Mail context goes to OpenAI if the current mode is online
   and its context and Memory settings allow it; in secure local mode it stays on your Mac. Looking up
@@ -175,8 +194,8 @@ all-app context above.
 
 ### ☁️ Online extras — optional, off by default
 
-Two opt-in features for the online path, under **Modelle → online-extras**. They appear only with
-**online** selected; under **lokal · sicher** they are unavailable and open no OpenAI connection.
+Two opt-in features for the online path, in the **rede modelle** window under **online-extras**. They
+appear only with **online** selected; under **lokal · sicher** they are unavailable and open no OpenAI connection.
 (Local live text, above, is a different switch and belongs to the local path only.)
 
 - **Live text while you speak (OpenAI)** — the floating pill shows your words as they are recognized: settled
@@ -225,6 +244,35 @@ Five hotkeys: four modes that each deliver a different finished artifact — dic
 
 ---
 
+## 🧭 Where things live
+
+The menu bar popover has five tabs, switched with ⌘1–⌘5: **modi**, **modelle**, **wörter**, **gedächtnis**
+and **app**. Heavy management opens in two standalone windows, **rede modelle** and **rede gedächtnis &
+privatsphäre**, which share one size and the same words in their titles.
+
+| Tab | What it holds | Where the detail lives |
+| --- | --- | --- |
+| **modi** | Recording and hotkeys (**aufnahme & tastenkürzel**), then every mode with its hotkey, prompt, model and context switches | The mode cards |
+| **modelle** | The **verarbeitung** switch, one status row per card of the active path, and **modelle öffnen** | **rede modelle** window |
+| **wörter** | Your identity, terms and replacements, and a status row for Memory | The tab itself; Memory in the **gedächtnis & privatsphäre** window |
+| **gedächtnis** | Status of the stored dictations, Memory and Apple Mail, and the buttons that open the window | **gedächtnis & privatsphäre** window |
+| **app** | Accessibility, installation and start, setup, updates, licenses and clean removal | The tab itself |
+
+The **gedächtnis & privatsphäre** window has four facets:
+
+- **übersicht** lists, for stored dictations, Memory, Apple Mail, field text and the two logs, what is kept
+  and where it goes on the active path, with a jump to the place that controls it. It has no switches.
+- **verlauf** holds stored dictations as text only, without audio, for 90 days. Its statistics sit in a
+  collapsed group on top.
+- **gedächtnis** holds the Memory master, the Apple Mail cards, the learning switch and the embedding model.
+  Switching the Memory master on starts the one-time embedding model download (about 146 MB, no content of
+  yours) if the model is missing; the embedding row's **laden** starts the same download.
+- **protokolle** holds the app log (app names and window titles, no dictated text) and the learning log (your
+  corrections, verbatim, for 30 days or 200 entries), each with its own clear action.
+
+Dictation and rewriting follow the same processing choice. There is no mixed mode: transcription, live text
+and rewriting all run on OpenAI, or all run on this Mac.
+
 ## 🎛️ The five modes
 
 | Mode             | Default hotkey      | Speech in → finished thing out                                                              |
@@ -237,7 +285,7 @@ Five hotkeys: four modes that each deliver a different finished artifact — dic
 
 Rename any mode, rebind its hotkey, pick its model, rewrite its system prompt, set tone & context,
 toggle memory/enrichment — or duplicate it for a different client or context. Online (OpenAI) or
-secure local is **one exclusive global switch** under **Modelle → verarbeitung**, not a per-mode
+secure local is **one exclusive global switch** under **modelle → verarbeitung**, not a per-mode
 setting: every rewrite kind and every custom mode uses the side you selected. The **Zusatz-Diktat**
 shortcut (formerly _Diktat lokal_) is just another dictation shortcut and follows that same switch;
 there is no local-only shortcut, so if nothing should go to OpenAI, choose **lokal · sicher**. Your
@@ -326,7 +374,7 @@ rede checks the release feed on GitHub once a day and on demand, powered by
 [Sparkle](https://sparkle-project.org) 2: a standard HTTPS request for `appcast.xml` that identifies the
 app and its version — no system profile, no identifiers. By default a found update is also downloaded
 in the background (the signed archive from GitHub Releases) and installed when you quit rede — rede
-never forces a quit during a dictation. Both are switches under **Einstellungen → System → Updates**, and choices you
+never forces a quit during a dictation. Both are switches in the **app** tab under **updates**, and choices you
 already made are kept; with the daily check off, no scheduled update traffic remains. Archives are
 verified against rede's pinned **EdDSA** key before extraction. That is separate from Apple
 notarization, which rede does not have (see [Install & requirements](#-install--requirements)).
@@ -399,8 +447,8 @@ Layered **App → Features → Services**, native Swift + SwiftUI + AppKit:
 
 ```text
 RedeMac/
-  App/        Lifecycle, paste handling, menu-bar/pill/onboarding/local-models windows, AppState
-  Features/   Workflows, menu-bar UI, onboarding, settings, local-model UI
+  App/        Lifecycle, paste handling, menu-bar/pill/onboarding windows, the two hub windows, AppState
+  Features/   Workflows, menu-bar UI, onboarding, settings, the models and memory hubs
   Services/   Recording, transcription (WhisperKit, Apple Speech, Moonshine and OpenAI, incl. optional
               live text), purpose routing, the llama.cpp runtime/catalog/download/embedding stack,
               memory (semantic writing store, vocabulary, correction mining, Mail thread store),

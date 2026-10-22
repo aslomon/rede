@@ -1,8 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// Hosts the `LocalModelsView` in a standalone, resizable window. The 340pt menu-bar popover is too
-/// narrow for the model catalog (sizes, RAM, progress), so model management gets its own window.
+/// Hosts the `ModelsHubView` (`rede modelle`) in a standalone, resizable window. The 410pt menu-bar
+/// popover is too narrow for model management (facts, fit, progress), so the heavy work gets its own
+/// window; the popover keeps a quick view with the same provider choice.
 /// Created by `AppDelegate`; opened on the `.openLocalModelsWindow` notification.
 @MainActor
 final class LocalModelsWindowController {
@@ -15,7 +16,8 @@ final class LocalModelsWindowController {
     self.manager = manager
   }
 
-  /// Show (creating on first use) and focus the window, then refresh its data.
+  /// Show (creating on first use) and focus the window. Local model state is refreshed only while
+  /// the local path is chosen, so an online session never reads it.
   func show() {
     if window == nil {
       window = makeWindow()
@@ -26,25 +28,15 @@ final class LocalModelsWindowController {
       window.center()
     }
     NSApp.activate(ignoringOtherApps: true)
+    guard appState.appSettings.secureLocalModeEnabled else { return }
     Task { await manager.refresh() }
   }
 
   private func makeWindow() -> NSWindow {
     let hosting = NSHostingController(
-      rootView: LocalModelsView(appState: appState, manager: manager))
+      rootView: ModelsHubView(appState: appState, manager: manager))
     let window = NSWindow(contentViewController: hosting)
-    window.title = "rede modelle"
-    // Transparent, full-size-content title bar so the content runs to the top with no separator line;
-    // the traffic lights float over the content (matches the onboarding window).
-    window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
-    window.titlebarAppearsTransparent = true
-    window.titleVisibility = .hidden
-    window.titlebarSeparatorStyle = .none  // removes the hairline separator under the title bar
-    window.isMovableByWindowBackground = true
-    window.setContentSize(NSSize(width: 560, height: 660))
-    window.minSize = NSSize(width: 520, height: 480)
-    window.isReleasedWhenClosed = false
-    window.center()
+    HubWindow.configure(window, title: HubWindow.modelsTitle)
     return window
   }
 }

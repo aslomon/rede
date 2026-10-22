@@ -3,7 +3,7 @@ import SwiftUI
 
 // MARK: - FT-3 reuse actions (copy + re-run a rewrite on the stored transcript)
 
-/// The "Archiv wiederverwenden" action strip under an expanded entry: copy the final or raw text,
+/// The "wiederverwenden" action strip under an expanded entry: copy the final or raw text,
 /// or RE-RUN the rewrite on the stored raw transcript in a CHOSEN rewrite mode (no new recording).
 /// Only mounted in the standalone archive window (`ArchiveEntryRow(showActions: true)`).
 struct ArchiveEntryRowActions: View {
@@ -24,11 +24,25 @@ struct ArchiveEntryRowActions: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       actionBar
+      Text(rerunFlowLine)
+        .font(.system(size: 10.5))
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
       if let copiedLabel {
         feedbackLine(text: "\(copiedLabel) kopiert ✓", color: .green)
       }
       rerunBlock
     }
+  }
+
+  /// „neu umschreiben“ sends the stored text to the ACTIVE provider and appends a record while the
+  /// verlauf is on — said at the control, not left to be discovered.
+  private var rerunFlowLine: String {
+    let provider =
+      ProcessingPath(settings: appState.appSettings) == .online
+      ? "OpenAI" : "dein lokales sprachmodell"
+    return "„neu umschreiben“ schickt den gespeicherten text an \(provider) und legt einen neuen "
+      + "eintrag an, solange der verlauf an ist."
   }
 
   // MARK: - Action bar
@@ -72,6 +86,7 @@ struct ArchiveEntryRowActions: View {
           ProgressView().controlSize(.small).scaleEffect(0.6)
         } else {
           Image(systemName: "arrow.triangle.2.circlepath")
+            .accessibilityHidden(true)
         }
         Text("neu umschreiben …")
       }
@@ -80,7 +95,7 @@ struct ArchiveEntryRowActions: View {
     .buttonStyle(PopoverActionButtonStyle(.secondary))
     .fixedSize()
     .disabled(isRerunning || entry.rawTranscript.isEmpty)
-    .accessibilityLabel("Rohtranskript in einem Modus neu umschreiben")
+    .accessibilityLabel("rohtranskript in einem modus neu umschreiben")
   }
 
   private var rewriteModes: [ModeConfig] {
@@ -97,7 +112,7 @@ struct ArchiveEntryRowActions: View {
     } else if let rerunResult {
       VStack(alignment: .leading, spacing: 4) {
         Text("neu (\(rerunModeName ?? "")) ✓".uppercased())
-          .font(.system(size: 9, weight: .medium))
+          .font(.system(size: 10, weight: .medium))
           .foregroundStyle(.green)
         if let rerunFallbackNote {
           Text(rerunFallbackNote)
@@ -127,7 +142,9 @@ struct ArchiveEntryRowActions: View {
   private func feedbackLine(text: String, color: Color, icon: String? = nil) -> some View {
     HStack(spacing: 4) {
       if let icon {
-        Image(systemName: icon).font(.system(size: 9, weight: .semibold))
+        Image(systemName: icon)
+          .font(.system(size: 10, weight: .semibold))
+          .accessibilityHidden(true)
       }
       Text(text)
         .font(.system(size: 10))

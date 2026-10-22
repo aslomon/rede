@@ -2,8 +2,8 @@ import SwiftUI
 
 // MARK: - Settings primitives
 //
-// Shared building blocks for the five settings tabs (modi · modelle · vokabular · archiv ·
-// system). They keep grouping, empty-state guidance and status badges consistent across tabs and
+// Shared building blocks for the five settings tabs (modi · modelle · wörter · gedächtnis ·
+// app). They keep grouping, empty-state guidance and status badges consistent across tabs and
 // codify the DESIGN.md conventions (SectionLabel, card radii, du-form lowercase copy).
 
 /// The ONE settings section container used across all five tabs: a quiet 12pt card
@@ -109,6 +109,7 @@ struct EmptyStateCard: View {
       HStack(spacing: 6) {
         Image(systemName: icon)
           .font(.system(size: 11, weight: .semibold))
+          .accessibilityHidden(true)
         Text(title)
           .font(.system(size: 11.5, weight: .semibold))
       }
@@ -237,7 +238,7 @@ struct ModeHotkeyRow: View {
 
 /// A single red action that confirms via the native `.confirmationDialog`
 /// (UX-6) instead of an inline "abbrechen / wirklich löschen" toggle. Unifies the archive-
-/// window "verlauf/archiv löschen" buttons (archiv · kontext · verbesserungen) so destructive
+/// hub "verlauf löschen" buttons (verlauf · app-protokoll · lern-protokoll) so destructive
 /// deletes look and behave identically and each carries a VoiceOver label. The dialog title is
 /// derived from `label`; `message` spells out the irreversible, on-device consequence.
 struct DestructiveClearButton: View {

@@ -15,8 +15,9 @@ struct DictationReplacementRow: View {
       Text(replacement.from)
         .font(.system(size: 10.5, weight: .medium))
       Image(systemName: "arrow.right")
-        .font(.system(size: 8, weight: .semibold))
+        .font(.system(size: 10, weight: .semibold))
         .foregroundStyle(.tertiary)
+        .accessibilityHidden(true)
       Text(replacement.to)
         .font(.system(size: 10.5))
         .foregroundStyle(.secondary)
@@ -25,11 +26,12 @@ struct DictationReplacementRow: View {
       removeButton
     }
     .padding(.horizontal, 8)
-    .padding(.vertical, 5)
+    // The two icon buttons own a full 24×24pt hit area, so the row itself needs little padding.
+    .padding(.vertical, 2)
     .tokenCard(cornerRadius: 6)
   }
 
-  /// `textformat.abc` icon at 9pt. `.tertiary` foreground when `wholeWord` is false (substring
+  /// `textformat.abc` icon at 10pt in a 24×24pt hit area. `.tertiary` foreground when `wholeWord` is false (substring
   /// matching), `.primary` when true (whole-word matching). Tapping toggles the flag without
   /// the bulk of a checkbox Toggle per row.
   private var wholeWordIndicator: some View {
@@ -37,28 +39,31 @@ struct DictationReplacementRow: View {
       onToggleWholeWord(!replacement.wholeWord)
     } label: {
       Image(systemName: "textformat.abc")
-        .font(.system(size: 9, weight: .semibold))
+        .font(.system(size: 10, weight: .semibold))
         .foregroundStyle(replacement.wholeWord ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
+        .frame(width: 24, height: 24)
+        .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .contentShape(Circle().scale(1.6))
     .help(
       replacement.wholeWord
-        ? "nur ganzes wort ersetzen (aktiv) — tippen zum deaktivieren"
+        ? "nur ganzes wort ersetzen (an) — tippen zum ausschalten"
         : "auch als teilwort ersetzen — tippen für ganzes-wort-modus"
     )
-    .accessibilityLabel("Nur ganzes Wort ersetzen")
+    .accessibilityLabel("nur ganzes wort ersetzen")
     .accessibilityValue(replacement.wholeWord ? "aktiv" : "inaktiv")
   }
 
   private var removeButton: some View {
     Button(action: onRemove) {
       Image(systemName: "xmark")
-        .font(.system(size: 7, weight: .bold))
+        .font(.system(size: 10, weight: .bold))
         .foregroundStyle(.tertiary)
+        .frame(width: 24, height: 24)
+        .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .contentShape(Circle().scale(1.6))
-    .accessibilityLabel("Ersetzung entfernen")
+    .help("ersetzung entfernen")
+    .accessibilityLabel("ersetzung \(replacement.from) entfernen")
   }
 }

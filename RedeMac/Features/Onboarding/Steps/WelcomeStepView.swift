@@ -39,7 +39,8 @@ struct WelcomeStepView: View {
 
         Text(
           "wird deine schreibperspektive („Ich schreibe als …“) und hilft der spracherkennung, "
-            + "deinen namen richtig zu schreiben. bleibt lokal in deinen einstellungen."
+            + "deinen namen richtig zu schreiben. gespeichert wird er lokal; online geht er mit "
+            + "der anfrage an OpenAI."
         )
         .font(.system(size: 10.5))
         .foregroundStyle(.secondary)
@@ -56,6 +57,7 @@ struct WelcomeStepView: View {
         .font(.system(size: 13, weight: .semibold))
         .foregroundStyle(accent)
         .frame(width: 20, height: 20)
+        .accessibilityHidden(true)
 
       VStack(alignment: .leading, spacing: 2) {
         Text(title)

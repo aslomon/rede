@@ -5,8 +5,45 @@ struct MainPageReadinessIssue: Identifiable, Equatable {
   let message: String
 }
 
+/// One enabled mode as the setup recap shows it: ready, or exactly what is missing.
+struct ModeReadinessRow: Identifiable, Equatable {
+  let id: ModeConfig.ID
+  let name: String
+  let isReady: Bool
+  let detail: String
+}
+
 @MainActor
 extension AppState {
+  /// Per-mode readiness for the wizard recap, from the same checks as the popover banner — so the
+  /// recap, the gate and the banner cannot disagree. The detail names what is missing, never a
+  /// double negative.
+  var modeReadinessRows: [ModeReadinessRow] {
+    mainMenuModeConfigs.filter(\.isEnabled).map { config in
+      var missing: [String] = []
+      switch resolvedTranscriptionBackend(for: config) {
+      case .local:
+        if !localTranscriptionReady { missing.append("lokale spracherkennung fehlt") }
+      case .remote:
+        if !hasOpenAIKey { missing.append("OpenAI-Key fehlt") }
+      }
+      switch config.slot {
+      case .transcription, .localTranscription:
+        break
+      case .textImprover, .dampfAblassen, .emojiText:
+        switch resolvedRewriteBackend(for: config) {
+        case .local:
+          if !selectedLocalLLMIsReady { missing.append("lokales sprachmodell fehlt") }
+        case .openai:
+          if !hasOpenAIKey, !missing.contains("OpenAI-Key fehlt") { missing.append("OpenAI-Key fehlt") }
+        }
+      }
+      return ModeReadinessRow(
+        id: config.id, name: displayName(for: config), isReady: missing.isEmpty,
+        detail: missing.isEmpty ? "bereit" : missing.joined(separator: " · "))
+    }
+  }
+
   var mainPageReadinessIssues: [MainPageReadinessIssue] {
     var localWhisperModes: [String] = []
     var localLLMModes: [String] = []
@@ -41,7 +78,7 @@ extension AppState {
         MainPageReadinessIssue(
           id: "local-llm",
           message:
-            "\(Self.readinessModeList(localLLMModes)) nutzt ein lokales LLM, aber \(localLLMReadinessLabel) ist nicht geladen."
+            "\(Self.readinessModeList(localLLMModes)) nutzt ein lokales sprachmodell, aber \(localLLMReadinessClause)"
         ))
     }
     if !openAIModes.isEmpty {
@@ -99,16 +136,20 @@ extension AppState {
       && localModelManager.isLlamaCppInstalled(selection.modelID)
   }
 
-  private var localLLMReadinessLabel: String {
+  /// What is missing, as the rest of the sentence: no model chosen yet, or the chosen one is not
+  /// loaded. Never „kein Modell ist nicht geladen“.
+  var localLLMReadinessClause: String {
     let selection = appSettings.selectedLocalLLM
-    guard selection.isConfigured else { return "kein GGUF-Modell" }
+    guard selection.isConfigured else { return "es ist noch keins gewählt." }
+    let name: String
     if let installed = localModelManager.installedLlamaCppModel(for: selection.modelID) {
-      return "„\(installed.displayName)“"
+      name = installed.displayName
+    } else if let catalogModel = LlamaCppModelCatalog.model(for: selection.modelID) {
+      name = catalogModel.displayName
+    } else {
+      name = selection.modelID
     }
-    if let catalogModel = LlamaCppModelCatalog.model(for: selection.modelID) {
-      return "„\(catalogModel.displayName)“"
-    }
-    return "„\(selection.modelID)“"
+    return "„\(name)“ ist nicht geladen."
   }
 
   private static func readinessModeList(_ names: [String]) -> String {

@@ -23,11 +23,11 @@ struct AccessibilityPermissionSection: View {
         VStack(alignment: .leading, spacing: 3) {
           Text(
             isGranted
-              ? "direktes einfügen ist freigegeben."
-              : "direktes einfügen ist noch nicht freigegeben."
+              ? MemoryPrivacyCopy.accessibilityGranted : MemoryPrivacyCopy.accessibilityMissing
           )
           .font(.system(size: 11.5, weight: .semibold))
           .foregroundStyle(.primary)
+          .fixedSize(horizontal: false, vertical: true)
 
           if !isGranted {
             // The remove-and-re-add path must be reachable here too, not only via the
@@ -87,7 +87,7 @@ struct AccessibilityPermissionSection: View {
             Image(systemName: "arrow.clockwise")
           }
           .buttonStyle(PopoverIconButtonStyle(.quiet))
-          .accessibilityLabel("Erneut prüfen")
+          .accessibilityLabel("bedienungshilfen erneut prüfen")
           .help("erneut prüfen")
         }
       }
@@ -104,6 +104,7 @@ struct AccessibilityPermissionSection: View {
           .font(.system(size: 12, weight: .semibold))
           .foregroundStyle(.orange)
           .frame(width: 16, height: 16)
+          .accessibilityHidden(true)
 
         VStack(alignment: .leading, spacing: 3) {
           Text("freigabe wird nicht mehr erkannt.")

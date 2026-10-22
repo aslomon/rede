@@ -1,46 +1,64 @@
 import AppKit
 import SwiftUI
 
+/// Scroll anchors a deep link can jump to inside a settings tab (`AppState.openSettings(tab:anchor:)`).
+enum SettingsAnchor: Hashable {
+  case accessibility
+}
+
 struct SettingsContentView: View {
   @Bindable var appState: AppState
 
   var body: some View {
     VStack(spacing: 0) {
-      // Five destination tabs as icon+label pills (RedeTabBar — DESIGN.md tab pattern).
+      // Five destination tabs as icon+label pills (RedeTabBar — DESIGN.md tab pattern), ⌘1–⌘5.
       RedeTabBar(
         selection: $appState.settingsTabSelection,
         items: [
           RedeTabItem(tag: 0, label: "modi", icon: "rectangle.stack"),
           RedeTabItem(tag: 1, label: "modelle", icon: "shippingbox"),
-          RedeTabItem(tag: 2, label: "vokabular", icon: "character.book.closed"),
-          RedeTabItem(tag: 3, label: "archiv", icon: "archivebox"),
-          RedeTabItem(tag: 4, label: "system", icon: "gearshape"),
+          RedeTabItem(tag: 2, label: "wörter", icon: "character.book.closed"),
+          RedeTabItem(tag: 3, label: "gedächtnis", icon: "brain"),
+          RedeTabItem(tag: 4, label: "app", icon: "gearshape"),
         ]
       )
+      .accessibilityLabel("einstellungen")
       .padding(.horizontal, 12)
       .padding(.top, 10)
       .padding(.bottom, 6)
 
-      ScrollView {
-        VStack(spacing: 0) {
-          switch appState.settingsTabSelection {
-          case 0:
-            // Setup nudge is only shown on the Modi tab (DESIGN.md: setupNudgeBanner tab 0 only)
-            if !appState.isConfigured {
-              setupNudgeBanner
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
+      ScrollViewReader { proxy in
+        // One ScrollView per tab, identified by the tab: a switch never inherits another tab's
+        // scroll offset (DESIGN.md D2 renewal). Deep links jump with `scrollTo` afterwards.
+        ScrollView {
+          VStack(spacing: 0) {
+            switch appState.settingsTabSelection {
+            case 0:
+              // Setup nudge is only shown on the Modi tab (DESIGN.md: setupNudgeBanner tab 0 only)
+              if !appState.isConfigured {
+                setupNudgeBanner
+                  .padding(.horizontal, 16)
+                  .padding(.top, 12)
+              }
+              PromptsSettingsView(appState: appState, selectTab: selectTab)
+            case 1:
+              ModelsQuickView(appState: appState)
+            case 2:
+              VocabularySettingsView(appState: appState)
+            case 3:
+              MemoryQuickView(appState: appState)
+            default:
+              AppSettingsView(appState: appState)
             }
-            PromptsSettingsView(appState: appState, selectTab: selectTab)
-          case 1:
-            ModelsSettingsView(appState: appState, selectTab: selectTab)
-          case 2:
-            VocabularySettingsView(appState: appState)
-          case 3:
-            ArchiveSettingsView(appState: appState)
-          default:
-            SystemSettingsView(appState: appState)
           }
+        }
+        .id(appState.settingsTabSelection)
+        .task(id: appState.settingsScrollTarget) {
+          guard let target = appState.settingsScrollTarget else { return }
+          // The destination tab was just built; let it lay out before scrolling.
+          try? await Task.sleep(for: .milliseconds(80))
+          withRedeAnimation { proxy.scrollTo(target, anchor: .top) }
+          appState.settingsScrollTarget = nil
         }
       }
     }
@@ -53,14 +71,13 @@ struct SettingsContentView: View {
   }
 
   /// Programmatic tab switch handed to child tabs so their empty-state CTAs can jump the user to
-  /// the tab that unblocks a feature (e.g. "Zu Modelle" from the Modi tab).
+  /// the tab that unblocks a feature (e.g. "zu modelle" from the modi tab).
   private func selectTab(_ index: Int) {
     appState.settingsTabSelection = index
   }
 
-  /// Always land on Modi (tab 0), the primary tab — the other three are one tap away in the
-  /// always-visible tab bar. The `setupNudgeBanner` shows on EVERY tab while unconfigured,
-  /// so guidance no longer needs to hijack the landing tab to System (which hid the other tabs).
+  /// Always land on Modi (tab 0), the primary tab — the others are one tap away in the
+  /// always-visible tab bar.
   private var defaultTabSelection: Int { 0 }
 
   /// Empty-state nudge: while rede is unconfigured, point the user at the guided wizard.
@@ -70,6 +87,7 @@ struct SettingsContentView: View {
         .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(.blue)
         .frame(width: 18, height: 18)
+        .accessibilityHidden(true)
 
       VStack(alignment: .leading, spacing: 3) {
         Text("richte rede ein")
@@ -89,6 +107,7 @@ struct SettingsContentView: View {
         NotificationCenter.default.post(name: .openOnboardingWindow, object: nil)
       }
       .buttonStyle(PopoverActionButtonStyle(.primary))
+      .accessibilityLabel("einrichtung öffnen")
     }
     .padding(10)
     .liquidGlassInfoBanner(accent: .blue, cornerRadius: 10)

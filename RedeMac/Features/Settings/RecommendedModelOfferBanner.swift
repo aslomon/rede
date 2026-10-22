@@ -18,6 +18,7 @@ struct RecommendedModelOfferBanner: View {
         HStack(spacing: 6) {
           Image(systemName: "sparkles")
             .font(.system(size: 11, weight: .semibold))
+            .accessibilityHidden(true)
           Text("GPT-6 Luna für deine rewrite-modi")
             .font(.system(size: 11.5, weight: .semibold))
         }

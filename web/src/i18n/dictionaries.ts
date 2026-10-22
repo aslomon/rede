@@ -139,7 +139,7 @@ const de = {
       },
       {
         src: "/screenshots/local-models.png",
-        caption: "lokale modelle an einem ort verwalten",
+        caption: "modelle an einem ort verwalten",
       },
     ],
   },
@@ -232,7 +232,7 @@ const de = {
           },
           {
             h: "5 · updates",
-            p: "rede prüft einmal täglich bei GitHub auf neue versionen und lädt sie standardmäßig im hintergrund, damit sie beim beenden installiert werden — ein laufendes diktat unterbricht das nicht. beides schaltest du unter einstellungen → system → updates ein oder aus; was du dort schon eingestellt hast, bleibt. dabei geht nur eine normale https-anfrage mit app und version raus, keine inhalte.",
+            p: "rede prüft einmal täglich bei GitHub auf neue versionen und lädt sie standardmäßig im hintergrund, damit sie beim beenden installiert werden — ein laufendes diktat unterbricht das nicht. beides schaltest du im tab app unter updates ein oder aus; was du dort schon eingestellt hast, bleibt. dabei geht nur eine normale https-anfrage mit app und version raus, keine inhalte.",
           },
         ],
       },
@@ -245,7 +245,7 @@ const de = {
           },
           {
             h: "halten oder umschalten",
-            p: "halten = aufnahme läuft, solange du die taste drückst. umschalten = einmal drücken startet, nochmal drücken stoppt. die entscheidung triffst du global im onboarding oder system-tab.",
+            p: "halten = aufnahme läuft, solange du die taste drückst. umschalten = einmal drücken startet, nochmal drücken stoppt. die entscheidung triffst du global im modi-tab, karte „aufnahme & tastenkürzel“, oder im onboarding.",
           },
           {
             h: "abbrechen",
@@ -262,7 +262,7 @@ const de = {
           },
           {
             h: "wo du ihn herbekommst",
-            p: "auf platform.openai.com einloggen, unter „API keys“ einen neuen schlüssel erstellen und kopieren. in rede fügst du ihn im modelle-tab ein (das key-feld erscheint bei online) — er landet nur in der macOS-keychain.",
+            p: "auf platform.openai.com einloggen, unter „API keys“ einen neuen schlüssel erstellen und kopieren. in rede fügst du ihn im fenster „modelle“ ein (das öffnest du im modelle-tab mit „modelle öffnen“; das key-feld erscheint bei online) — er landet nur in der macOS-keychain.",
           },
           {
             h: "kosten",
@@ -270,15 +270,15 @@ const de = {
           },
           {
             h: "modell & denkaufwand",
-            p: "neue umschreib-modi starten mit GPT-6 Luna, dem empfohlenen standard. pro modus kannst du ein anderes OpenAI-modell wählen. GPT-6.1 Sol ist die zweite kuratierte wahl, optional pro modus: bei Sol sendet rede keinen denkaufwand und es gilt der OpenAI-standard, solange du keinen gewählt hast; sobald du einen wählst, sendet rede genau diesen. bei Luna gibt es zusätzlich den denkaufwand: aus ist der standard, mittel, hoch und sehr hoch lassen das modell länger nachdenken — dein text kommt dann später. bestehende modi wechselt rede nie von selbst; im modelle-tab erscheint nur ein angebot, das du auch ablehnen kannst.",
+            p: "neue umschreib-modi starten mit GPT-6 Luna, dem empfohlenen standard. pro modus kannst du ein anderes OpenAI-modell wählen. GPT-6.1 Sol ist die zweite kuratierte wahl, optional pro modus: bei Sol sendet rede keinen denkaufwand und es gilt der OpenAI-standard, solange du keinen gewählt hast; sobald du einen wählst, sendet rede genau diesen. bei Luna gibt es zusätzlich den denkaufwand: aus ist der standard, mittel, hoch und sehr hoch lassen das modell länger nachdenken — dein text kommt dann später. bestehende modi wechselt rede nie von selbst; im fenster „modelle“ erscheint nur ein angebot, das du auch ablehnen kannst.",
           },
           {
             h: "live-text beim sprechen (OpenAI)",
-            p: "unter modelle → online-extras kannst du live-text einschalten (standardmäßig aus). dann geht dein audio schon während du sprichst an OpenAI, und die pille zeigt den text mit: gesicherte wörter kräftig, noch änderbare leiser. eingefügt wird erst am ende, wie immer. klappt live mal nicht, transkribiert rede die aufnahme danach wie gewohnt über OpenAI — nie auf einer lokalen engine. abbrechen stoppt das weitere senden — schon gesendetes audio lässt sich nicht zurückholen. die online-extras gibt es nur bei online; im sicheren lokalmodus ist dieser OpenAI-live-text aus. live-text lokal — erkannt auf deinem mac, ohne OpenAI — ist ein eigener schalter und gilt nur im sicheren lokalmodus (siehe „lokale modelle“).",
+            p: "im fenster „modelle“ unter online-extras kannst du live-text einschalten (standardmäßig aus). dann geht dein audio schon während du sprichst an OpenAI, und die pille zeigt den text mit: gesicherte wörter kräftig, noch änderbare leiser. eingefügt wird erst am ende, wie immer. klappt live mal nicht, transkribiert rede die aufnahme danach wie gewohnt über OpenAI — nie auf einer lokalen engine. abbrechen stoppt das weitere senden — schon gesendetes audio lässt sich nicht zurückholen. die online-extras gibt es nur bei online; im sicheren lokalmodus ist dieser OpenAI-live-text aus. live-text lokal — erkannt auf deinem mac, ohne OpenAI — ist ein eigener schalter und gilt nur im sicheren lokalmodus (siehe „lokale modelle“).",
           },
           {
             h: "automatik: zweck erkennen",
-            p: "automatik (ebenfalls standardmäßig aus) erkennt, wofür dein diktat gedacht ist — mail, anweisung an eine KI oder etwas anderes — und passt das umschreiben daran an: bei einer mail gibt es klar gegliederte absätze, bei einem ki-prompt eine präzise anweisung. ton und emoji-einstellungen deines modus bleiben, und welcher modus läuft, ändert sich nie. einschalten (nur bei online): erst unter modelle → online-extras, dann pro modus „zweck automatisch erkennen“. das gibt es nur in modi mit umschreib-schritt, nie im reinen diktat. unter dem ergebnis steht kurz, was passiert ist.",
+            p: "automatik (ebenfalls standardmäßig aus) erkennt, wofür dein diktat gedacht ist — mail, anweisung an eine KI oder etwas anderes — und passt das umschreiben daran an: bei einer mail gibt es klar gegliederte absätze, bei einem ki-prompt eine präzise anweisung. ton und emoji-einstellungen deines modus bleiben, und welcher modus läuft, ändert sich nie. einschalten (nur bei online): erst im fenster „modelle“ unter online-extras, dann pro modus „zweck automatisch erkennen“. das gibt es nur in modi mit umschreib-schritt, nie im reinen diktat. unter dem ergebnis steht kurz, was passiert ist.",
           },
           {
             h: "automatik: was gesendet wird",
@@ -286,7 +286,7 @@ const de = {
           },
           {
             h: "kontext in allen apps",
-            p: "beim umschreiben nutzt rede, was du freigibst: das aktuelle feld und deine markierung — und, wo die app es über die bedienungshilfen hergibt, das nächstgelegene dokument oder den artikel um deinen cursor. gelesen wird bis zu 128.000 zeichen; daraus wählt rede die relevantesten teile: online höchstens 96.000 zeichen, lokal nur so viel, wie das lokale modell wirklich verarbeitet. nie ein screenshot deines desktops, keine seitenleisten, feeds, navigation oder passwortfelder; rede ändert nichts an der anderen app. gibt eine app nichts her, bleibt es ehrlich bei feld und markierung. das gilt für alle apps, nicht nur für Apple Mail — aber ohne versprechen auf vollen kontext überall: für Word, Pages und Electron-apps ist die logik bisher nur gegen testdaten geprüft, nicht gegen die echten apps.",
+            p: "beim umschreiben nutzt rede, was du freigibst: das aktuelle feld und deine markierung — und, wo die app es über die bedienungshilfen hergibt, das nächstgelegene dokument oder den artikel um deinen cursor. gelesen wird bis zu 128.000 zeichen; daraus wählt rede die relevantesten teile: online höchstens 96.000 zeichen, lokal nur so viel, wie das lokale modell wirklich verarbeitet. nie ein screenshot deines desktops, keine seitenleisten, feeds, navigation oder passwortfelder; rede ändert nichts an der anderen app. gibt eine app nichts her, bleibt es ehrlich bei feld und markierung. das gilt für alle apps, nicht nur für Apple Mail — aber ohne versprechen auf vollen kontext überall: für Word, Pages und Electron-apps ist die logik bisher nur gegen testdaten geprüft, nicht gegen die echten apps. pro modus schaltest du das lesen des feldes ein; die übersicht im fenster „gedächtnis & privatsphäre“ sagt für deinen aktiven weg, wohin der gelesene text geht: online mit der anfrage an OpenAI, unter lokal · sicher nur auf deinem mac.",
           },
           {
             h: "memory in allen apps",
@@ -302,7 +302,7 @@ const de = {
           },
           {
             h: "Mail-verläufe lokal speichern (optional)",
-            p: "ein zweiter, getrennter schalter, ebenfalls aus. nur wenn er an ist, behält rede die roh-texte der Mail-verläufe, die du geöffnet hattest, als private dateien in deinem benutzerverzeichnis. sie laufen nicht ab; sie verschwinden erst, wenn du sie in den papierkorb legst. bei 2 GB oder 20.000 verläufen pausiert das speichern, vorhandenes bleibt. in den memory-einstellungen legst du verläufe einzeln in den papierkorb und holst sie zurück oder entfernst alle nach bestätigung — auch bei ausgeschaltetem speichern, und das schaltet das speichern nicht wieder ein. entwürfe und anhänge speichert rede nie. die liste erzeugter formulierungen (30 tage, 300 einträge) bleibt davon getrennt. lokal gespeichert heißt nicht „nie gesendet“: nutzt ein online-modus den verlauf, geht der passende kontext mit an OpenAI; im sicheren lokalmodus bleibt er auf dem mac. das nachschlagen beim diktieren startet kein modell und lädt nichts — ist die suche nicht bereit, gilt ein einfacher textabgleich.",
+            p: "ein zweiter, getrennter schalter, ebenfalls aus. nur wenn er an ist, behält rede die roh-texte der Mail-verläufe, die du geöffnet hattest, als private dateien in deinem benutzerverzeichnis. sie laufen nicht ab; sie verschwinden erst, wenn du sie in den papierkorb legst. bei 2 GB oder 20.000 verläufen pausiert das speichern, vorhandenes bleibt. im fenster „gedächtnis & privatsphäre“ (reiter gedächtnis) legst du verläufe einzeln in den papierkorb und holst sie zurück oder entfernst alle nach bestätigung — auch bei ausgeschaltetem speichern, und das schaltet das speichern nicht wieder ein. entwürfe und anhänge speichert rede nie. die liste erzeugter formulierungen (30 tage, 300 einträge) bleibt davon getrennt. lokal gespeichert heißt nicht „nie gesendet“: nutzt ein online-modus den verlauf, geht der passende kontext mit an OpenAI; im sicheren lokalmodus bleibt er auf dem mac. das nachschlagen beim diktieren startet kein modell und lädt nichts — ist die suche nicht bereit, gilt ein einfacher textabgleich.",
           },
         ],
       },
@@ -335,15 +335,15 @@ const de = {
           },
           {
             h: "umschreiben mit llama.cpp",
-            p: "für lokales umschreiben und embeddings bringt rede einen llama.cpp-server mit, der nur auf 127.0.0.1 lauscht. das GGUF-modell wählst du ebenfalls im modelle-tab.",
+            p: "für lokales umschreiben und embeddings bringt rede einen llama.cpp-server mit, der nur auf 127.0.0.1 lauscht. das GGUF-modell wählst du ebenfalls im fenster „modelle“.",
           },
           {
             h: "modelle auswählen",
-            p: "der katalog reicht von kleinen bis zu großen modellen: neu sind Gemma 4 12B und Qwen3.8 27B (jeweils Q4_0); kleinere Qwen3.5- und Gemma-4-einträge (E2B, E4B) sowie ältere Qwen3- und Gemma-3-modelle bleiben verfügbar. rede zeigt dir anhand von chip, arbeitsspeicher und freiem speicher, ob ein modell bequem, knapp oder gar nicht passt — und sperrt „laden“, wenn der speicherplatz fehlt. neue einträge tragen „neu“ und „nicht lokal geprüft“; „lokal geprüft“ heißt nur, dass genau diese datei geladen und gelaufen ist, kein qualitätsurteil. eine GGUF-datei wird erst geladen, wenn du „laden“ drückst. größenangaben sind schätzungen, kein tempo-versprechen.",
+            p: "der katalog reicht von kleinen bis zu großen modellen: neu sind Gemma 4 12B und Qwen3.8 27B (jeweils Q4_0); kleinere Qwen3.5- und Gemma-4-einträge (E2B, E4B) sowie ältere Qwen3- und Gemma-3-modelle bleiben verfügbar. rede zeigt dir anhand von chip, arbeitsspeicher und freiem speicher, ob ein modell bequem, knapp oder gar nicht passt — und sperrt „laden“, wenn der speicherplatz fehlt. neue einträge tragen „neu“ und „nicht lokal geprüft“; „lädt und läuft“ heißt nur, dass genau diese datei geladen und gelaufen ist, kein qualitätsurteil. eine GGUF-datei wird erst geladen, wenn du „laden“ drückst. größenangaben sind schätzungen, kein tempo-versprechen.",
           },
           {
             h: "warum keine modell-empfehlung",
-            p: "rede empfiehlt derzeit kein lokales modell. dass ein modell in den arbeitsspeicher passt oder lädt, sagt nichts über die qualität des umschreibens. in unseren kleinen deutschen umschreib-tests haben die getesteten kandidaten nicht verlässlich jede vorgegebene tatsache erhalten; deshalb ist keiner hervorgehoben, und wir veröffentlichen keine trefferzahlen als qualitätsmaß. die übrigen neuen einträge sind gar nicht auf umschreib-qualität getestet. probier ein modell an deinem eigenen text, bevor du dich darauf verlässt. hast du schon eine Gemma-4-E4B-Q4_K_M-datei im einsatz, bleibt sie gültig; der herausgeber hat diese quantisierung zurückgezogen, deshalb bieten wir sie nicht neu an.",
+            p: "rede empfiehlt derzeit kein lokales modell. dass ein modell in den arbeitsspeicher passt oder lädt, sagt nichts über die qualität des umschreibens. in unseren kleinen deutschen umschreib-tests haben die getesteten kandidaten nicht verlässlich jede vorgegebene tatsache erhalten; deshalb ist keiner hervorgehoben. wo rede eine exakte datei selbst geprüft hat, zeigt das fenster nur eine neutrale zahl daneben — kein qualitätsmaß und keine rangliste. die übrigen neuen einträge sind gar nicht auf umschreib-qualität getestet. probier ein modell an deinem eigenen text, bevor du dich darauf verlässt. hast du schon eine Gemma-4-E4B-Q4_K_M-datei im einsatz, bleibt sie gültig; der herausgeber hat diese quantisierung zurückgezogen, deshalb bieten wir sie nicht neu an.",
           },
           {
             h: "kontext-fenster",
@@ -351,7 +351,7 @@ const de = {
           },
           {
             h: "alles an einem ort",
-            p: "das fenster „lokale modelle“ verwaltet Whisper-modelle, umschreib-modelle und embedding gemeinsam: laden, neu laden, löschen — pro modelltyp identisch. Apple Speech und Moonshine verwaltest du in der karte „lokale spracherkennung“. rede läuft auf Apple Silicon und Intel; die optionale Metal-beschleunigung für lokale modelle gibt es nur auf Apple Silicon, zum tempo auf Intel machen wir keine aussage.",
+            p: "das fenster „modelle“ verwaltet Whisper-modelle und umschreib-modelle gemeinsam: laden, neu prüfen, löschen — jede zeile ist gleich aufgebaut. löschen entfernt Whisper- und GGUF-dateien sofort und endgültig; nur Moonshine-dateien gehen in den papierkorb. das embedding-modell für das semantische schreibgedächtnis verwaltest du im fenster „gedächtnis & privatsphäre“. Apple Speech und Moonshine verwaltest du in der karte „lokale spracherkennung“. rede läuft auf Apple Silicon und Intel; die optionale Metal-beschleunigung für lokale modelle gibt es nur auf Apple Silicon, zum tempo auf Intel machen wir keine aussage.",
           },
         ],
       },
@@ -394,7 +394,7 @@ const de = {
         },
         {
           h: "updates und modell-downloads",
-          p: "rede prüft einmal täglich und auf wunsch bei GitHub auf updates. die https-anfrage an den release-feed nennt app und version — kein systemprofil, keine kennungen, keine inhalte. standardmäßig lädt Sparkle ein gefundenes update (das signierte archiv aus den GitHub-releases) im hintergrund und installiert es beim beenden der app, ohne ein laufendes diktat zu unterbrechen. archive werden vor dem entpacken gegen einen fest hinterlegten EdDSA-schlüssel geprüft. beides schaltest du unter einstellungen → system → updates ein oder aus; bereits getroffene entscheidungen bleiben erhalten. modelle und die katalogliste lädt die app auf wunsch direkt von Hugging Face; die Moonshine-dateien kommen auf „laden“ von download.moonshine.ai (jede datei wird gegen eine hinterlegte prüfsumme geprüft), und die deutschen sprachdaten für Apple Speech installiert macOS auf „vorbereiten“ über Apple. diese zugriffe gibt es auch im sicheren lokalmodus; wie bei jeder web-anfrage sehen GitHub, Hugging Face bzw. Moonshine dabei technisch notwendige verbindungsdaten wie die ip-adresse.",
+          p: "rede prüft einmal täglich und auf wunsch bei GitHub auf updates. die https-anfrage an den release-feed nennt app und version — kein systemprofil, keine kennungen, keine inhalte. standardmäßig lädt Sparkle ein gefundenes update (das signierte archiv aus den GitHub-releases) im hintergrund und installiert es beim beenden der app, ohne ein laufendes diktat zu unterbrechen. archive werden vor dem entpacken gegen einen fest hinterlegten EdDSA-schlüssel geprüft. beides schaltest du im tab app unter updates ein oder aus; bereits getroffene entscheidungen bleiben erhalten. modelle und die katalogliste lädt die app auf wunsch direkt von Hugging Face; die Moonshine-dateien kommen auf „laden“ von download.moonshine.ai (jede datei wird gegen eine hinterlegte prüfsumme geprüft), und die deutschen sprachdaten für Apple Speech installiert macOS auf „vorbereiten“ über Apple. diese zugriffe gibt es auch im sicheren lokalmodus; wie bei jeder web-anfrage sehen GitHub, Hugging Face bzw. Moonshine dabei technisch notwendige verbindungsdaten wie die ip-adresse.",
         },
         {
           h: "diese website",
@@ -563,7 +563,7 @@ const en = {
       },
       {
         src: "/screenshots/local-models.png",
-        caption: "manage local models in one place",
+        caption: "manage models in one place",
       },
     ],
   },
@@ -656,7 +656,7 @@ const en = {
           },
           {
             h: "5 · updates",
-            p: "once a day rede checks GitHub for new versions and, by default, downloads them in the background so they install when you quit — that never interrupts a running dictation. both are switches under settings → system → updates, and anything you've already set there stays. all that leaves your mac is a normal https request with the app and its version, no content.",
+            p: "once a day rede checks GitHub for new versions and, by default, downloads them in the background so they install when you quit — that never interrupts a running dictation. both are switches in the app tab under updates, and anything you've already set there stays. all that leaves your mac is a normal https request with the app and its version, no content.",
           },
         ],
       },
@@ -669,7 +669,7 @@ const en = {
           },
           {
             h: "hold or toggle",
-            p: "hold = recording runs while you press the key. toggle = press once to start, again to stop. you make this choice globally in onboarding or the system tab.",
+            p: "hold = recording runs while you press the key. toggle = press once to start, again to stop. you make this choice globally in the modes tab, in the “aufnahme & tastenkürzel” card, or in onboarding.",
           },
           {
             h: "cancel",
@@ -686,7 +686,7 @@ const en = {
           },
           {
             h: "where to get it",
-            p: "log in at platform.openai.com, create a new key under “API keys” and copy it. paste it into rede's models tab (the key field appears when online is selected) — it only ever lands in the macOS keychain.",
+            p: "log in at platform.openai.com, create a new key under “API keys” and copy it. paste it into the key field of the “modelle” window (open it with “modelle öffnen” in the models tab; the field appears when online is selected) — it only ever lands in the macOS keychain.",
           },
           {
             h: "cost",
@@ -694,15 +694,15 @@ const en = {
           },
           {
             h: "model & thinking effort",
-            p: "new rewrite modes start on GPT-6 Luna, the recommended default. you can pick a different OpenAI model per mode. GPT-6.1 Sol is the other curated choice, optional per mode: with Sol, rede sends no thinking effort until you choose one (OpenAI's default applies meanwhile); models you already saved stay as they are. for Luna there's also a thinking effort: off is the default, while medium, high and very high let the model think longer — so your text arrives later. rede never switches your existing modes on its own; the models tab only shows an offer, and you can turn it down.",
+            p: "new rewrite modes start on GPT-6 Luna, the recommended default. you can pick a different OpenAI model per mode. GPT-6.1 Sol is the other curated choice, optional per mode: with Sol, rede sends no thinking effort until you choose one (OpenAI's default applies meanwhile); models you already saved stay as they are. for Luna there's also a thinking effort: off is the default, while medium, high and very high let the model think longer — so your text arrives later. rede never switches your existing modes on its own; the “modelle” window only shows an offer, and you can turn it down.",
           },
           {
             h: "live text while you speak (OpenAI)",
-            p: "under models → online extras you can switch on live text (off by default). your audio then goes to OpenAI while you speak, and the pill shows the text as it comes: settled words in solid, still-changing ones quieter. the text is inserted at the end, as always. if live text doesn't work out, rede transcribes the recording afterwards as usual through OpenAI — never on a local engine. cancelling stops further sending — audio already sent can't be recalled. the online extras exist only when online is selected; in secure local mode this OpenAI live text is off. local live text — recognized on your mac, without OpenAI — is its own switch and applies only in secure local mode (see “local models”).",
+            p: "in the “modelle” window, under online extras, you can switch on live text (off by default). your audio then goes to OpenAI while you speak, and the pill shows the text as it comes: settled words in solid, still-changing ones quieter. the text is inserted at the end, as always. if live text doesn't work out, rede transcribes the recording afterwards as usual through OpenAI — never on a local engine. cancelling stops further sending — audio already sent can't be recalled. the online extras exist only when online is selected; in secure local mode this OpenAI live text is off. local live text — recognized on your mac, without OpenAI — is its own switch and applies only in secure local mode (see “local models”).",
           },
           {
             h: "automatik: working out the purpose",
-            p: "automatik (also off by default) works out what your dictation is for — an email, an instruction for an AI, or something else — and adapts the rewrite: clearly paragraphed text for an email, a precise instruction for an AI prompt. your mode's tone and emoji settings stay as they are, and which mode runs never changes. to switch it on (online only): first under models → online extras, then per mode with the “zweck automatisch erkennen” switch. it only exists in modes with a rewrite step, never in plain dictation. a short line under the result says what happened.",
+            p: "automatik (also off by default) works out what your dictation is for — an email, an instruction for an AI, or something else — and adapts the rewrite: clearly paragraphed text for an email, a precise instruction for an AI prompt. your mode's tone and emoji settings stay as they are, and which mode runs never changes. to switch it on (online only): first in the “modelle” window under online extras, then per mode with the “zweck automatisch erkennen” switch. it only exists in modes with a rewrite step, never in plain dictation. a short line under the result says what happened.",
           },
           {
             h: "automatik: what gets sent",
@@ -710,7 +710,7 @@ const en = {
           },
           {
             h: "context in all apps",
-            p: "when rewriting, rede uses what you allow: the current field and your selection — and, where the app exposes it through accessibility, the nearest document or article around your cursor. up to 128,000 characters are read; rede picks the most relevant parts: online at most 96,000 characters, locally only as much as the local model really handles. never a screenshot of your desktop, no sidebars, feeds, navigation or password fields; rede changes nothing in the other app. if an app exposes nothing, it honestly stays with the field and selection. this applies to all apps, not just Apple Mail — but without a promise of full context everywhere: for Word, Pages and Electron apps the logic is so far only checked against test data, not against the real apps.",
+            p: "when rewriting, rede uses what you allow: the current field and your selection — and, where the app exposes it through accessibility, the nearest document or article around your cursor. up to 128,000 characters are read; rede picks the most relevant parts: online at most 96,000 characters, locally only as much as the local model really handles. never a screenshot of your desktop, no sidebars, feeds, navigation or password fields; rede changes nothing in the other app. if an app exposes nothing, it honestly stays with the field and selection. this applies to all apps, not just Apple Mail — but without a promise of full context everywhere: for Word, Pages and Electron apps the logic is so far only checked against test data, not against the real apps. you switch on field reading per mode; the overview in the “gedächtnis & privatsphäre” window states, for your active path, where that text goes: online with the request to OpenAI, under local · secure only on your mac.",
           },
           {
             h: "memory in all apps",
@@ -726,7 +726,7 @@ const en = {
           },
           {
             h: "store mail threads locally (optional)",
-            p: "a second, separate switch, also off. only when it's on does rede keep the raw text of the mail threads you had open, as private files in your user directory. they don't expire; they only go away when you move them to the trash. at 2 GB or 20,000 threads storing pauses, and what's there stays. in the memory settings you move single threads to the trash and restore them, or remove all after confirming — even while storing is off, and that doesn't turn storing back on. rede never stores drafts or attachments. the list of generated phrasings (30 days, 300 entries) stays separate. stored locally doesn't mean “never sent”: if an online mode uses the thread, the matching context goes to OpenAI too; in secure local mode it stays on the mac. looking it up while you dictate starts no model and downloads nothing — if the search isn't ready, a simple text match applies.",
+            p: "a second, separate switch, also off. only when it's on does rede keep the raw text of the mail threads you had open, as private files in your user directory. they don't expire; they only go away when you move them to the trash. at 2 GB or 20,000 threads storing pauses, and what's there stays. in the “gedächtnis & privatsphäre” window (gedächtnis facet) you move single threads to the trash and restore them, or remove all after confirming — even while storing is off, and that doesn't turn storing back on. rede never stores drafts or attachments. the list of generated phrasings (30 days, 300 entries) stays separate. stored locally doesn't mean “never sent”: if an online mode uses the thread, the matching context goes to OpenAI too; in secure local mode it stays on the mac. looking it up while you dictate starts no model and downloads nothing — if the search isn't ready, a simple text match applies.",
           },
         ],
       },
@@ -735,7 +735,7 @@ const en = {
         blocks: [
           {
             h: "local speech recognition: three ways",
-            p: "everything on this page applies only when local · secure is selected in the models tab. with online, everything goes through OpenAI and nothing runs locally instead. in the “lokale spracherkennung” card in the models tab (visible only under local · secure) you choose what rede transcribes with locally: Whisper (as before, the default), Apple Speech or Moonshine · Deutsch. local · secure is available as soon as the engine you chose is ready — a Whisper model doesn't have to be installed for that. saving the choice downloads nothing, doesn't change your Whisper model and flips no live switch. at launch rede neither switches the engine nor downloads models; whatever you chose earlier stays — while online is selected it is stored but has no effect until you switch to local · secure.",
+            p: "everything on this page applies only when local · secure is selected in the models tab. with online, everything goes through OpenAI and nothing runs locally instead. in the “lokale spracherkennung” card in the “modelle” window (visible only under local · secure) you choose what rede transcribes with locally: Whisper (as before, the default), Apple Speech or Moonshine · Deutsch. local · secure is available as soon as the engine you chose is ready — a Whisper model doesn't have to be installed for that. saving the choice downloads nothing, doesn't change your Whisper model and flips no live switch. at launch rede neither switches the engine nor downloads models; whatever you chose earlier stays — while online is selected it is stored but has no effect until you switch to local · secure.",
           },
           {
             h: "Whisper (default)",
@@ -759,15 +759,15 @@ const en = {
           },
           {
             h: "rewriting with llama.cpp",
-            p: "for local rewriting and embeddings rede bundles a llama.cpp server that only listens on 127.0.0.1. you pick the GGUF model in the models tab too.",
+            p: "for local rewriting and embeddings rede bundles a llama.cpp server that only listens on 127.0.0.1. you pick the GGUF model in the “modelle” window too.",
           },
           {
             h: "choosing a model",
-            p: "the catalog runs from small to large models: new are Gemma 4 12B and Qwen3.8 27B (both Q4_0), while smaller Qwen3.5 and Gemma 4 (E2B, E4B) entries and older Qwen3 and Gemma 3 models remain available. based on your chip, memory and free disk, rede shows whether a model fits comfortably, tightly or not at all — and disables “laden” when disk space is short. new entries carry “neu” and “nicht lokal geprüft”; “lokal geprüft” only means that exact file loaded and ran, not a quality verdict. a GGUF file downloads only when you press “laden”. sizes are estimates, not a speed promise.",
+            p: "the catalog runs from small to large models: new are Gemma 4 12B and Qwen3.8 27B (both Q4_0), while smaller Qwen3.5 and Gemma 4 (E2B, E4B) entries and older Qwen3 and Gemma 3 models remain available. based on your chip, memory and free disk, rede shows whether a model fits comfortably, tightly or not at all — and disables “laden” when disk space is short. new entries carry “neu” and “nicht lokal geprüft”; “lädt und läuft” only means that exact file loaded and ran, not a quality verdict. a GGUF file downloads only when you press “laden”. sizes are estimates, not a speed promise.",
           },
           {
             h: "why no model recommendation",
-            p: "rede currently recommends no local model. a model fitting in memory or loading says nothing about how well it rewrites. in our small german rewrite tests the candidates we tried didn't reliably keep every given fact, so none is highlighted, and we don't publish pass counts as a quality measure. the other new entries haven't been tested for rewrite quality at all. try a model on your own text before relying on it. if you already use a Gemma 4 E4B Q4_K_M file, it stays valid; the publisher withdrew that quantization, so we don't offer it anew.",
+            p: "rede currently recommends no local model. a model fitting in memory or loading says nothing about how well it rewrites. in our small german rewrite tests the candidates we tried didn't reliably keep every given fact, so none is highlighted. where rede has checked an exact file itself, the window shows that check as a neutral count next to the file — not a quality measure or a ranking. the other new entries haven't been tested for rewrite quality at all. try a model on your own text before relying on it. if you already use a Gemma 4 E4B Q4_K_M file, it stays valid; the publisher withdrew that quantization, so we don't offer it anew.",
           },
           {
             h: "context window",
@@ -775,7 +775,7 @@ const en = {
           },
           {
             h: "all in one place",
-            p: "the “local models” window manages Whisper models, rewrite models and embedding together: load, reload, delete — identical per model type. you manage Apple Speech and Moonshine in the “lokale spracherkennung” card. rede runs on Apple silicon and Intel; the optional Metal acceleration for local models is Apple silicon only, and we make no statement about speed on Intel.",
+            p: "the “modelle” window manages Whisper models and rewrite models together: load, re-check, delete — every row is built the same way. deleting removes Whisper and GGUF files at once and for good; only Moonshine files go to the trash. the embedding model for semantic writing memory is managed in the “gedächtnis & privatsphäre” window. you manage Apple Speech and Moonshine in the “lokale spracherkennung” card. rede runs on Apple silicon and Intel; the optional Metal acceleration for local models is Apple silicon only, and we make no statement about speed on Intel.",
           },
         ],
       },
@@ -818,7 +818,7 @@ const en = {
         },
         {
           h: "updates and model downloads",
-          p: "once a day, and on request, rede checks GitHub for updates. the https request to the release feed names the app and its version — no system profile, no identifiers, no content. by default Sparkle downloads a found update (the signed archive from the GitHub releases) in the background and installs it when the app quits, without interrupting a running dictation. archives are checked against a pinned EdDSA key before extraction. you can switch both off under settings → system → updates; choices you've already made are kept. models and the catalog list are fetched directly from Hugging Face when you ask for them; the Moonshine files come from download.moonshine.ai when you press “laden” (every file is checked against a stored checksum), and macOS installs the german speech data for Apple Speech from Apple when you press “vorbereiten”. these requests also happen in secure local mode; as with any web request, GitHub, Hugging Face and Moonshine technically see connection data such as your ip address.",
+          p: "once a day, and on request, rede checks GitHub for updates. the https request to the release feed names the app and its version — no system profile, no identifiers, no content. by default Sparkle downloads a found update (the signed archive from the GitHub releases) in the background and installs it when the app quits, without interrupting a running dictation. archives are checked against a pinned EdDSA key before extraction. you can switch both off in the app tab, under updates; choices you've already made are kept. models and the catalog list are fetched directly from Hugging Face when you ask for them; the Moonshine files come from download.moonshine.ai when you press “laden” (every file is checked against a stored checksum), and macOS installs the german speech data for Apple Speech from Apple when you press “vorbereiten”. these requests also happen in secure local mode; as with any web request, GitHub, Hugging Face and Moonshine technically see connection data such as your ip address.",
         },
         {
           h: "this website",

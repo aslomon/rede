@@ -31,7 +31,7 @@ struct ModeCardView: View {
   private var isLocalProcessing: Bool { processingPath == .local }
   var effectiveBackend: RewriteBackend { appState.resolvedRewriteBackend(for: config) }
 
-  /// Mirrors `ModeConfig.isAdvancedNonDefault` for the live config — drives the "angepasst" dot.
+  /// Mirrors `ModeConfig.isAdvancedNonDefault` for the live config — drives the „eigene anweisung“ dot.
   private var isAdvancedNonDefault: Bool { config.isAdvancedNonDefault }
 
   /// The slots that run a rewrite step — only these expose the Memory-context toggle.
@@ -46,6 +46,13 @@ struct ModeCardView: View {
 
   var supportsAutomaticFieldContext: Bool {
     type == .textImprover || type == .dampfAblassen
+  }
+
+  /// Effective state, not the stored flag alone: the mode reads field text only while its switch is
+  /// on AND accessibility is granted.
+  private var readsFieldText: Bool {
+    supportsAutomaticFieldContext && config.rewrite.useAutomaticFieldContext
+      && appState.accessibilityPermissionGranted
   }
 
   var canEditMode: Bool {
@@ -93,7 +100,7 @@ struct ModeCardView: View {
     }
     .onChange(of: appState.hasActiveRewriteEngine) { _, hasEngine in
       if isRewriteMode && !hasEngine {
-        withAnimation(.easeInOut(duration: 0.16)) { showEditor = false }
+        withRedeAnimation(.easeInOut(duration: 0.16)) { showEditor = false }
       }
     }
   }
@@ -135,7 +142,12 @@ struct ModeCardView: View {
           RedeStatusPill(state: .online, label: "freitext")
         }
         if isAdvancedNonDefault {
-          RedeStatusPill(state: .warning, label: "angepasst")
+          // A custom prompt is a choice, not a problem: neutral, never the warning semantic.
+          RedeStatusPill(state: .muted, label: "eigene anweisung")
+        }
+        if readsFieldText {
+          EffectiveStateChip(icon: "text.cursor", label: "feldtext")
+            .help("liest den text im aktuellen feld — \(MemoryPrivacyCopy.fieldTextModeLine(processingPath))")
         }
         Spacer(minLength: 0)
       }
@@ -159,7 +171,7 @@ struct ModeCardView: View {
     }
     if !canEditMode {
       return isLocalProcessing
-        ? "erst lokales LLM laden, dann modus bearbeiten."
+        ? "erst ein lokales sprachmodell laden, dann modus bearbeiten."
         : "erst OpenAI-Key verbinden, dann modus bearbeiten."
     }
     if type == .emojiText {
@@ -199,7 +211,7 @@ struct ModeCardView: View {
       }
 
       Button {
-        withAnimation(.easeInOut(duration: 0.16)) { showEditor = false }
+        withRedeAnimation(.easeInOut(duration: 0.16)) { showEditor = false }
       } label: {
         Label("fertig", systemImage: "checkmark")
       }
@@ -217,7 +229,7 @@ struct ModeCardView: View {
       .buttonStyle(PopoverIconButtonStyle(.quiet))
       .disabled(!appState.canMoveMode(id: modeID, offset: -1))
       .help("nach oben")
-      .accessibilityLabel("Modus nach oben verschieben")
+      .accessibilityLabel("\(appState.displayName(for: config)) nach oben verschieben")
 
       Button {
         appState.moveMode(id: modeID, offset: 1)
@@ -227,7 +239,7 @@ struct ModeCardView: View {
       .buttonStyle(PopoverIconButtonStyle(.quiet))
       .disabled(!appState.canMoveMode(id: modeID, offset: 1))
       .help("nach unten")
-      .accessibilityLabel("Modus nach unten verschieben")
+      .accessibilityLabel("\(appState.displayName(for: config)) nach unten verschieben")
     }
   }
 
@@ -247,7 +259,7 @@ struct ModeCardView: View {
     } label: {
       advancedToggleLabel
     }
-    .animation(.easeInOut(duration: 0.15), value: showAdvanced)
+    .redeAnimation(.easeInOut(duration: 0.15), value: showAdvanced)
   }
 
   private var advancedToggleLabel: some View {
@@ -255,12 +267,13 @@ struct ModeCardView: View {
       Text("erweitert")
         .font(.system(size: 11, weight: .medium))
         .foregroundStyle(.secondary)
-      // "angepasst" indicator dot enlarged to 7x7 for better visibility (spec change 13)
+      // „eigene anweisung“ indicator dot enlarged to 7x7 for better visibility (spec change 13)
       if !showAdvanced && isAdvancedNonDefault {
         Circle()
           .fill(Color.orange)
           .frame(width: 7, height: 7)
-          .help("angepasst")
+          .help("eigene anweisung")
+          .accessibilityLabel("eigene anweisung gesetzt")
       }
     }
   }
@@ -336,6 +349,7 @@ struct ModeCardView: View {
       Image(systemName: type.icon)
         .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(type.accentColorValue)
+        .accessibilityHidden(true)
       Text(appState.displayName(for: config))
         .font(.system(size: 12.5, weight: .semibold))
         .foregroundStyle(.primary)
@@ -345,7 +359,7 @@ struct ModeCardView: View {
       // Pencil opens editor; checkmark closes it. Pencil only activates when not already editing (spec change 7)
       Button {
         guard canEditMode else { return }
-        withAnimation(.easeInOut(duration: 0.16)) {
+        withRedeAnimation(.easeInOut(duration: 0.16)) {
           if showEditor {
             showEditor = false
           } else {
@@ -360,13 +374,17 @@ struct ModeCardView: View {
       .help(
         canEditMode
           ? (showEditor ? "bearbeitung schließen" : "modus bearbeiten")
-          : (isLocalProcessing ? "erst lokales LLM laden" : "erst OpenAI-Key verbinden"))
-      .accessibilityLabel(canEditMode ? "Modus bearbeiten" : "Modus gesperrt")
+          : (isLocalProcessing ? "erst ein lokales sprachmodell laden" : "erst OpenAI-Key verbinden"))
+      .accessibilityLabel(
+        canEditMode
+          ? "\(appState.displayName(for: config)) \(showEditor ? "bearbeitung schließen" : "bearbeiten")"
+          : "\(appState.displayName(for: config)) gesperrt")
       Toggle("aktiv", isOn: bind(\.isEnabled))
         .toggleStyle(.switch)
         .controlSize(.mini)
         .labelsHidden()
         .disabled(!canEditMode)
+        .accessibilityLabel("\(appState.displayName(for: config)) aktiv")
     }
   }
 
@@ -379,7 +397,7 @@ struct ModeCardView: View {
       HStack(spacing: 3) {
         ForEach(Array(hotkey.labelParts.enumerated()), id: \.offset) { _, part in
           Text(part)
-            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+            .font(.system(size: 10, weight: .semibold, design: .monospaced))
             .foregroundStyle(.secondary)
             .padding(.horizontal, 5)
             .padding(.vertical, 2)
@@ -502,3 +520,31 @@ struct ModeCardView: View {
 // The redesigned, state-driven `LocalLLMModelPicker` lives in `LocalLLMModelPicker.swift`.
 // The advanced-section subviews (tone / prompt / context / reply / emoji / memory / footer)
 // live in `ModeCardAdvanced.swift`.
+
+// MARK: - Effective-state chip
+
+/// Quiet chip for a switch that is effectively ON — shown only when the stored flag and every
+/// permission it needs agree. Neutral colour: it states a fact, it is neither a warning nor praise.
+struct EffectiveStateChip: View {
+  let icon: String
+  let label: String
+
+  var body: some View {
+    HStack(spacing: 4) {
+      Image(systemName: icon)
+        .font(.system(size: 10, weight: .semibold))
+        .accessibilityHidden(true)
+      Text(label)
+        .font(.system(size: 10.5, weight: .medium))
+        .lineLimit(1)
+    }
+    .foregroundStyle(.secondary)
+    .padding(.horizontal, 7)
+    .padding(.vertical, 3)
+    .background(Color.secondary.opacity(0.10), in: Capsule(style: .continuous))
+    .overlay(
+      Capsule(style: .continuous).strokeBorder(Color.secondary.opacity(0.18), lineWidth: 0.5)
+    )
+    .accessibilityElement(children: .combine)
+  }
+}

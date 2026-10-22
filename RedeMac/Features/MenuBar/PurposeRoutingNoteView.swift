@@ -18,8 +18,8 @@ struct PurposeRoutingNoteView: View {
 extension PurposeRoutingNote {
   var copy: String {
     switch self {
-    case .detected(.email): return "als e-mail erkannt — umschreiben angepasst."
-    case .detected(.aiPrompt): return "als ki-prompt erkannt — umschreiben angepasst."
+    case .detected(.email): return "als e-mail erkannt — umschreiben darauf abgestimmt."
+    case .detected(.aiPrompt): return "als ki-prompt erkannt — umschreiben darauf abgestimmt."
     case .detected(.other), .noSpecialPurpose:
       return "kein besonderer zweck erkannt — wie gewohnt umgeschrieben."
     case .fellBack(.tooShort): return "zu kurz für automatik — wie gewohnt umgeschrieben."

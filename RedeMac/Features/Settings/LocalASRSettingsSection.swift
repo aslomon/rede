@@ -13,14 +13,21 @@ import SwiftUI
 struct LocalASRSettingsSection: View {
   @Bindable var appState: AppState
 
-  var body: some View {
+  /// The pure settings model for the current app state. Shared with the popover quick view and the
+  /// setup wizard so every surface reads the same engine state.
+  static func makeModel(_ appState: AppState) -> LocalASRSettingsModel {
     let manager = appState.localASRManager
-    let model = LocalASRSettingsModel(
+    return LocalASRSettingsModel(
       settings: appState.appSettings, readiness: manager.readiness, progress: manager.progress,
       language: appState.transcriptionSettings.language,
       microphoneAuthorized: MicrophonePermissionService.currentStatus.isGranted,
       installedWhisperName: appState.selectedLocalModelIsInstalled
         ? appState.selectedLocalModelDisplayName : nil)
+  }
+
+  var body: some View {
+    let manager = appState.localASRManager
+    let model = Self.makeModel(appState)
     LocalASRSettingsContent(
       model: model,
       // A running preparation clears the manager's error itself; hide a stale one meanwhile.

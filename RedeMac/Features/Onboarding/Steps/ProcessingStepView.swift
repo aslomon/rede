@@ -8,6 +8,12 @@ struct ProcessingStepView: View {
 
   private var isLocal: Bool { appState.appSettings.secureLocalModeEnabled }
 
+  /// Same lock as the shared `verarbeitung` card: reopening the wizard during a dictation must not
+  /// switch the route that run is using.
+  private var isLocked: Bool {
+    ProcessingPath.selectorIsLocked(during: appState.currentPhase)
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: OnboardingChrome.contentSpacing) {
       VStack(spacing: 10) {
@@ -16,10 +22,11 @@ struct ProcessingStepView: View {
           icon: "lock.shield.fill",
           accent: .green,
           pillState: .local,
-          title: "sicherer lokaler modus",
-          detail: "alles bleibt auf diesem Mac. kein server, keine cloud. lokale modelle nötig."
+          title: "lokal · sicher",
+          detail: LocalASRSettingsCopy.secureLocalProcessing(
+            usesWhisper: appState.appSettings.selectedLocalASR == nil)
         ) {
-          appState.appSettings.secureLocalModeEnabled = true
+          choose(local: true)
         }
 
         choiceCard(
@@ -27,12 +34,19 @@ struct ProcessingStepView: View {
           icon: "cloud",
           accent: .blue,
           pillState: .online,
-          title: "online (OpenAI)",
+          title: "online · OpenAI",
           detail:
             "schnell und stark. audio und text gehen an die OpenAI-API. eigener API-Key nötig."
         ) {
-          appState.appSettings.secureLocalModeEnabled = false
+          choose(local: false)
         }
+      }
+
+      if isLocked {
+        Text(ProcessingPath.selectorLockedHint)
+          .font(.system(size: 10.5))
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
       }
 
       if isLocal {
@@ -43,6 +57,12 @@ struct ProcessingStepView: View {
         }
       }
     }
+  }
+
+  /// The one writer of the route in this step; re-checks the lock at tap time, not only in the view.
+  private func choose(local: Bool) {
+    guard !ProcessingPath.selectorIsLocked(during: appState.currentPhase) else { return }
+    appState.appSettings.secureLocalModeEnabled = local
   }
 
   private func choiceCard(
@@ -60,12 +80,14 @@ struct ProcessingStepView: View {
           .font(.system(size: 14))
           .foregroundStyle(selected ? accent : .secondary)
           .frame(width: 18, height: 18)
+          .accessibilityHidden(true)
 
         VStack(alignment: .leading, spacing: 3) {
           HStack(spacing: 6) {
             Image(systemName: icon)
               .font(.system(size: 12, weight: .semibold))
               .foregroundStyle(accent)
+              .accessibilityHidden(true)
             Text(title)
               .font(.system(size: 12.5, weight: .semibold))
               .foregroundStyle(.primary)
@@ -104,17 +126,24 @@ struct ProcessingStepView: View {
       )
     }
     .buttonStyle(.plain)
+    .disabled(isLocked)
     .help(title)
+    .accessibilityLabel(title)
+    .accessibilityAddTraits(selected ? .isSelected : [])
   }
 
+  /// What comes next on the local path. Honest about the one thing that needs the internet: loading
+  /// a model, once, without any content.
   private var offlineAssurance: some View {
     HStack(alignment: .top, spacing: 8) {
-      Image(systemName: "checkmark.shield.fill")
+      Image(systemName: "info.circle")
         .font(.system(size: 12, weight: .semibold))
-        .foregroundStyle(.green)
+        .foregroundStyle(.secondary)
         .frame(width: 16, height: 16)
+        .accessibilityHidden(true)
       Text(
-        "offline aktiv: deine aufnahmen verlassen diesen Mac nicht. im nächsten schritt lädst du das lokale Whisper-Modell."
+        "im nächsten schritt wählst du die spracherkennung und lädst, was fehlt. das braucht "
+          + "einmalig internet, ohne deine inhalte."
       )
       .font(.system(size: 10.5))
       .foregroundStyle(.secondary)

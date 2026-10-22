@@ -15,7 +15,8 @@ struct QuickCopyGlyph: View {
   var body: some View {
     Image(systemName: copied ? "checkmark.circle.fill" : "doc.on.doc")
       .foregroundStyle(copied ? AnyShapeStyle(Color.green) : AnyShapeStyle(.foreground))
-      .animation(.easeInOut(duration: 0.15), value: copied)
+      .redeAnimation(.easeInOut(duration: 0.15), value: copied)
+      .accessibilityHidden(true)
   }
 }
 
@@ -56,4 +57,11 @@ struct ArchiveQuickCopyButton: View {
       copied = false
     }
   }
+}
+
+/// The ONE sentence for „the text is only on the clipboard“ — shared by the popover result, the
+/// floating copy card and the VoiceOver announcements so the three never drift apart.
+enum CopyOnlyCopy {
+  static let phrase = "liegt in der zwischenablage"
+  static let pasteHint = "mit ⌘V einfügen"
 }

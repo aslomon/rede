@@ -2,6 +2,14 @@
 
 Visuelle Sprache der Menüleisten-App **rede**. Neue UI muss sich hier einfügen.
 
+> **Document status (2026-10-22).** The section „D2 renewal contract“ at the end of this file is the
+> only active source for navigation, window names, model management and the memory/privacy hub.
+> Every older section below is a dated historical note from before that renewal and is **superseded**
+> wherever it names an old tab, window, view or control (Vokabular/Archiv/System tabs, „Lokale
+> Modelle“ and „Archiv“ windows, `LocalModelsView`, `ArchiveWindowView`, Memory in the vocabulary tab,
+> choosing models in the Modelle tab). Their visual rules (colours, type, spacing, glass) still apply.
+> Read old names through the glossary in the D2 section; do not follow an old placement instruction.
+
 ## Marke — „Voice-First / Electric"
 
 - Wortmarke: **rede**, immer klein geschrieben — auch am Satzanfang (wie „iPhone") — mit einem
@@ -16,8 +24,9 @@ Visuelle Sprache der Menüleisten-App **rede**. Neue UI muss sich hier einfügen
 - Typo-Charakter: **SF Rounded** für die gesamte Popover-/Window-UI (`.fontDesign(.rounded)` am
   Root) — jung, freundlich, ohne Font-Bundling. Monospace-Runs (Hotkeys, Pfade) setzen
   `.monospaced` explizit und bleiben unberührt. Gilt für ALLE Fenster-Roots: Popover
-  (`MenuBarView`), Onboarding (`OnboardingWizardView`), Archiv-Fenster (`ArchiveWindowView`),
-  Lokale Modelle (`LocalModelsView`).
+  (`MenuBarView`), Onboarding (`OnboardingWizardView`), Gedächtnis-&-Privatsphäre-Fenster
+  (`MemoryPrivacyHubView`), Modelle-Fenster (`ModelsHubView`). (Superseded names: `ArchiveWindowView`,
+  `LocalModelsView`.)
 - Icon-Motiv: weiße Sprechblase (Tail unten links) mit einer **Acid-Lime Voice-Waveform** auf
   Electric-Violet-Rundquadrat. Deterministisch aus `scripts/generate-icons.swift`.
 
@@ -25,7 +34,7 @@ Visuelle Sprache der Menüleisten-App **rede**. Neue UI muss sich hier einfügen
 
 - Ruhig, dicht, funktional. Deutschsprachige UI-Texte (du-Form, knapp).
 - Menüleisten-Popover, feste Breite **410pt** (vorher 340) — mehr Luft für die 5 Settings-Tabs + dichten Inhalt.
-- Settings-Tabs (segmented): **Modi · Modelle · Vokabular · Archiv · System**. Alles Wort- und Memory-bezogene lebt im **Vokabular**-Tab: ein zentraler Memory-Master, E-Mail Memory, Korrekturlernen und **Begriffe** (inkl. der **Ersetzungen** als Unterblock — sie sind für den Nutzer dieselbe Idee). **Archiv** = nur Verlauf/Statistik/Kontext.
+- Settings-Tabs (`RedeTabBar`): **modi · modelle · wörter · gedächtnis · app** — superseded on 2026-10-22 by the „D2 renewal contract“ at the end of this file (older sections below still say Vokabular / Archiv / System; read them with the glossary there). **wörter** = identity, begriffe and ersetzungen; memory, archive and mail live in the **gedächtnis & privatsphäre** hub.
 - Vokabular ist bewusst **klein gehalten**: die Begriffsliste (manuell + automatisch gelernt) ist auf **30** gedeckelt (`MemoryStore.injectionCap`/`maxConfirmed`), damit nicht hunderte Begriffe lernen und der Whisper-Prompt knapp bleibt. Gesprochene Satzzeichen gibt es nicht (entfernt).
 - Schwebende **Pille**: Kapsel-Glass (`PillGlassModifier`) für Aufnahme/Status; für erweiterte **Copy- und Varianten-Karten** ein eigener `CardGlassModifier` (abgerundetes Rechteck, 14pt-Radius, tieferer Schatten) statt Kapsel — sonst „eckiger Inhalt im Pillen-Loch".
 
@@ -148,15 +157,17 @@ hotkey-modus, aufnahmelänge, enrichment, verarbeitung online/lokal) — immer t
   nicht auslösen. Unterstützt Modifier-only, einzelne Taste, Modifier + Taste und mehrere Tasten.
   Konflikte erscheinen direkt unter dem betroffenen Modus und blockieren `Übernehmen`.
   Tastenkürzel bleiben monospaced, aber nicht dominant.
-- **Memory**: Im Vokabular-Tab ein zentraler Master-Schalter mit Status-Pill. Dieser aktiviert
-  Archiv, Vokabular-Memory und E-Mail Memory inklusive Modellvorbereitung; Korrekturlernen bleibt
+- **Memory** (Ort superseded: der Master sitzt jetzt im Facet `gedächtnis` des Fensters
+  `gedächtnis & privatsphäre`, nicht mehr im Vokabular-Tab): ein zentraler Master-Schalter mit
+  Status-Pill. Dieser schaltet Archiv, Vokabular-Memory und E-Mail Memory ein, inklusive
+  Modellvorbereitung (der einmalige Embedding-Download startet beim Einschalten); Korrekturlernen bleibt
   ein kleiner Unter-Schalter. Vokabular-Memory lernt konservativ automatisch: Namen/Fremdwörter nach
   zwei getrennten Vorkommen, Fachbegriffe nach drei; normale Alltagswörter werden über 200+
   deutsche, 200+ englische und app-spezifische Noise-Wörter gefiltert. In Modi gibt es nur einen
   per-mode Toggle `Memory nutzen`; E-Mail zeigt zusätzlich den 3er-Segmented Picker
   (`Wenig/Mittel/Viel`). Keine langen Memory-Erklärungen in der Moduskarte.
 - **Eigene Identität**: Onboarding fragt einmal nach dem eigenen Namen — direkt auf dem
-  Welcome-Schritt (die einzige Entscheidung dort). Derselbe Wert steht im Vokabular-Tab und wird
+  Welcome-Schritt (die einzige Entscheidung dort). Derselbe Wert steht im Tab wörter (früher Vokabular) und wird
   lokal als feste Schreibperspektive (`Ich schreibe als ...`) sowie als Spracherkennungs-Hinweis
   verwendet. Das ist kein E-Mail-Memory, sondern Basis-Kontext für alle Rewrite-Modi;
   E-Mail-Kontext kann damit Absender/Empfänger sauberer aus `Von`/`An` ableiten.
@@ -186,18 +197,20 @@ hotkey-modus, aufnahmelänge, enrichment, verarbeitung online/lokal) — immer t
   Info-Banner mit maximal zwei konkreten Hinweisen und CTA „modelle".
 - **OpenAI-Key-Hilfe**: Die Key-Karte erklärt knapp, dass ein ChatGPT-Abo nicht reicht, nennt die
   vier Schritte zur OpenAI Platform und verlinkt Platform, API-Key-Seite, Quickstart und Preise.
-- **Exklusive Modellpfade**: Im Modelle-Tab werden nur die Karten des aktiven Pfads gezeigt —
-  ausgeblendet, nie gedimmt oder deaktiviert, und ohne Ausnahme. Online zeigt `online-extras`,
-  OpenAI-Key und Modell-Angebot; lokal zeigt `lokale spracherkennung`, Whisper + lokales
-  Sprachmodell. Siehe „Strict processing path“ unten.
-- **Einheitliche Modellverwaltung**: Das „Lokale Modelle"-Fenster (`LocalModelsView`) verwaltet alle
-  drei lokalen Modelltypen an einem Ort — Transkription (Whisper, `WhisperModelsSection`),
-  Umschreiben (llama.cpp/GGUF) und Embedding. Jede Modellzeile folgt demselben Muster: grün/blau-Badge +
-  Name + Größe links, rechts Aktion(en) — `Nutzen`, `arrow.clockwise`-Icon-Button für
-  „Neu laden" und `DeleteModelButton` (Papierkorb mit Bestätigung). `DeleteModelButton` ist
-  Closure-basiert und für alle Modelltypen identisch. Reihen liegen auf `.tokenCard(cornerRadius: 8)`
-  (die app-weite Listen-Reihen-Fläche), je Engine eine `SectionLabel`-Gruppe. Embedding-Modelle zeigen nie „Nutzen" (das setzt nur das
-  Sprachmodell). Jeder Modelltyp muss löschbar und neu ladbar sein.
+- **Exklusive Modellpfade**: Es werden nur die Karten des aktiven Pfads gezeigt (Fenster
+  `rede modelle`; der Modelle-Tab zeigt dazu nur Statuszeilen) — ausgeblendet, nie gedimmt oder
+  deaktiviert, und ohne Ausnahme. Online zeigt `online-extras`, OpenAI-Key und Modell-Angebot; lokal
+  zeigt `lokale spracherkennung`, Whisper + lokales Sprachmodell. Siehe „Strict processing path“
+  unten.
+- **Einheitliche Modellverwaltung** (Fenstername und Modelle-Tab superseded — gültig ist „Models hub“
+  im D2-Abschnitt): `ModelsHubView` verwaltet Whisper, Umschreiben (llama.cpp/GGUF) und die lokalen
+  Spracherkennungs-Engines; das Embedding-Modell liegt im Facet `gedächtnis`. Jede Modellzeile ist eine
+  `ModelManagementRow` mit `nutzen`, einem Re-Check-Button und `DeleteModelButton` (Mülleimer mit
+  Bestätigung). `DeleteModelButton` ist Closure-basiert und für alle Modelltypen identisch; seine
+  Bestätigung nennt, was wirklich passiert: Whisper-, GGUF- und Embedding-Dateien werden endgültig
+  gelöscht (nicht in den Papierkorb), nur Moonshine-Dateien gehen in den Papierkorb. Reihen liegen auf
+  `.tokenCard(cornerRadius: 8)`. Embedding-Modelle zeigen nie „nutzen“ (das setzt nur das
+  Sprachmodell). Jeder Modelltyp muss löschbar und neu prüfbar bzw. neu ladbar sein.
 - **Offline-/Lokal-Hinweis**: orange Info-Banner-Muster wie `accessibilityHintBanner`.
 - **Letzte Diktate im Popover**: unter den Glass-Workflow-Reihen sitzt eine bewusst ruhigere
   Sektion „letzte diktate" (max 3, `clock.arrow.circlepath`) — flache `.tokenCard`-Reihen statt
@@ -339,15 +352,15 @@ No new visual language: `SettingsSection`, `ModelSelectRow`, `RedeStatusPill`, `
 (`LocalASRSettingsModel`, `LocalASRSettingsCopy`); views only render. New icon:
 `waveform.and.mic` (local speech recognition).
 
-- **Card „lokale spracherkennung“** (local speech recognition; Modelle tab) exists ONLY in the
+- **Card „lokale spracherkennung“** (local speech recognition; lives in the `rede modelle` window,
+  the Modelle tab only shows its status row) exists ONLY in the
   local processing path „lokal · sicher“, above the Whisper card. Under „online · OpenAI“ it is
   hidden together with the Whisper and language-model cards: online means every transcription and
   live text runs through OpenAI, so no local recognition is offered. The engine choice and the
   local-live switch stay stored while it is hidden and apply again once the local path is chosen.
-  The card has no link of its own; the Whisper card (and the language-model card) link to the
-  „Lokale Modelle“ (local models) window (Whisper, language models, embedding) as „weitere modelle“
-  (more models), never „alle“ (all), because the new engines are missing there. Header pill =
-  state of the selected engine.
+  Header pill = state of the selected engine. (Superseded: the old „weitere modelle“ link from the
+  Whisper card to a separate „Lokale Modelle“ window is gone; the engines now live in the same
+  `rede modelle` window as Whisper and the language models.)
 - **Data-flow caption** under „verarbeitung“ (processing) in „lokal · sicher“ (local · secure):
   content stays on the Mac; only the update check and model downloads the user starts themselves
   need the internet, both without content (no longer „nur die Update-Prüfung“, only the update
@@ -379,13 +392,14 @@ No new visual language: `SettingsSection`, `ModelSelectRow`, `RedeStatusPill`, `
   completely finished, not correctly recognised. Never „beste Qualität“ (best quality), never
   accuracy figures, never a cloud fallback. Fallback notice calm (`arrow.triangle.branch`,
   dismissible by click), errors red and sober.
-- Open: the „Lokale Modelle“ (local models) window does not show these engines yet; management
-  lives in the Modelle (models) tab.
+- Resolved: the `rede modelle` window shows these engines (`LocalASRSettingsSection`, Apple Speech and
+  Moonshine) under „lokal · sicher“; the Modelle tab only shows a status row and opens the window.
 
 ## Apple Mail & permanent mail history (additive)
 
-No new visual language: three `SettingsSection` cards in the Vokabular tab, directly under the
-Memory card (`MailMemorySettingsSection`), with flat `.tokenCard` / `.tintBanner` rows inside.
+No new visual language: three `SettingsSection` cards (placement superseded: they now sit in the
+`gedächtnis` facet of the `gedächtnis & privatsphäre` window, not in the Vokabular tab), directly
+under the Memory card (`MailMemorySettingsSection`), with flat `.tokenCard` / `.tintBanner` rows inside.
 Decisions live in `Features/Shared/Controls/` (`MailMemorySettingsModel`, `MailMemorySettingsCopy`,
 `MailConnectorSettingsController`, `MailMemoryManagementModel`); the views only render them.
 
@@ -558,24 +572,26 @@ Chips (RecognizeChip) **innerhalb GroupBox** nutzen `ChipBackgroundModifier` aus
 - Lange Erklärungen: ausschließlich hinter `InfoDisclosure`. Kein dauerhafter Erklärungstext.
 - `setupNudgeBanner`: nur auf Tab 0 (Modi), nicht tabs-übergreifend.
 - `workflowHeader`: Modus-Name auf `.semibold` 13pt, Akzentfarbe auf Icon.
-- **Modelle-Tab = flache Kartenliste, ein Pfad**: verarbeitung → entweder (online) online-extras →
+- **Modelle-Tab = flache Kartenliste, ein Pfad** (superseded: die Kartenliste lebt im Fenster
+  `rede modelle`; der Tab ist eine Schnellansicht aus Statuszeilen): verarbeitung → entweder (online) online-extras →
   OpenAI API Key → Modell-Angebot oder (lokal) lokale spracherkennung → lokale transkription
   (Whisper) → lokales sprachmodell. Status-Pills sitzen in den Karten-Headern; Karten des anderen
   Pfads fehlen ganz — nie gedimmt, nie deaktiviert (`ProcessingPath.modelsCards`). Keine
   Band-Zwischenüberschriften mehr.
-- **Installierte Modelle sind direkt wählbar**: Bereits geladene Modelle (Whisper UND GGUF)
-  erscheinen im Modelle-Tab als `ModelSelectRow`-Reihen (grüner Check + „aktiv"-Pille bzw.
-  „nutzen"-Button) — kein Fenster-Umweg fürs Aktivieren. Downloads liegen hinter einem leisen
-  „weiteres modell laden …"-Button (eigener Download-Picker, getrennt von der aktiven Auswahl);
-  Laden eines Modells aktiviert es. **Adoption-Regel**: zeigt die persistierte Auswahl auf nichts
+- **Installierte Modelle sind direkt wählbar** (Ort superseded: im Fenster `rede modelle` als
+  `ModelManagementRow`, nicht im Modelle-Tab — dort gibt es keinen lokalen Chooser, nur Statuszeilen
+  mit Sprung ins Fenster; „aktivieren“ heißt jetzt `nutzen`). **Adoption-Regel**: zeigt die persistierte Auswahl auf nichts
   Installiertes, während andere Modelle auf der Platte liegen, übernimmt
   `AppState.adoptInstalledLocalModelsIfNeeded()` das erste installierte (für beide Engines; bei
   Whisper nicht während eines laufenden Downloads).
-- **Archiv-Tab**: eine `SettingsSection`-Karte mit Status-Pille (aus · aktiv · N einträge) im
+- **Archiv-Tab und Archiv-Fenster** (superseded: das Fenster heißt `rede gedächtnis & privatsphäre`
+  mit den Facetten übersicht · verlauf · gedächtnis · protokolle, siehe D2-Abschnitt; die folgenden
+  zwei Punkte sind nur historisch): eine `SettingsSection`-Karte mit Status-Pille (aus · aktiv · N einträge) im
   Header. Die Fußzeile trägt „archiv-fenster öffnen …" (`.secondary`) links und den geteilten
   `DestructiveClearButton` rechts (deaktiviert statt versteckt, wenn nichts zu löschen ist) — keine
   inline nachgebaute Bestätigung.
-- **Archiv-Fenster** (`ArchiveWindowView`): gleiches Gerüst wie das Modelle-Fenster — eine
+- **Archiv-Fenster** (historisch, `ArchiveWindowView` entfällt; gültig ist der Hub im D2-Abschnitt):
+  gleiches Gerüst wie das Modelle-Fenster — eine
   `ScrollView` mit `VStack(spacing: 20)`, Header (BrandMark + Titel + einzeilige Subline) als
   erstes Kind, dann die `RedeTabBar` mit den vier Facetten (verlauf · diktate · kontext ·
   verbesserungen, Zähler-Badge auf verbesserungen), `.fontDesign(.rounded)`, min 540×580 (wie
@@ -671,3 +687,171 @@ automatic adoption, saved selections, provider isolation, or the meaning of veri
 The two added artifacts remain unverified in the app; no quality or speed winner is claimed.
 The curated online rewrite menu contains GPT-6 Luna and GPT-6.1 Sol; old stored IDs remain selectable.
 No new visual tokens, layout, controls, or navigation are introduced.
+
+## D2 renewal contract — 2026-10-22
+
+Owner-authorised renewal of the whole app UI after the 2026-10-20 audit (IDs A1–F1). It keeps the
+brand (violet `#6E56F8`, lime on dark only, SF Rounded, mode accents, glass on floating chrome only)
+and every stored choice. Where it conflicts with an older section above, THIS section wins; the
+docs pass reconciles the older text.
+
+### Navigation and names (B1, B2, B4)
+
+- **Popover** (410pt): five `RedeTabBar` tabs, tags 0–4 unchanged: **modi · modelle · wörter ·
+  gedächtnis · app** (were modi · modelle · vokabular · archiv · system). Icons: `rectangle.stack`,
+  `shippingbox`, `character.book.closed`, `brain`, `gearshape`. ⌘1–⌘5 select a tab.
+- **modi** opens with the card `aufnahme & tastenkürzel` (hold/toggle, length, pauses, sounds), then
+  the mode cards. Hotkeys are edited where they are shown (the mode cards); the read-only hotkey
+  table of the old system tab is gone. **app** = accessibility → installation & start → einrichtung →
+  updates → über & lizenzen → sauber entfernen: maintenance only, no dictation behaviour.
+- **Start page** gains a quick strip under the header: the `verarbeitung` selector (same binding and
+  lock as the hub, `ProcessingPathPicker`) and two launchers, `modelle` and `gedächtnis`, each with a
+  status pill. The model pill is `unvollständig` (warning) as soon as any enabled mode misses a key
+  or model, otherwise `online bereit` / `lokal bereit`.
+- **modelle** (popover) is a quick view: processing selector, one status row per path card, the
+  button `modelle öffnen`. Heavy management lives in the hub window. The OpenAI key entry lives in the
+  hub (a transient popover is the wrong place to type a secret).
+- **wörter**: identity, begriffe, ersetzungen, plus one status row `gedächtnis: an/aus · öffnen`.
+- **gedächtnis** (popover) is a quick view: status pills for verlauf, memory and mail, and the buttons
+  `gedächtnis & privatsphäre öffnen` and `verlauf öffnen`.
+- **Per-tab scroll identity.** Every tab body is its own `ScrollView` carrying `.id(tab)`, so a tab
+  switch never inherits another tab's offset. Programmatic jumps use `ScrollViewReader.scrollTo(_:anchor:)`
+  / `scrollPosition(id:anchor:)`. The macOS 15 `ScrollPosition` type is not used (target is macOS 14).
+- **Two hub windows**, one shared size contract `HubWindow` (default 600×700, minimum 540×580, set
+  once on the `NSWindow`; no SwiftUI `.frame(min…)` duplicate): `rede modelle` and
+  `rede gedächtnis & privatsphäre`. The same words are used in the window title, the heading, the
+  buttons that open it and the accessibility labels. The hub root is a vertical `ScrollView`; the
+  memory hub has one `ScrollView` per facet (`.id(facet)`), reached through a `RedeTabBar`.
+- **Glossary** (one noun per concept): `verlauf` = stored dictations; `feldtext` = text read from the
+  focused field for a mode; `app-protokoll` = the log of apps you dictated into; `lernen` = learning
+  from corrections and terms; `modelle` = the model window; `nutzen` = the one verb for making an
+  installed model active; `nicht nutzen` = clearing the active choice; `eigene anweisung` = a mode with a
+  custom prompt. Retired in UI copy: `fensterkontext`, `kontext · wo du diktierst`, `aktivieren` /
+  `deaktivieren` (for models and Memory), `transkriptions-archiv`, `lokale modelle` (as window name),
+  `angepasst` (as a pill), `korrekturlernen`.
+
+### Shared primitives introduced by the renewal
+
+`ModelManagementRow` (one row for every model type), `NeutralEvidencePill` (outlined, never green),
+`QuickStatusRow` (icon · title · optional detail · pill · optional jump, flat `.tokenCard`),
+`CollapsibleGroup` (collapsed group of controls; `InfoDisclosure` stays for text), `HubHeader`/`HubWindow`
+(shared hub chrome and size), `ProcessingPathPicker`/`ProcessingPathCard`, `EffectiveStateChip`,
+`CopyOnlyCopy` (the one copy-only sentence) and `Motion.swift`. Pure logic and copy live in
+`LocalModelCatalogPresentation`, `HuggingFaceFeedPresentation`, `MemoryPrivacyCopy`,
+`ModelsStatusPills` and `LlamaCppModelPresentationMetadata` (presentation-only metadata).
+
+### Models hub (A1–A6, E4)
+
+- **Path-exclusive.** The hub renders `ProcessingPath.modelsCards` after the shared `verarbeitung`
+  card: online shows online-extras, the OpenAI key and the model offer; local shows local speech
+  recognition (engine rows incl. Apple Speech and Moonshine), Whisper and the language model, then
+  `dieser Mac`. Hidden, never dimmed. No local model chooser appears under online.
+- **Embedding is not part of the provider choice.** It is auxiliary local Memory behaviour (semantic
+  e-mail memory) and is managed in the `gedächtnis` facet of the memory hub. The one-time download is
+  disclosed in the Memory master caption and starts from an explicit action: the `laden` in the
+  embedding row, or switching the Memory master on (`isUnifiedMemoryEnabled` →
+  `prepareSemanticEmailMemory`) when the model is missing. Its default and behaviour are unchanged.
+- **One row for every model type** (`ModelManagementRow`: Whisper, GGUF, embedding). The leading green
+  check means *active* only; an installed but unused model reads as text (`geladen · 7,2 GB`). The verb
+  is `nutzen`; clearing it is `nicht nutzen` (same action as the old „deaktivieren“). Every type has
+  delete (icon with confirmation) and a re-check. The re-check differs by type and says so: GGUF and
+  embedding rows have `neu prüfen`, a disk re-read that downloads nothing; Whisper keeps its existing
+  destructive `neu laden (entfernt und lädt frisch)`, which removes the files and downloads fresh.
+  The delete confirmation states the real effect without changing it: Whisper, GGUF and embedding
+  files are deleted at once (no Trash, space freed immediately); only Moonshine files go to the Trash
+  and free space when it is emptied. `nutzen` for Whisper always goes through `LocalASRSettingsModel.choosingWhisperModel`, so
+  the hub, the quick tab and the wizard store identical settings.
+- **Facts, not blurbs.** A row shows `family · generation · params · quant · size · license` plus the
+  catalog date. The marketing `blurb` is not rendered and no quality adjective appears.
+- **Dates mean what they say.** Only the catalog metadata date is shown (`katalogstand`): 2026-10-22
+  for the two entries added in the October refresh, 2026-10-19 for the earlier current entries and
+  `unbekannt` for legacy rows. It is not an „added on“ or release date.
+- **Grouping ignores `qualityRank`.** Groups: installed (never inside a disclosure) → current
+  generation (`LlamaCppModelCatalog.displayOrdered`) → older generations (collapsed) → too large for
+  this Mac (collapsed). Installed models keep their stored order and stay deletable; adoption is not
+  touched.
+- **Fit line** on every available row: `passt gut / knapp / zu groß für deine N GB · ~X GB RAM
+  (geschätzt)`. A disabled `laden` always states why (`braucht X GB frei`). The token budget
+  (`eingabelänge in tokens`) shows only where a per-artifact value already exists, marked
+  `gemessen` or `geschätzt`; otherwise nothing is shown.
+- **Evidence is neutral.** File verification, rewrite cases and recommendation are three separate
+  statements. Verification is an outlined neutral pill (`lädt und läuft · llama.cpp b9360 · 19.10.2026 ·
+  kein qualitätsurteil`), never green. The build and date are historical evidence for that artifact, not
+  a minimum supported runtime. Rewrite cases are a separate neutral line (`7 von 8 synthetischen fällen
+  bestanden · … · nicht als empfehlung übernommen`) and are never hidden or rounded up. The recommendation card renders only with a
+  non-nil basis string; without accepted evidence it is absent.
+- **A4 exception (owner, recorded).** Automatic adoption and the durable meaning of clearing a choice
+  are unchanged: `adoptInstalledLocalModelsIfNeeded()` still runs only on the models quick tab and may
+  pick the first installed model again. The row says so behind an `InfoDisclosure`. No selection
+  migration and no new setting.
+- **Hugging Face feed.** The UI renders the typed feed state (offline, HTTP error with status,
+  unreadable response, transport, empty, list) with a retry, labelled `nur ggml-org · Q4_K_M / Q4_0 ·
+  begrenzte stichprobe` and `zuletzt geprüft …`. `HuggingFaceFeedSnapshot.init(manager:visibleModelCount:)`
+  is the single adapter to the manager's non-persisted `huggingFaceLastChecked` / `LastSucceeded` /
+  `Failure` (`HuggingFaceModelService.FetchError`). A successful empty answer reads as the catalog's
+  answer, distinct from offline or an error. After a failed check the rows of the last success stay,
+  with `gezeigte modelle von …` showing their age. The only date shown is when rede asked or last got
+  an answer — never an upstream release date. No state reads „leer oder nicht erreichbar“ any more;
+  the `unknown` state means only „not asked yet / cancelled“.
+
+### Memory and privacy hub (B3, C2, C3)
+
+- Facets (`RedeTabBar`): **übersicht · verlauf · gedächtnis · protokolle**. `übersicht` is the consent
+  summary: one row each for verlauf, memory, mail, feldtext (per mode) and protokolle with state, where
+  the content goes on the active path, and a jump button. `verlauf` holds the entries with the stats
+  collapsed on top. `gedächtnis` holds the memory master, the Apple Mail cards (moved verbatim,
+  `MailConnectorSettingsController.userSet` stays the only writer), the learning switch and the
+  embedding model. `protokolle` renders `PasteContextSection` and `ImprovementSection`, both with their
+  clear action and scope copy.
+- **Dependencies are visible at the switch.** The archive switch carries the permanent line
+  `aus pausiert: lernen, gedächtnis-vorschläge`; the learning switch shows `braucht verlauf` when it is
+  inert; the memory master caption itemises what it covers (verlauf 90 tage nur text, wörter lernen,
+  schreibbeispiele 30 tage/300, mail-gedächtnis plus a one-time ~146 MB model download without
+  content). Switching the master off never erases the archive. While the verlauf is off the master's
+  flags may stay on but are inert: the status pill then reads `pausiert` (muted) instead of `bereit` or
+  e-mail counts. That is presentation only; no stored flag changes.
+- **Data-flow honesty.** The old `nichts verlässt deinen Mac` is removed from the archive header.
+  `neu umschreiben` states that it runs the active provider on the stored text. Local storage does not
+  imply that retrieved context stays local during an online rewrite.
+- **Clear actions** use `DestructiveClearButton` with scope copy. The verlauf dialog names what stays
+  (protokolle, gelernte begriffe, schreibbeispiele, Mail). Deleting a single verlauf entry asks for confirmation.
+
+### Consent at the control (C1)
+
+- The accessibility card and the permissions step state that the permission also lets rede read the
+  field text when a mode uses `feldtext einbeziehen`. The per-mode switch is named `feldtext
+  einbeziehen` and shows its destination per path (stays on this Mac / goes to OpenAI).
+- A rewrite card shows the chip `feldtext` (`text.cursor`) only when the flag is on AND accessibility is
+  granted (effective state). The mode `memory nutzen` switch renders effective-off and disabled with
+  the reason when the global gate is off; the stored value is untouched.
+- **C1 exception (owner, recorded).** The field-text default is unchanged and its privacy-gate test is
+  waived; the window title of the app-protokoll stays shown (C3 exception), pending an owner decision.
+
+### Setup parity (F1)
+
+- The local models step reuses the engine rows of local speech recognition; `canAdvance(.models)` and
+  the recap use the engine-aware readiness (`localTranscriptionReady`), so a local wizard completes with
+  Apple Speech and no Whisper. The recap derives per-mode rows from `AppStateReadiness`. CTAs read
+  `weiter`. Online copy says `OpenAI-Transkription`, never Whisper. Step accents use `RedeBrand.violet`
+  (no `.indigo`).
+
+### Status, action colour, motion, accessibility (D1, D2, E1–E3)
+
+- **Status.** The footer pill is `läuft` only when readiness has no issues, otherwise `.warning
+  „eingeschränkt“`; the gear dot shows orange (rights) before blue (update) and its help names both.
+  `eigene anweisung` is a `.muted` pill, not a warning. One copy-only phrase everywhere:
+  `liegt in der zwischenablage`. The pill posts a VoiceOver announcement on error, copy-only and
+  variant appearance and keeps the last error as one 10.5pt line in the activity status.
+- **Primary action colour (E3).** Primary actions, `.tint`, switches and segmented values use
+  `RedeBrand.violet` in the popover, hubs and wizard; mode accents and status colours are unchanged.
+  Reverting to the system accent is a one-line change in `PopoverActionButtonStyle`/`.tint`.
+- **Motion.** Non-essential animation goes through `Motion.swift` (`redeAnimation(_:value:)`,
+  `withRedeAnimation`), which honours Reduce Motion. The live waveform meter is essential and exempt.
+- **Accessibility and type floors.** No text below 10pt (pill text 10.5pt, tab labels 10.5pt with
+  scale ≥ 0.9); icon and chip-remove hit areas are at least 24×24pt via frame and `contentShape`;
+  icon-only buttons have explicit labels, decorative symbols are hidden, `InfoDisclosure` exposes
+  `offen`/`zu`, mode toggles read `<modusname> aktiv`.
+- **Exceptions (recorded).** D1: choosing a variant by keyboard needs a key panel that would take focus
+  from the paste target — an owner decision. E1: VoiceOver speech is unmeasured. E2: contrast and dark
+  mode are judged visually in previews only, not by instrument. A6: no token budget where no per-artifact
+  value exists.

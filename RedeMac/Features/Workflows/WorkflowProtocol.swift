@@ -300,8 +300,8 @@ struct AppSettings: Codable, Sendable {
   /// after a rebuild changed the CDHash), macOS may still show rede enabled while not
   /// recognizing it. Persisted so the hint survives relaunches.
   var hadAccessibilityGrant: Bool = false
-  /// On-device dictation dictionary: deterministic literal replacements + spoken-punctuation
-  /// mapping applied to the cleaned transcript BEFORE rewrite/paste. Default empty (no-op).
+  /// On-device dictation dictionary: deterministic literal replacements applied to the cleaned
+  /// transcript BEFORE rewrite/paste. Default empty (no-op).
   var dictationDictionary: DictationDictionary = DictationDictionary()
   /// On-device fuzzy correction of the user's KNOWN terms (Eigennamen + confirmed Memory terms):
   /// snaps a CLEAR near-miss spelling (e.g. "Rinert" → "Rinnert") to its canonical form. Default

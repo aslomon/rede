@@ -41,7 +41,7 @@ enum LocalASRSettingsCopy {
       + "wert bleibt erhalten. live-text lokal schickt nie etwas an OpenAI.",
   ]
 
-  /// The link on the Whisper card goes to the "lokale modelle" window (Whisper, text models,
+  /// The link on the Whisper card goes to the `modelle` hub window (Whisper, text models,
   /// embedding). It does not list Apple Speech or Moonshine, so it must not say "alle".
   static let moreModels = "weitere modelle"
 

@@ -1,41 +1,88 @@
 import SwiftUI
 
-/// Whisper (WhisperKit) transcription models inside the unified "Lokale Modelle" window. Uses the
-/// shared installed-row pattern so all local model types are loaded, activated, re-downloaded and
-/// deleted the same way. Disk-truth state comes from `LocalTranscriptionService`; mutations route
-/// through `AppState`. Everything stays on the device.
+/// Whisper (WhisperKit) transcription models inside the models hub, shown under the local path only.
+/// Every model is a `ModelManagementRow`, so Whisper rows load, use, re-load and delete exactly like
+/// the language-model rows. Disk-truth state comes from `LocalTranscriptionService`; mutations route
+/// through `AppState`. `nutzen` goes through `LocalASRSettingsModel.choosingWhisperModel`, the same
+/// call as every other surface, so hub, quick view and wizard store identical settings. Everything
+/// stays on the device.
 struct WhisperModelsSection: View {
   @Bindable var appState: AppState
 
-  /// All catalog + installed Whisper models. Recomputed whenever observed AppState mutates (download
-  /// progress, selection, error) — each recompute re-reads the disk so install/delete reflect live.
+  /// Bumped by the header action to force a fresh disk read of the installed models.
+  @State private var recheckToken = 0
+
+  /// All catalog + installed Whisper models. Each recompute re-reads the disk so install/delete
+  /// reflect live; the token makes the explicit re-check re-run it.
   private var models: [LocalTranscriptionModel] {
-    LocalTranscriptionService.modelOptions()
+    _ = recheckToken
+    return LocalTranscriptionService.modelOptions()
   }
 
-  private var installedCount: Int {
-    models.filter(\.isInstalled).count
-  }
+  /// Whisper is the ACTIVE local engine only while no Apple Speech / Moonshine engine is chosen.
+  private var usesWhisper: Bool { appState.appSettings.selectedLocalASR == nil }
+
+  private static let sourceLine = "quelle argmaxinc/whisperkit-coreml"
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      SectionLabel(text: "transkription · Whisper (\(installedCount))", icon: "waveform")
-
+    SettingsSection(
+      "lokale transkription (Whisper)",
+      icon: "waveform",
+      action: appState.isDownloadingLocalModel
+        ? nil : (label: "prüfen", perform: { recheckToken += 1 }),
+      caption: usesWhisper ? nil : LocalASRSettingsCopy.whisperInactiveCaption,
+      trailing: { ModelsStatusPills.whisper(appState) }
+    ) {
       ForEach(models) { model in
-        modelRow(model)
+        row(model)
       }
 
       if appState.isDownloadingLocalModel {
-        downloadProgressRow
+        downloadProgress
       } else if appState.localModelPreparing {
         preparingRow
       }
 
       if let error = appState.localModelDownloadErrorText {
         Text(error)
-          .font(.system(size: 10.5)).foregroundStyle(.red)
+          .font(.system(size: 10.5))
+          .foregroundStyle(.red)
           .fixedSize(horizontal: false, vertical: true)
       }
+    }
+  }
+
+  private func row(_ model: LocalTranscriptionModel) -> some View {
+    let isActive = usesWhisper && appState.selectedLocalModelName == model.id
+    let size = model.sizeLabel ?? "—"
+    return ModelManagementRow(
+      title: model.displayName,
+      marker: isActive ? .active : (model.isInstalled ? .installed : .available),
+      stateText: model.isInstalled ? "geladen · \(size)" : "nicht geladen · \(size)",
+      facts: Self.sourceLine,
+      use: model.isInstalled && !isActive
+        ? {
+          appState.appSettings = LocalASRSettingsModel.choosingWhisperModel(
+            model.id, in: appState.appSettings)
+        } : nil,
+      load: model.isInstalled ? nil : { appState.installLocalModel(named: model.id) },
+      // Whisper keeps its existing „neu laden“: it removes the files and loads them fresh.
+      recheck: model.isInstalled ? { appState.reinstallLocalTranscriptionModel(model.id) } : nil,
+      recheckLabel: "neu laden (entfernt und lädt frisch)",
+      deletion: model.isInstalled
+        ? ModelManagementRow.Deletion(
+          displayName: model.displayName, freedSizeText: model.sizeLabel,
+          perform: { appState.deleteLocalTranscriptionModel(model.id) }) : nil,
+      actionsDisabled: appState.isDownloadingLocalModel
+    )
+  }
+
+  private var downloadProgress: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      ProgressView(value: appState.localModelDownloadProgress ?? 0)
+      Text(appState.localModelDownloadStatusText ?? "modell wird geladen …")
+        .font(.system(size: 10.5))
+        .foregroundStyle(.secondary)
     }
   }
 
@@ -45,78 +92,9 @@ struct WhisperModelsSection: View {
     HStack(spacing: 8) {
       ProgressView().controlSize(.small)
       Text("modell wird vorbereitet … große modelle brauchen beim ersten mal einige minuten.")
-        .font(.system(size: 10.5)).foregroundStyle(.secondary)
+        .font(.system(size: 10.5))
+        .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
-      Spacer()
     }
-  }
-
-  private func modelRow(_ model: LocalTranscriptionModel) -> some View {
-    let isActive = appState.selectedLocalModelName == model.id
-    let sizeText = LocalTranscriptionModel.sizeLabel(for: model.id)
-    return HStack(spacing: 10) {
-      Image(systemName: model.isInstalled ? "checkmark.circle.fill" : "arrow.down.circle")
-        .font(.system(size: 13))
-        .foregroundStyle(model.isInstalled ? .green : .blue)
-      VStack(alignment: .leading, spacing: 1) {
-        Text(model.displayName).font(.system(size: 12, weight: .semibold))
-        Text(subtitle(installed: model.isInstalled, sizeText: sizeText))
-          .font(.system(size: 10)).foregroundStyle(.secondary)
-      }
-      Spacer()
-      rowActions(model, isActive: isActive, sizeText: sizeText)
-        .disabled(appState.isDownloadingLocalModel)
-    }
-    .padding(10)
-    .tokenCard(cornerRadius: 8)
-  }
-
-  @ViewBuilder
-  private func rowActions(
-    _ model: LocalTranscriptionModel, isActive: Bool, sizeText: String?
-  ) -> some View {
-    if model.isInstalled {
-      if !isActive {
-        Button {
-          appState.appSettings.selectedLocalTranscriptionModelName = model.id
-        } label: {
-          Label("nutzen", systemImage: "checkmark.circle")
-        }
-        // Secondary so it reads clearly different from the filled, primary "laden" (download).
-        .buttonStyle(PopoverActionButtonStyle(.secondary))
-      }
-      Button {
-        appState.reinstallLocalTranscriptionModel(model.id)
-      } label: {
-        Image(systemName: "arrow.clockwise")
-      }
-      .buttonStyle(PopoverIconButtonStyle(.quiet))
-      .help("neu laden (löscht und lädt frisch)")
-      DeleteModelButton(
-        displayName: model.displayName,
-        freedSizeText: sizeText,
-        onDelete: { appState.deleteLocalTranscriptionModel(model.id) }
-      )
-    } else {
-      Button {
-        appState.installLocalModel(named: model.id)
-      } label: {
-        Label("laden", systemImage: "arrow.down.circle.fill")
-      }
-      .buttonStyle(PopoverActionButtonStyle(.primary))
-    }
-  }
-
-  private var downloadProgressRow: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      ProgressView(value: appState.localModelDownloadProgress ?? 0)
-      Text(appState.localModelDownloadStatusText ?? "modell wird geladen …")
-        .font(.system(size: 10.5)).foregroundStyle(.secondary)
-    }
-  }
-
-  private func subtitle(installed: Bool, sizeText: String?) -> String {
-    let size = sizeText ?? "—"
-    return installed ? "lokal · \(size)" : "nicht geladen · \(size)"
   }
 }

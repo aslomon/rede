@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// An icon-only "trash" button that confirms before deleting an installed model (which frees disk
-/// space). Shared across model types — Whisper and GGUF rows — so the destructive flow + copy
-/// stays consistent everywhere.
+/// An icon-only "trash" button that confirms before deleting an installed model. Shared across model
+/// types — Whisper, GGUF and Moonshine rows — so the destructive flow stays consistent. The default
+/// text describes what Whisper and GGUF removal really does (files deleted at once, not moved to
+/// the Trash); Moonshine, which does use the Trash, passes its own `message`.
 struct DeleteModelButton: View {
   /// Label shown in the confirmation title (e.g. "Gemma 3 · 12B" or "Whisper Large v3").
   let displayName: String
@@ -47,10 +48,12 @@ struct DeleteModelButton: View {
         Text(message)
       } else if let freedSizeText {
         Text(
-          "gibt \(freedSizeText) auf der disk frei. "
-            + "du kannst das modell später jederzeit neu laden.")
+          "löscht die dateien sofort und endgültig, nicht in den papierkorb. das gibt "
+            + "\(freedSizeText) auf der disk frei. du kannst das modell später neu laden.")
       } else {
-        Text("du kannst das modell später jederzeit neu laden.")
+        Text(
+          "löscht die dateien sofort und endgültig, nicht in den papierkorb. "
+            + "du kannst das modell später neu laden.")
       }
     }
   }

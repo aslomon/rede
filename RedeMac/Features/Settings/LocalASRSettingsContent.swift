@@ -92,7 +92,7 @@ struct LocalASRSettingsContent: View {
 
       HStack(alignment: .firstTextBaseline, spacing: 5) {
         Image(systemName: model.liveTone.icon)
-          .font(.system(size: 9.5, weight: .semibold))
+          .font(.system(size: 10, weight: .semibold))
           .foregroundStyle(model.liveTone.tint)
           .accessibilityHidden(true)
         Text(model.liveLine)

@@ -19,7 +19,7 @@ final class OnboardingViewModel {
     case hotkeys
     /// Safe in-wizard dictation test that never auto-pastes.
     case dictationTest
-    /// Small opt-in comfort toggles: launch at login, sound feedback, local archive & memory.
+    /// Small opt-in comfort toggles: launch at login, sound feedback, verlauf & memory.
     case extras
     case finish
 
@@ -64,17 +64,13 @@ final class OnboardingViewModel {
       case .installLocation, .permissions: return .orange
       case .models, .finish: return .green
       case .modes: return .purple
-      case .hotkeys: return .indigo
-      case .dictationTest: return .indigo
+      case .hotkeys, .dictationTest: return RedeBrand.violet
       case .extras: return .cyan
       }
     }
 
     var primaryActionLabel: String {
       switch self {
-      case .processing: return "auswahl prüfen"
-      case .models: return "modelle prüfen"
-      case .dictationTest: return "weiter"
       case .finish: return "fertig"
       default: return "weiter"
       }
@@ -88,7 +84,7 @@ final class OnboardingViewModel {
       case .installLocation: return "der richtige ort."
       case .permissions: return "zwei freigaben."
       case .processing: return "wo soll's laufen?"
-      case .models: return "deine lokalen engines."
+      case .models: return "deine modelle."
       case .modes: return "deine modi."
       case .hotkeys: return "von überall."
       case .dictationTest: return "einmal testen."
@@ -109,7 +105,7 @@ final class OnboardingViewModel {
       case .processing:
         return "online-leistung oder alles lokal — du entscheidest."
       case .models:
-        return "online nutzt OpenAI; lokal braucht Whisper und ein lokales sprachmodell."
+        return "online nutzt OpenAI; lokal brauchst du eine spracherkennung und ein sprachmodell."
       case .modes:
         return "E-Mail, Prompt und Social sind vorbereitet — pass die anweisungen an."
       case .hotkeys:
@@ -182,10 +178,28 @@ final class OnboardingViewModel {
     case .processing:
       return appState.appSettings.secureLocalModeEnabled || isOpenAIKeyConfigured()
     case .models:
-      let requiresWhisper = appState.appSettings.secureLocalModeEnabled || !isOpenAIKeyConfigured()
-      return requiresWhisper
-        ? appState.selectedLocalModelIsInstalled
-        : true
+      // Mirrors `AppState.transcriptionBackendReady`: a local setup is complete with Apple Speech
+      // or Moonshine and no Whisper; online needs the OpenAI key and nothing local — an installed
+      // Whisper is no fallback for the online route.
+      if appState.appSettings.secureLocalModeEnabled { return appState.localTranscriptionReady }
+      return isOpenAIKeyConfigured()
+    }
+  }
+
+  /// Why the primary button is disabled, or nil while it can advance. Pure copy for the footer.
+  func blockedReason(_ appState: AppState) -> String? {
+    guard !canAdvance(appState) else { return nil }
+    switch step {
+    case .welcome:
+      return "trag deinen namen ein, dann geht's weiter."
+    case .processing:
+      return "für „online · OpenAI“ fehlt der API-Key."
+    case .models:
+      return appState.appSettings.secureLocalModeEnabled
+        ? "wähl eine spracherkennung und lade, was fehlt."
+        : "für „online · OpenAI“ fehlt der API-Key."
+    default:
+      return nil
     }
   }
 

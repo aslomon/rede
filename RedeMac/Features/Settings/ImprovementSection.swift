@@ -1,37 +1,43 @@
 import SwiftUI
 
-/// "Verbesserungen · was du nach dem Diktat änderst" — the on-device improvement-detection overview
-/// (MEM-2) shown in the archive window. A short recent list of corrections (app + compact
-/// before/after + relative time). PRIVACY-SENSITIVE → only meaningful when the opt-in toggle is on;
-/// renders nothing while off so it never implies data is being collected. DESIGN.md tokens.
+/// `lern-protokoll` — the on-device log of corrections you made after a dictation (MEM-2), shown in
+/// the `protokolle` facet of the memory hub. A short recent list (app + compact before/after +
+/// relative time). PRIVACY-SENSITIVE: it holds verbatim inserted and corrected text, so it stays
+/// reachable and clearable even while learning is off — hidden must never read as deleted. New
+/// entries and suggestions only appear while the opt-in toggle is on.
 struct ImprovementSection: View {
   @Bindable var appState: AppState
 
   private static let recentLimit = 8
 
   var body: some View {
-    if appState.isImprovementDetectionEnabled {
-      // Plain heading + content (NOT a carded SettingsSection): the row list is already cards, so a
-      // box here was a box-in-box. Matches the popover section style.
-      VStack(alignment: .leading, spacing: 10) {
-        SectionLabel(
-          text: "verbesserungen · was du nach dem diktat änderst", icon: "wand.and.stars")
-        Text(
-          "lokal protokolliert (nur du). lernt aus deinen korrekturen — wiederkehrende schlägt es "
-            + "als festes wörterbuch-wort vor."
-        )
+    // Plain heading + content (NOT a carded SettingsSection): the row list is already cards, so a
+    // box here was a box-in-box. Matches the popover section style.
+    VStack(alignment: .leading, spacing: 10) {
+      SectionLabel(text: "lern-protokoll", icon: "wand.and.stars")
+      Text(MemoryPrivacyCopy.learnLogScope)
         .font(.system(size: 10.5))
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
-        VStack(alignment: .leading, spacing: 12) {
-          if !appState.improvementSuggestions.isEmpty {
-            suggestionsBlock
-          }
-          if appState.improvementObservations.isEmpty {
-            emptyState
-          } else {
-            recentList
-          }
+      if !appState.isImprovementDetectionEnabled {
+        Text(MemoryPrivacyCopy.learnLogOffNote)
+          .font(.system(size: 10.5))
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      VStack(alignment: .leading, spacing: 12) {
+        if !appState.improvementSuggestions.isEmpty {
+          suggestionsBlock
+        }
+        if appState.improvementObservations.isEmpty {
+          emptyState
+        } else {
+          recentList
+        }
+        HStack {
+          Spacer()
+          clearButton
+            .disabled(appState.improvementObservations.isEmpty)
         }
       }
     }
@@ -68,7 +74,9 @@ struct ImprovementSection: View {
     EmptyStateCard(
       icon: "wand.and.stars",
       title: "noch keine korrekturen",
-      caption: "sobald du eingefügten text im feld änderst, erscheint die verbesserung hier.",
+      caption: appState.isImprovementDetectionEnabled
+        ? "sobald du eingefügten text im feld änderst, erscheint die korrektur hier."
+        : "lernen ist aus, deshalb wird gerade nichts protokolliert.",
       accent: .secondary
     )
   }
@@ -92,9 +100,7 @@ struct ImprovementSection: View {
 
   private var clearButton: some View {
     DestructiveClearButton(
-      "verlauf löschen",
-      message:
-        "alle erkannten verbesserungen (eingefügter text und deine korrektur) werden on-device entfernt. das lässt sich nicht rückgängig machen."
+      "lern-protokoll löschen", message: MemoryPrivacyCopy.clearLearnLogMessage
     ) {
       appState.clearImprovements()
     }
@@ -141,6 +147,7 @@ private struct ImprovementRow: View {
       Image(systemName: observation.changed ? "pencil.line" : "checkmark")
         .font(.system(size: 10, weight: .semibold))
         .foregroundStyle(observation.changed ? .orange : .secondary)
+        .accessibilityHidden(true)
       Text(appLabel)
         .font(.system(size: 11.5, weight: .semibold))
         .lineLimit(1)
@@ -164,7 +171,7 @@ private struct ImprovementRow: View {
   private func diffLine(label: String, text: String, accent: HierarchicalShapeStyle) -> some View {
     HStack(alignment: .top, spacing: 6) {
       Text(label)
-        .font(.system(size: 9, weight: .medium))
+        .font(.system(size: 10, weight: .medium))
         .foregroundStyle(.tertiary)
         .frame(width: 52, alignment: .leading)
       Text(truncated(text))
@@ -196,20 +203,22 @@ private struct ImprovementSuggestionRow: View {
       Image(systemName: "wand.and.stars")
         .font(.system(size: 11, weight: .semibold))
         .foregroundStyle(.blue)
+        .accessibilityHidden(true)
 
       HStack(spacing: 4) {
         Text(suggestion.from)
           .font(.system(size: 11.5, weight: .semibold))
           .lineLimit(1)
         Image(systemName: "arrow.right")
-          .font(.system(size: 9, weight: .semibold))
+          .font(.system(size: 10, weight: .semibold))
           .foregroundStyle(.secondary)
+          .accessibilityHidden(true)
         Text(suggestion.to)
           .font(.system(size: 11.5, weight: .semibold))
           .foregroundStyle(.blue)
           .lineLimit(1)
         Text("\(suggestion.count)×")
-          .font(.system(size: 9))
+          .font(.system(size: 10))
           .foregroundStyle(.secondary)
       }
 

@@ -14,7 +14,7 @@ struct DictationStatsSection: View {
     // a box here was a box-in-box. Matches the popover section style.
     VStack(alignment: .leading, spacing: 10) {
       SectionLabel(text: "deine diktate", icon: "chart.bar")
-      Text("aus dem lokalen archiv berechnet. keine neue aufzeichnung, kein datenfluss.")
+      Text("aus deinem verlauf berechnet. keine neue aufzeichnung, kein datenfluss.")
         .font(.system(size: 10.5))
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
@@ -37,7 +37,7 @@ struct DictationStatsSection: View {
     EmptyStateCard(
       icon: "chart.bar",
       title: "noch keine diktate",
-      caption: "aktiviere das archiv — dann erscheinen hier läufe, wörter und gesparte zeit.",
+      caption: "schalte den verlauf ein — dann erscheinen hier läufe, wörter und gesparte zeit.",
       accent: .secondary
     )
   }
@@ -74,8 +74,9 @@ struct DictationStatsSection: View {
       Image(systemName: symbol)
         .font(.system(size: 16, weight: .medium))
         .foregroundStyle(.secondary)
+        .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 1) {
-        Text(caption).font(.system(size: 9.5)).foregroundStyle(.secondary)
+        Text(caption).font(.system(size: 10)).foregroundStyle(.secondary)
         Text(value).font(.system(size: 12, weight: .semibold))
       }
       Spacer(minLength: 0)

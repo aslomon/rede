@@ -23,6 +23,8 @@ struct HotkeyRecorderView: View {
         Toggle("aktiv", isOn: isEnabled)
           .toggleStyle(.switch)
           .controlSize(.mini)
+          // Distinct from the mode's own „aktiv“ switch in the card header.
+          .accessibilityLabel("tastenkürzel aktiv")
       }
 
       // Fixed-layout button row: cancel (xmark) always leftmost, confirm (checkmark) always
@@ -36,6 +38,7 @@ struct HotkeyRecorderView: View {
           HStack(spacing: 8) {
             Image(systemName: isRecording ? "record.circle" : "keyboard")
               .font(.system(size: 12, weight: .semibold))
+              .accessibilityHidden(true)
             shortcutPreview
             Spacer(minLength: 0)
           }
@@ -44,6 +47,7 @@ struct HotkeyRecorderView: View {
         .buttonStyle(PopoverActionButtonStyle(isRecording ? .warning : .secondary))
         .disabled(!config.isEnabled)
         .help("tastenkombination aufnehmen")
+        .accessibilityLabel(isRecording ? "tastenkombination wird aufgenommen" : "tastenkombination aufnehmen")
 
         // Cancel / clear — always leftmost of trailing pair
         Button {
@@ -58,7 +62,7 @@ struct HotkeyRecorderView: View {
         .buttonStyle(PopoverIconButtonStyle(.quiet))
         .disabled(isRecording ? false : (!config.isConfigured || !config.isEnabled))
         .help(isRecording ? "aufnahme abbrechen" : "tastenkombination löschen")
-        .accessibilityLabel(isRecording ? "Aufnahme abbrechen" : "Tastenkombination löschen")
+        .accessibilityLabel(isRecording ? "aufnahme abbrechen" : "tastenkombination löschen")
 
         // Confirm — always rightmost; invisible and disabled when not recording
         Button {
@@ -69,9 +73,11 @@ struct HotkeyRecorderView: View {
         .buttonStyle(PopoverIconButtonStyle(.primary))
         .disabled(!canCommitDraftCapture)
         .help("aufnahme übernehmen")
-        .accessibilityLabel("Aufnahme übernehmen")
+        .accessibilityLabel("aufnahme übernehmen")
         .opacity(isRecording ? 1 : 0)
         .allowsHitTesting(isRecording)
+        // Invisible while idle, so it must not be reachable by VoiceOver either.
+        .accessibilityHidden(!isRecording)
       }
 
       // Ghost capture view hidden from VoiceOver tree (spec change 10)
@@ -91,6 +97,7 @@ struct HotkeyRecorderView: View {
           Image(systemName: statusIcon)
             .font(.system(size: 10, weight: .semibold))
             .foregroundStyle(statusColor)
+            .accessibilityHidden(true)
           Text(statusText)
             .font(.system(size: 10.5))
             .foregroundStyle(statusColor)

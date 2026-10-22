@@ -66,7 +66,7 @@ struct ModesStepView: View {
 
         HStack(spacing: 8) {
           Button {
-            withAnimation(.easeInOut(duration: 0.16)) { isEditing.wrappedValue.toggle() }
+            withRedeAnimation(.easeInOut(duration: 0.16)) { isEditing.wrappedValue.toggle() }
           } label: {
             Label(isEditing.wrappedValue ? "fertig" : "anpassen", systemImage: "pencil")
           }
@@ -120,7 +120,7 @@ struct ModesStepView: View {
 
         HStack(spacing: 8) {
           Button {
-            withAnimation(.easeInOut(duration: 0.16)) { isEditingSocial.toggle() }
+            withRedeAnimation(.easeInOut(duration: 0.16)) { isEditingSocial.toggle() }
           } label: {
             Label(isEditingSocial ? "fertig" : "anpassen", systemImage: "pencil")
           }

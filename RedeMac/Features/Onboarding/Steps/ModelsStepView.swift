@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// Step: the local engines. The Whisper picker + install controls mirror `ModelsSettingsView`'s
-/// transcription block. Online and local processing are exclusive, so the step shows only the
-/// model path selected in the previous step.
+/// Step: the models. Online and local processing are exclusive, so the step shows only the path
+/// selected in the previous step. The local path reuses the engine rows of `lokale spracherkennung`
+/// (Whisper, Apple Speech, Moonshine) so a newcomer can finish with Apple Speech and no Whisper —
+/// the gate (`canAdvance(.models)`) and the recap read the same engine-aware readiness as the app.
+/// Whisper loading is only offered while Whisper is the chosen engine.
 struct ModelsStepView: View {
   @Bindable var appState: AppState
   @State private var transcriptionRecheckToken = 0
@@ -17,14 +19,23 @@ struct ModelsStepView: View {
     return LocalTranscriptionService.modelOptions()
   }
 
+  private var usesWhisper: Bool { appState.appSettings.selectedLocalASR == nil }
+
   var body: some View {
     VStack(alignment: .leading, spacing: OnboardingChrome.contentSpacing) {
       if appState.appSettings.secureLocalModeEnabled {
-        whisperCard
+        LocalASRSettingsSection(appState: appState)
+        if usesWhisper { whisperCard }
         localRewriteCard
       } else {
         onlineModelsCard
       }
+    }
+    // Reads state only: no network, no download. Preparation stays an explicit tap.
+    .task(id: appState.appSettings.secureLocalModeEnabled) {
+      guard appState.appSettings.secureLocalModeEnabled else { return }
+      await appState.localASRManager.refresh(
+        language: LocalASRSettingsModel.asrLanguage(appState.transcriptionSettings.language))
     }
   }
 
@@ -74,7 +85,7 @@ struct ModelsStepView: View {
 
         Text(
           appState.hasOpenAIKey
-            ? "Whisper online und die umschreib-modelle laufen über die OpenAI-API. lokale modelle werden in diesem modus nicht verwendet."
+            ? "OpenAI-Transkription und die umschreib-modelle laufen über die OpenAI-API. lokale modelle werden in diesem modus nicht verwendet."
             : "trage zuerst deinen OpenAI API-Key ein, damit online-transkription und umschreiben funktionieren."
         )
         .font(.system(size: 10.5))
@@ -92,6 +103,7 @@ struct ModelsStepView: View {
       )
       .font(.system(size: 11, weight: .semibold))
       .foregroundStyle(appState.selectedLocalModelIsInstalled ? .green : .blue)
+      .accessibilityHidden(true)
       Text(stateText)
         .font(.system(size: 10.5))
         .foregroundStyle(.secondary)
@@ -122,7 +134,11 @@ struct ModelsStepView: View {
         "",
         selection: Binding(
           get: { appState.selectedLocalModelName },
-          set: { appState.appSettings.selectedLocalTranscriptionModelName = $0 }
+          // Same call as `nutzen` in the hub and the quick tab, so every surface stores the same.
+          set: {
+            appState.appSettings = LocalASRSettingsModel.choosingWhisperModel(
+              $0, in: appState.appSettings)
+          }
         )
       ) {
         ForEach(localModelOptions) { model in
@@ -131,6 +147,7 @@ struct ModelsStepView: View {
       }
       .labelsHidden()
       .controlSize(.small)
+      .accessibilityLabel("Whisper-Modell")
       .disabled(appState.isDownloadingLocalModel)
     }
   }
@@ -161,7 +178,7 @@ struct ModelsStepView: View {
   private var localRewriteCard: some View {
     OnboardingCard {
       VStack(alignment: .leading, spacing: 8) {
-        SectionLabel(text: "lokales sprachmodell", icon: "text.bubble")
+        SectionLabel(text: "sprachmodell", icon: "text.bubble")
         InfoDisclosure("wofür") {
           Text(
             "formuliert E-Mail, Prompt und Social lokal über den gebündelten llama.cpp-Helper um. nötig für umschreib-modi, wenn verarbeitung auf lokal steht."

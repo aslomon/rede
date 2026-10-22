@@ -1,19 +1,21 @@
 import SwiftUI
 
-/// "Kontext / Wo du diktierst" — the on-device Office-Memory overview shown in the archive window.
-/// A compact aggregate of the most-used destinations plus a short recent list. Metadata only,
-/// never the dictated text. Reuses `SettingsSection`, `MenuBarTokens` and the project type styles.
+/// `app-protokoll` — the on-device log of the apps you dictated into, shown in the `protokolle`
+/// facet of the memory hub. A compact aggregate of the most-used destinations plus a short recent
+/// list. Metadata only (app name, window title, category), never the dictated text. The clear
+/// action is rendered here with its scope. Reuses `SettingsSection`, `MenuBarTokens` and the project
+/// type styles.
 struct PasteContextSection: View {
   @Bindable var appState: AppState
 
   private static let recentLimit = 8
 
   var body: some View {
-    // Plain heading + content (NOT a carded SettingsSection): in the archive window the row list is
-    // already made of cards, so a box here produced a box-in-box. Matches the popover section style.
+    // Plain heading + content (NOT a carded SettingsSection): in the hub the row list is already
+    // made of cards, so a box here produced a box-in-box. Matches the popover section style.
     VStack(alignment: .leading, spacing: 10) {
-      SectionLabel(text: "kontext · wo du diktierst", icon: "scope")
-      Text("lokal protokolliert (nur du), nur mit dem archiv. kein text — nur, wo du diktierst.")
+      SectionLabel(text: "app-protokoll", icon: "scope")
+      Text(MemoryPrivacyCopy.appLogScope)
         .font(.system(size: 10.5))
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
@@ -23,6 +25,11 @@ struct PasteContextSection: View {
         } else {
           aggregate
           recentList
+        }
+        HStack {
+          Spacer()
+          clearButton
+            .disabled(appState.pasteContexts.isEmpty)
         }
       }
     }
@@ -71,11 +78,7 @@ struct PasteContextSection: View {
   // MARK: - Clear
 
   private var clearButton: some View {
-    DestructiveClearButton(
-      "verlauf löschen",
-      message:
-        "das lokale kontext-protokoll (nur metadaten — wo du diktiert hast) wird entfernt. das lässt sich nicht rückgängig machen."
-    ) {
+    DestructiveClearButton("app-protokoll löschen", message: MemoryPrivacyCopy.clearAppLogMessage) {
       appState.clearPasteContexts()
     }
   }
@@ -109,7 +112,8 @@ private struct CategoryChip: View {
   var body: some View {
     HStack(spacing: 4) {
       Image(systemName: category.symbolName)
-        .font(.system(size: 9, weight: .semibold))
+        .font(.system(size: 10, weight: .semibold))
+        .accessibilityHidden(true)
       Text("\(category.displayName) (\(count))")
         .font(.system(size: 10.5, weight: .medium))
     }
@@ -153,6 +157,7 @@ private struct PasteContextRow: View {
         .font(.system(size: 11, weight: .semibold))
         .foregroundStyle(.secondary)
         .frame(width: 16)
+        .accessibilityHidden(true)
 
       VStack(alignment: .leading, spacing: 1) {
         HStack(spacing: 6) {
@@ -160,7 +165,7 @@ private struct PasteContextRow: View {
             .font(.system(size: 11.5, weight: .semibold))
             .lineLimit(1)
           Text(context.category.displayName)
-            .font(.system(size: 9, weight: .medium))
+            .font(.system(size: 10, weight: .medium))
             .foregroundStyle(.secondary)
             .padding(.horizontal, 5)
             .padding(.vertical, 1)

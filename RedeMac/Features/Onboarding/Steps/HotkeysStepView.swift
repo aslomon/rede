@@ -17,7 +17,7 @@ struct HotkeysStepView: View {
   // MARK: - Hold vs. toggle (the decision)
 
   private var modeCard: some View {
-    OnboardingCard(accent: .indigo) {
+    OnboardingCard(accent: RedeBrand.violet) {
       VStack(alignment: .leading, spacing: 8) {
         SectionLabel(text: "auslösen", icon: "keyboard")
 

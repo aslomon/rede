@@ -41,7 +41,7 @@ final class OnboardingViewModelTests: XCTestCase {
     XCTAssertEqual(OnboardingViewModel.OnboardingStep.hotkeys.systemImage, "keyboard")
     XCTAssertEqual(OnboardingViewModel.OnboardingStep.dictationTest.systemImage, "mic.circle.fill")
     XCTAssertEqual(
-      OnboardingViewModel.OnboardingStep.processing.primaryActionLabel, "auswahl prüfen")
+      OnboardingViewModel.OnboardingStep.processing.primaryActionLabel, "weiter")
     XCTAssertEqual(OnboardingViewModel.OnboardingStep.finish.primaryActionLabel, "fertig")
   }
 
@@ -117,13 +117,14 @@ final class OnboardingViewModelTests: XCTestCase {
     XCTAssertTrue(vm.canAdvance(appState))
   }
 
-  func testModelsWithoutKeyNeedsInstalledWhisper() {
+  func testModelsOnlineWithoutKeyDoesNotAdvanceWithWhisper() {
     let appState = makeAppState()
     appState.appSettings.secureLocalModeEnabled = false
     let vm = OnboardingViewModel(appState: appState, isOpenAIKeyConfigured: { false })
     vm.step = .models
 
-    XCTAssertEqual(vm.canAdvance(appState), appState.selectedLocalModelIsInstalled)
+    // The online route has no Whisper fallback: it needs the key, whatever is installed.
+    XCTAssertFalse(vm.canAdvance(appState))
   }
 
   func testModelsLocalNeedsInstalledModel() {

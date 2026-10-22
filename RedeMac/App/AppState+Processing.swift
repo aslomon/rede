@@ -32,6 +32,6 @@ extension AppState {
       }
     }
     return selectedLocalModelIsInstalled
-      ? "lokal: \(selectedLocalModelDisplayName)." : "lokales WhisperKit-Modell fehlt."
+      ? "lokal: \(selectedLocalModelDisplayName)." : "lokales Whisper-Modell fehlt."
   }
 }

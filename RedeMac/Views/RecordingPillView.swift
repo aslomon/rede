@@ -56,11 +56,11 @@ struct RecordingPillView: View {
       }
     }
     .onHover { hovering in
-      withAnimation(.easeInOut(duration: 0.18)) {
+      withRedeAnimation(.easeInOut(duration: 0.18)) {
         isHovering = hovering
       }
     }
-    .animation(.easeInOut(duration: 0.18), value: isHovering)
+    .redeAnimation(.easeInOut(duration: 0.18), value: isHovering)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(pillAccessibilityLabel)
   }
@@ -117,7 +117,7 @@ struct RecordingPillView: View {
     if let busyNotice { return busyNotice }
     switch phase {
     case .failed: return "fehler: \(errorMessage ?? "")"
-    case .copyOnly: return "nicht eingefügt — liegt in der zwischenablage: \(copyOnlyText ?? "")"
+    case .copyOnly: return "nicht eingefügt — \(CopyOnlyCopy.phrase): \(copyOnlyText ?? "")"
     case .variantChoice: return "zwei versionen bereit. wähl eine zum einfügen."
     case .processing: return "wird transkribiert"
     default: return "läuft — ich hör zu"
@@ -127,8 +127,8 @@ struct RecordingPillView: View {
   private var pillContent: some View {
     capsuleContent
       .modifier(PillGlassSurface())
-      .animation(.easeInOut(duration: 0.2), value: phase)
-      .animation(.easeInOut(duration: 0.16), value: busyNotice)
+      .redeAnimation(.easeInOut(duration: 0.2), value: phase)
+      .redeAnimation(.easeInOut(duration: 0.16), value: busyNotice)
   }
 
   /// Dot + trailing slot inside the capsule padding — everything that sizes the capsule, without
@@ -145,7 +145,7 @@ struct RecordingPillView: View {
         Image(systemName: "xmark")
           .font(.system(size: 11, weight: .bold))
           .foregroundStyle(.red)
-          .transition(.opacity)
+          .redeTransition(.opacity)
       } else if let busyNotice {
         HStack(spacing: 6) {
           Image(systemName: "hand.raised.fill")
@@ -156,7 +156,7 @@ struct RecordingPillView: View {
             .foregroundStyle(.primary)
             .lineLimit(1)
         }
-        .transition(
+        .redeTransition(
           .asymmetric(
             insertion: .opacity.combined(with: .scale(scale: 0.92)),
             removal: .opacity.combined(with: .scale(scale: 0.92))
@@ -164,7 +164,7 @@ struct RecordingPillView: View {
         )
       } else if isHovering {
         affordances
-          .transition(
+          .redeTransition(
             .asymmetric(
               insertion: .opacity.combined(with: .scale(scale: 0.88)),
               removal: .opacity.combined(with: .scale(scale: 0.88))
@@ -177,7 +177,7 @@ struct RecordingPillView: View {
           isProcessing: phase == .processing
         )
         .accessibilityHidden(true)
-        .transition(
+        .redeTransition(
           .asymmetric(
             insertion: .opacity.combined(with: .scale(scale: 0.92)),
             removal: .opacity.combined(with: .scale(scale: 0.92))
@@ -198,7 +198,7 @@ struct RecordingPillView: View {
       .frame(width: 6, height: 6)
       .scaleEffect(phase == .processing ? 1.25 : 1.0)
       .opacity(phase == .processing ? 0.65 : 1.0)
-      .animation(
+      .redeAnimation(
         phase == .processing
           ? .easeInOut(duration: 0.7).repeatForever(autoreverses: true)
           : .default,
@@ -304,9 +304,9 @@ struct CopyOnlyDismissButton: View {
   var body: some View {
     Button(action: action) {
       Image(systemName: "xmark")
-        .font(.system(size: 9, weight: .bold))
+        .font(.system(size: 10, weight: .bold))
         .foregroundStyle(isHovering ? Color.primary.opacity(0.7) : Color.primary.opacity(0.35))
-        .frame(width: 20, height: 20)
+        .frame(width: 24, height: 24)
         .background(
           Circle()
             .fill(Color.primary.opacity(isHovering ? 0.1 : 0))
@@ -315,11 +315,11 @@ struct CopyOnlyDismissButton: View {
     }
     .buttonStyle(.plain)
     .onHover { hovering in
-      withAnimation(.easeInOut(duration: 0.12)) {
+      withRedeAnimation(.easeInOut(duration: 0.12)) {
         isHovering = hovering
       }
     }
-    .accessibilityLabel("Schließen")
+    .accessibilityLabel("schließen")
     .help("schließen")
   }
 }
