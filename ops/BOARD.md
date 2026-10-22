@@ -2,10 +2,8 @@
 
 | Area | State | Owner |
 | --- | --- | --- |
-| Accepted audit and D2 brief | Complete | Opus 5.5 |
-| Discovery result/error state | Reviewed and integrated | Codex + Sonnet |
-| App-wide UI renewal and corrections | Reviewed and integrated | Sonnet + Codex |
-| Universal build and signature | Passed | Coordinator |
-| README, local-model docs, website source | Aligned; lint passed | Haiku + Sonnet |
-| Local signed installation | In progress | Coordinator |
-| Public release and website deployment | Not performed | Owner decision |
+| App-wide D2 UI and model refresh | Installed build6 | Sonnet + Codex |
+| Main popover start page revision | Active for owner feedback | Sonnet5.5 |
+| Build7 review and installation | Queued | Coordinator |
+| README/website source | Updated; unpublished | Haiku + Sonnet |
+| Public release | Not performed | Owner decision |
