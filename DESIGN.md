@@ -25,7 +25,7 @@ Visuelle Sprache der Menüleisten-App **rede**. Neue UI muss sich hier einfügen
 
 - Ruhig, dicht, funktional. Deutschsprachige UI-Texte (du-Form, knapp).
 - Menüleisten-Popover, feste Breite **410pt** (vorher 340) — mehr Luft für die 5 Settings-Tabs + dichten Inhalt.
-- Settings-Tabs (segmented): **Modi · Modelle · Vokabular · Archiv · System**. Alles Wort- und Memory-bezogene lebt im **Vokabular**-Tab: ein zentraler Memory-Master, E-Mail Memory, Korrekturlernen und **Begriffe** (inkl. der **Ersetzungen** als Unterblock — sie sind für den Nutzer dieselbe Idee). **Archiv** = nur Verlauf/Statistik/Kontext.
+- Settings-Tabs (`RedeTabBar`): **modi · modelle · wörter · gedächtnis · app** — superseded on 2026-10-22 by the „D2 renewal contract“ at the end of this file (older sections below still say Vokabular / Archiv / System; read them with the glossary there). **wörter** = identity, begriffe and ersetzungen; memory, archive and mail live in the **gedächtnis & privatsphäre** hub.
 - Vokabular ist bewusst **klein gehalten**: die Begriffsliste (manuell + automatisch gelernt) ist auf **30** gedeckelt (`MemoryStore.injectionCap`/`maxConfirmed`), damit nicht hunderte Begriffe lernen und der Whisper-Prompt knapp bleibt. Gesprochene Satzzeichen gibt es nicht (entfernt).
 - Schwebende **Pille**: Kapsel-Glass (`PillGlassModifier`) für Aufnahme/Status; für erweiterte **Copy- und Varianten-Karten** ein eigener `CardGlassModifier` (abgerundetes Rechteck, 14pt-Radius, tieferer Schatten) statt Kapsel — sonst „eckiger Inhalt im Pillen-Loch".
 
@@ -671,3 +671,142 @@ automatic adoption, saved selections, provider isolation, or the meaning of veri
 The two added artifacts remain unverified in the app; no quality or speed winner is claimed.
 The curated online rewrite menu contains GPT-6 Luna and GPT-6.1 Sol; old stored IDs remain selectable.
 No new visual tokens, layout, controls, or navigation are introduced.
+
+## D2 renewal contract — 2026-10-22
+
+Owner-authorised renewal of the whole app UI after the 2026-10-20 audit (IDs A1–F1). It keeps the
+brand (violet `#6E56F8`, lime on dark only, SF Rounded, mode accents, glass on floating chrome only)
+and every stored choice. Where it conflicts with an older section above, THIS section wins; the
+docs pass reconciles the older text.
+
+### Navigation and names (B1, B2, B4)
+
+- **Popover** (410pt): five `RedeTabBar` tabs, tags 0–4 unchanged: **modi · modelle · wörter ·
+  gedächtnis · app** (were modi · modelle · vokabular · archiv · system). Icons: `rectangle.stack`,
+  `shippingbox`, `character.book.closed`, `brain`, `gearshape`. ⌘1–⌘5 select a tab.
+- **modi** opens with the card `aufnahme & tastenkürzel` (hold/toggle, length, pauses, sounds), then
+  the mode cards. Hotkeys are edited where they are shown (the mode cards); the read-only hotkey
+  table of the old system tab is gone. **app** = accessibility → installation & start → einrichtung →
+  updates → über & lizenzen → sauber entfernen: maintenance only, no dictation behaviour.
+- **modelle** (popover) is a quick view: processing selector, one status row per path card, the
+  button `modelle öffnen`. Heavy management lives in the hub window. The OpenAI key entry lives in the
+  hub (a transient popover is the wrong place to type a secret).
+- **wörter**: identity, begriffe, ersetzungen, plus one status row `gedächtnis: an/aus · öffnen`.
+- **gedächtnis** (popover) is a quick view: status pills for verlauf, memory and mail, and the buttons
+  `gedächtnis & privatsphäre öffnen` and `verlauf öffnen`.
+- **Per-tab scroll identity.** Every tab body is its own `ScrollView` carrying `.id(tab)`, so a tab
+  switch never inherits another tab's offset. Programmatic jumps use `ScrollViewReader.scrollTo(_:anchor:)`
+  / `scrollPosition(id:anchor:)`. The macOS 15 `ScrollPosition` type is not used (target is macOS 14).
+- **Two hub windows**, one shared size contract `HubWindow` (default 600×700, minimum 540×580, set
+  once on the `NSWindow`; no SwiftUI `.frame(min…)` duplicate): `rede modelle` and
+  `rede gedächtnis & privatsphäre`. The same words are used in the window title, the heading, the
+  buttons that open it and the accessibility labels. The hub root is a vertical `ScrollView`; the
+  memory hub has one `ScrollView` per facet (`.id(facet)`), reached through a `RedeTabBar`.
+- **Glossary** (one noun per concept): `verlauf` = stored dictations; `feldtext` = text read from the
+  focused field for a mode; `app-protokoll` = the log of apps you dictated into; `lernen` = learning
+  from corrections and terms; `modelle` = the model window; `nutzen` = the one verb for making an
+  installed model active; `nicht nutzen` = clearing the active choice; `eigene anweisung` = a mode with a
+  custom prompt. Retired in UI copy: `fensterkontext`, `kontext · wo du diktierst`, `aktivieren` /
+  `deaktivieren` (for models and Memory), `transkriptions-archiv`, `lokale modelle` (as window name),
+  `angepasst` (as a pill), `korrekturlernen`.
+
+### Models hub (A1–A6, E4)
+
+- **Path-exclusive.** The hub renders `ProcessingPath.modelsCards` after the shared `verarbeitung`
+  card: online shows online-extras, the OpenAI key and the model offer; local shows local speech
+  recognition (engine rows incl. Apple Speech and Moonshine), Whisper and the language model, then
+  `dieser Mac`. Hidden, never dimmed. No local model chooser appears under online.
+- **Embedding is not part of the provider choice.** It is auxiliary local Memory behaviour (semantic
+  e-mail memory) and is managed in the `gedächtnis` facet of the memory hub, where the one-time model
+  download is disclosed. Its default and behaviour are unchanged.
+- **One row for every model type** (`ModelManagementRow`: Whisper, GGUF, embedding). The leading green
+  check means *active* only; an installed but unused model reads as text (`geladen · 7,2 GB`). The verb
+  is `nutzen`; clearing it is `nicht nutzen` (same action as the old „deaktivieren“). Every type has
+  delete (trash with confirmation) and a re-check; „neu laden“ means the existing re-check, not a new
+  download API. `nutzen` for Whisper always goes through `LocalASRSettingsModel.choosingWhisperModel`, so
+  the hub, the quick tab and the wizard store identical settings.
+- **Facts, not blurbs.** A row shows `family · generation · params · quant · size · license` plus the
+  catalog date. The marketing `blurb` is not rendered and no quality adjective appears.
+- **Dates mean what they say.** Only the catalog metadata date is shown (`katalogstand`): 2026-10-22
+  for the two entries added in the October refresh, 2026-10-19 for the earlier current entries and
+  `unbekannt` for legacy rows. It is not an „added on“ or release date.
+- **Grouping ignores `qualityRank`.** Groups: installed (never inside a disclosure) → current
+  generation (`LlamaCppModelCatalog.displayOrdered`) → older generations (collapsed) → too large for
+  this Mac (collapsed). Installed models keep their stored order and stay deletable; adoption is not
+  touched.
+- **Fit line** on every available row: `passt gut / knapp / zu groß für deine N GB · ~X GB RAM
+  (geschätzt)`. A disabled `laden` always states why (`braucht X GB frei`). The token budget
+  (`eingabelänge in tokens`) shows only where a per-artifact value already exists, marked
+  `gemessen` or `geschätzt`; otherwise nothing is shown.
+- **Evidence is neutral.** File verification, rewrite cases and recommendation are three separate
+  statements. Verification is an outlined neutral pill (`lädt und läuft · llama.cpp b9360 · 2026-10-19 ·
+  kein qualitätsurteil`), never green. The build and date are historical evidence for that artifact, not
+  a minimum supported runtime. Rewrite cases are a separate neutral line (`8 synthetische fälle:
+  7 bestanden`) and are never hidden or rounded up. The recommendation card renders only with a
+  non-nil basis string; without accepted evidence it is absent.
+- **A4 exception (owner, recorded).** Automatic adoption and the durable meaning of clearing a choice
+  are unchanged: `adoptInstalledLocalModelsIfNeeded()` still runs only on the models quick tab and may
+  pick the first installed model again. The row says so behind an `InfoDisclosure`. No selection
+  migration and no new setting.
+- **Hugging Face feed.** The UI renders the typed feed state (offline, error, empty, ok) with a retry,
+  labelled `nur ggml-org · Q4_K_M` and the last-checked time. The feed contract lives in the service.
+
+### Memory and privacy hub (B3, C2, C3)
+
+- Facets (`RedeTabBar`): **übersicht · verlauf · gedächtnis · protokolle**. `übersicht` is the consent
+  summary: one row each for verlauf, memory, mail, feldtext (per mode) and protokolle with state, where
+  the content goes on the active path, and a jump button. `verlauf` holds the entries with the stats
+  collapsed on top. `gedächtnis` holds the memory master, the Apple Mail cards (moved verbatim,
+  `MailConnectorSettingsController.userSet` stays the only writer), the learning switch and the
+  embedding model. `protokolle` renders `PasteContextSection` and `ImprovementSection`, both with their
+  clear action and scope copy.
+- **Dependencies are visible at the switch.** The archive switch carries the permanent line
+  `aus pausiert: lernen, gedächtnis-vorschläge`; the learning switch shows `braucht verlauf` when it is
+  inert; the memory master caption itemises what it covers (verlauf 90 tage nur text, wörter lernen,
+  schreibbeispiele 30 tage/300, mail-gedächtnis plus a one-time ~146 MB model download without
+  content). Switching the master off never erases the archive.
+- **Data-flow honesty.** The old `nichts verlässt deinen Mac` is removed from the archive header.
+  `neu umschreiben` states that it runs the active provider on the stored text. Local storage does not
+  imply that retrieved context stays local during an online rewrite.
+- **Clear actions** use `DestructiveClearButton` with scope copy. The verlauf dialog names what stays
+  (protokolle, Mail). Deleting a single verlauf entry asks for confirmation.
+
+### Consent at the control (C1)
+
+- The accessibility card and the permissions step state that the permission also lets rede read the
+  field text when a mode uses `feldtext einbeziehen`. The per-mode switch is named `feldtext
+  einbeziehen` and shows its destination per path (stays on this Mac / goes to OpenAI).
+- A rewrite card shows the chip `feldtext` (`text.cursor`) only when the flag is on AND accessibility is
+  granted (effective state). The mode `memory nutzen` switch renders effective-off and disabled with
+  the reason when the global gate is off; the stored value is untouched.
+- **C1 exception (owner, recorded).** The field-text default is unchanged and its privacy-gate test is
+  waived; the window title of the app-protokoll stays shown (C3 exception), pending an owner decision.
+
+### Setup parity (F1)
+
+- The local models step reuses the engine rows of local speech recognition; `canAdvance(.models)` and
+  the recap use the engine-aware readiness (`localTranscriptionReady`), so a local wizard completes with
+  Apple Speech and no Whisper. The recap derives per-mode rows from `AppStateReadiness`. CTAs read
+  `weiter`. Online copy says `OpenAI-Transkription`, never Whisper. Step accents use `RedeBrand.violet`
+  (no `.indigo`).
+
+### Status, action colour, motion, accessibility (D1, D2, E1–E3)
+
+- **Status.** The footer pill is `läuft` only when readiness has no issues, otherwise `.warning
+  „eingeschränkt“`; the gear dot shows orange (rights) before blue (update) and its help names both.
+  `eigene anweisung` is a `.muted` pill, not a warning. One copy-only phrase everywhere:
+  `liegt in der zwischenablage`. The pill posts a VoiceOver announcement on error, copy-only and
+  variant appearance and keeps the last error as one 10.5pt line in the activity status.
+- **Primary action colour (E3).** Primary actions, `.tint`, switches and segmented values use
+  `RedeBrand.violet` in the popover, hubs and wizard; mode accents and status colours are unchanged.
+  Reverting to the system accent is a one-line change in `PopoverActionButtonStyle`/`.tint`.
+- **Motion.** Non-essential animation goes through `Motion.swift` (`redeAnimation(_:value:)`,
+  `withRedeAnimation`), which honours Reduce Motion. The live waveform meter is essential and exempt.
+- **Accessibility and type floors.** No text below 10pt (pill text 10.5pt, tab labels 10.5pt with
+  scale ≥ 0.9); icon and chip-remove hit areas are at least 24×24pt via frame and `contentShape`;
+  icon-only buttons have explicit labels, decorative symbols are hidden, `InfoDisclosure` exposes
+  `offen`/`zu`, mode toggles read `<modusname> aktiv`.
+- **Exceptions (recorded).** D1: choosing a variant by keyboard needs a key panel that would take focus
+  from the paste target — an owner decision. E1: VoiceOver speech is unmeasured. E2: contrast and dark
+  mode are judged visually in previews only, not by instrument. A6: no token budget where no per-artifact
+  value exists.
