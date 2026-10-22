@@ -11,11 +11,30 @@ Mac and nothing goes to OpenAI. Choices you saved for the side you are not using
 the local live switch, the selected GGUF model) are kept and take effect only when you switch to that
 side.
 
+## Where Model Settings Live
+
+- **modelle** tab (menu bar popover): the **verarbeitung** switch, one status row per card of the active
+  path, and **modelle öffnen**. It reads local state and downloads nothing.
+- **rede modelle** window: all model management for the active path only. Under **online** it shows
+  online extras, the OpenAI key and the model offer. Under **lokal · sicher** it shows local speech
+  recognition, Whisper, the language model and **dieser Mac** (chip, memory and free disk, which the fit
+  hints are based on). Cards of the other path are hidden, not dimmed, and your saved choices for that
+  path stay stored.
+- **rede gedächtnis & privatsphäre** window, facet **gedächtnis**: the embedding model used by semantic
+  writing memory. It is auxiliary Memory behaviour, not part of the online or local choice, and it runs on
+  this Mac on both paths. It is downloaded only when you press **laden** there (about 146 MB).
+
+In every installed model row, the green check means *active* only. **nutzen** makes a model the active
+one; **nicht nutzen** clears that choice and deletes nothing. An installed but unused model is shown as
+plain text. Clearing a choice is not a lasting off switch while a model stays installed: under
+**lokal · sicher**, rede may choose the first loaded model again at launch or when a model view opens,
+as the note under **nicht nutzen** says.
+
 ## Local Speech Engines
 
-Set **verarbeitung** to **lokal · sicher**, then open **Einstellungen > Modelle** and use the **lokale
-spracherkennung** card. It applies to every transcription while **lokal · sicher** is selected,
-including the additional dictation shortcut (`fn + Shift + Ctrl`, formerly **Diktat lokal**). That
+Set **verarbeitung** to **lokal · sicher** in the **modelle** tab, then use the **lokale spracherkennung**
+card there or in the **rede modelle** window. It applies to every transcription while **lokal · sicher**
+is selected, including the additional dictation shortcut (`fn + Shift + Ctrl`, formerly **Diktat lokal**). That
 shortcut follows the global choice like any other dictation; there is no local-only shortcut. With
 **online** selected the card is not shown and rede does not transcribe locally.
 
@@ -31,13 +50,14 @@ How the choice behaves:
 - **Choosing an engine only saves a preference.** It does not download anything, does not change the
   Whisper model you picked, and does not touch the live text switches. rede never switches your engine or
   downloads a model at launch, and a model or engine choice you made earlier is respected.
-- **Only explicit actions fetch files:** **laden** (Moonshine) and **vorbereiten** (Apple Speech, which
-  asks macOS to install the German speech assets from Apple). Switching **verarbeitung** to
-  **lokal · sicher** while Whisper is the chosen engine and no Whisper model is installed also starts
-  the Whisper download, as before.
+- **Only explicit actions fetch files:** **laden** (Moonshine, Whisper, GGUF) and **vorbereiten** (Apple
+  Speech, which asks macOS to install the German speech assets from Apple). Switching **verarbeitung** to
+  **lokal · sicher** never starts a download, not even when Whisper is the chosen engine and its model is
+  missing.
 - **prüfen** re-checks files that are already installed. It works offline and loads nothing.
-- **entfernen** (Moonshine) moves the files to the Trash; the space is freed when you empty it. macOS
-  manages the Apple assets, so rede cannot remove them.
+- **entfernen** (Moonshine) moves the files to the Trash; the space is freed when you empty it. Whisper's
+  **neu laden** removes its files and loads them fresh. macOS manages the Apple assets, so rede cannot
+  remove them.
 - **lokal · sicher is available once your chosen engine is ready** — Apple Speech or Moonshine as well as
   Whisper. You do not need a Whisper model installed for that; it only serves as the fallback below.
 - A row says what is missing and what happens meanwhile. If the chosen engine isn't ready, rede uses your
@@ -88,9 +108,11 @@ The app detects installed model folders that contain `AudioEncoder.mlmodelc`, `M
 
 ## Install From The App
 
-Open rede, go to **Einstellungen > Modelle**, choose a Whisper model and click **laden**. Picking **lokal · sicher** under **verarbeitung** does not start a download; if Whisper is the chosen engine and its model is missing, use **laden** here as well to install it into the local cache.
+Open the **modelle** tab in the menu bar popover and click **modelle öffnen**, or open the **rede modelle** window directly. Choose a Whisper model there and click **laden** to install it into the local cache. Picking **lokal · sicher** under **verarbeitung** does not start a download; if Whisper is the chosen engine and its model is missing, use **laden** there as well.
 
-After the model is installed, the rede transcription workflow can run in local mode. Rewriting workflows run locally when a local llama.cpp (GGUF) model is selected and **lokal · sicher** is on; the choice between online and local processing is one exclusive global switch, not a per-mode setting, and it covers every rewrite kind and every custom mode. If a step fails, rede stays on the side you chose; it never falls back from local to OpenAI or the other way round. Download and manage GGUF rewrite models in the **Lokale Modelle** window (under **lokal · sicher**, the link at the bottom of the **lokale transkription (Whisper)** card in **Einstellungen > Modelle** is labelled **weitere modelle**; that window lists Whisper, GGUF rewrite models and embedding, not Apple Speech or Moonshine).
+Deleting a Whisper or GGUF model asks for confirmation first and then removes its files from the local cache at once. Only Moonshine files go to the Trash.
+
+After the model is installed, the rede transcription workflow can run in local mode. Rewriting workflows run locally when a local llama.cpp (GGUF) model is selected and **lokal · sicher** is on; the choice between online and local processing is one exclusive global switch, not a per-mode setting, and it covers every rewrite kind and every custom mode. If a step fails, rede stays on the side you chose; it never falls back from local to OpenAI or the other way round. Download and manage GGUF rewrite models in the **rede modelle** window. That window lists Whisper and GGUF rewrite models, not Apple Speech or Moonshine; the embedding model is managed separately, in the **rede gedächtnis & privatsphäre** window (see [Where Model Settings Live](#where-model-settings-live)).
 
 ## Optional Manual Install
 
@@ -143,15 +165,24 @@ A matching GGUF architecture and a checksum establish format and artifact identi
 
 The secondary Hugging Face feed queries the 32 most recently updated `ggml-org` GGUF repos, accepts
 single-file Q4_K_M or Q4_0 exports, and pins downloads to the returned repository revision and LFS
-hash. It excludes draft/MTP and multimodal projection companion files. This bounded discovery pool
-is not a complete list of the latest releases or a runtime-compatibility guarantee.
+hash. It excludes draft/MTP and multimodal projection companion files, and it hides models that are
+already installed or too large for your Mac. This bounded discovery pool is not a complete list of the
+latest releases or a runtime-compatibility guarantee. The feed shows its scope line and a reload button.
+Known limit: the service does not yet report offline, HTTP or parse errors separately, so a failed check
+currently looks like an empty list. The reload button asks again.
 You can also load a `.gguf` URL. Normal in-app GGUF downloads require pressing **laden**.
 
 ### What the tags mean
 
 - **neu** marks entries added in the current catalog refresh.
 - **nicht lokal geprüft** means that exact file has not been load-tested with rede's llama.cpp build.
-- **lokal geprüft** means that exact file loaded and ran with that build. It is not a quality verdict.
+- **lädt und läuft** (with the build and date shown) means that exact file loaded and ran with that build.
+  It is historical evidence for that file, not a minimum runtime version and not a quality verdict.
+- **N von M synthetischen fällen bestanden** appears only for an exact file that rede has checked itself,
+  on a small set of synthetic German rewrite cases. It is a neutral count, not a score, a ranking or a
+  recommendation.
+- Each row also shows the catalog date (**katalogstand**): the day that entry's publisher metadata was last
+  verified, not a release or "added" date. Legacy rows show **unbekannt**.
 
 ### No automatic quality recommendation
 
@@ -161,7 +192,8 @@ availability, not quality. rede does **not** currently recommend a model.
 
 The reason is short: a recommendation would need a model that keeps every fact intact when it rewrites
 German text, and the candidates we tested in rede's own small rewrite checks did not do that reliably.
-So no entry is promoted, no winner is named, and we do not publish pass counts as a quality score. The
+So no entry is promoted and no winner is named. Where rede has checked an exact file itself, the models
+window shows that check as a neutral count next to the file; it is not a quality score or a ranking. The
 other new entries have not been tested for rewrite quality at all. Fitting in memory, or loading
 successfully, tells you nothing about how well a model rewrites; try a model on your own text before you
 rely on it. RAM figures are estimates, not a speed promise.
