@@ -12,7 +12,7 @@ settings:
     MACOSX_DEPLOYMENT_TARGET: "14.0"
     ONLY_ACTIVE_ARCH: NO
     MARKETING_VERSION: "1.2.0"
-    CURRENT_PROJECT_VERSION: "6"
+    CURRENT_PROJECT_VERSION: "7"
   configs:
     # SPARKLE_ENABLED gates all updater code; a Mac App Store variant builds without it
     # (stores forbid self-updating apps). DEBUG must stay explicit for the Debug config.

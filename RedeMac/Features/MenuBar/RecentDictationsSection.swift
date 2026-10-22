@@ -24,23 +24,32 @@ struct RecentDictationsSection: View {
   private func content(_ recents: [RecentDictation]) -> some View {
     VStack(spacing: 0) {
       header
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 4)
+        .padding(.horizontal, MenuBarTokens.pageGutter)
+        .padding(.top, 10)
+        .padding(.bottom, 6)
 
-      VStack(spacing: 6) {
-        ForEach(recents) { entry in
+      // One flat card with hairline separators instead of one box per entry: the list reads as a
+      // single quiet object, clearly secondary to the mode rows above it.
+      VStack(spacing: 0) {
+        ForEach(Array(recents.enumerated()), id: \.element.id) { index, entry in
+          if index > 0 {
+            Divider()
+              .padding(.leading, 26)
+          }
           RecentDictationRow(entry: entry, modeName: spokenModeName(for: entry))
         }
       }
+      .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+      .tokenCard(cornerRadius: 10)
       .padding(.horizontal, 16)
 
       if !appState.isArchiveEnabled {
         archiveOffCaption
-          .padding(.horizontal, 16)
+          .padding(.horizontal, MenuBarTokens.pageGutter)
           .padding(.top, 6)
       }
     }
+    .padding(.bottom, 4)
   }
 
   // MARK: Header
@@ -93,8 +102,8 @@ struct RecentDictationsSection: View {
 
 // MARK: - Single recent-dictation row
 
-/// One recent dictation. The WHOLE row is a single `.plain` copy Button on a flat `.tokenCard`.
-/// Hover brightens the fill one step and lifts the glyph to `.primary`; a copy shows the shared
+/// One recent dictation inside the section's shared card. The WHOLE row is a single `.plain` copy
+/// Button. Hover tints the row and lifts the glyph to `.primary`; a copy shows the shared
 /// `QuickCopyGlyph` checkmark and a green "kopiert" for 1.5 s, then re-arms on re-tap.
 private struct RecentDictationRow: View {
   let entry: RecentDictation
@@ -130,16 +139,15 @@ private struct RecentDictationRow: View {
           .fixedSize()
 
         QuickCopyGlyph(copied: copied)
-          .font(.system(size: 12, weight: .semibold))
+          .font(.system(size: 11, weight: .semibold))
           .foregroundStyle(
             isHovered
               ? AnyShapeStyle(HierarchicalShapeStyle.primary)
-              : AnyShapeStyle(HierarchicalShapeStyle.secondary))
+              : AnyShapeStyle(HierarchicalShapeStyle.tertiary))
       }
       .padding(.horizontal, 10)
-      .padding(.vertical, 7)
+      .padding(.vertical, 6)
       .background(hoverTint)
-      .tokenCard(cornerRadius: 8)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -151,9 +159,10 @@ private struct RecentDictationRow: View {
     .accessibilityHint("kopiert den text in die zwischenablage")
   }
 
-  /// Subtle one-step brighten on top of the token surface while hovered.
+  /// Subtle one-step brighten on top of the card surface while hovered; the section clips it to the
+  /// card's rounded corners.
   private var hoverTint: some View {
-    RoundedRectangle(cornerRadius: 8, style: .continuous)
+    Rectangle()
       .fill(Color.primary.opacity(isHovered ? (colorScheme == .dark ? 0.06 : 0.04) : 0))
   }
 

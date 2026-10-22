@@ -39,6 +39,14 @@ extension WorkflowType {
 /// light and dark mode. All opacities are chosen so the tinted fills have
 /// at least 3:1 contrast against a `.controlBackgroundColor` surface.
 enum MenuBarTokens {
+  // MARK: Layout
+
+  /// The one content column of the start page: brand mark, mode tiles, section labels and status
+  /// text start here, and the gear and the keycaps end at the same distance from the right edge.
+  /// Surfaces (banners, cards, footer pill) keep the 16 pt screen padding, so their edges sit just
+  /// outside this column.
+  static let pageGutter: CGFloat = 18
+
   // MARK: Card fills
 
   /// Neutral card fill that adapts to colorScheme.

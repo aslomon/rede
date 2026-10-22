@@ -107,8 +107,11 @@ private struct MainPageView: View {
   var body: some View {
     VStack(spacing: 0) {
       headerBand
-      MainPageQuickStrip(appState: appState)
-      WorkflowActivityStatus(appState: appState)
+      WorkflowActivityStatus(
+        appState: appState,
+        lockNote: ProcessingPath.selectorIsLocked(during: appState.currentPhase)
+          ? ProcessingPath.selectorLockedHint : nil,
+        inset: MenuBarTokens.pageGutter)
 
       if RedeInstallLocationService.shouldOfferMoveToApplications {
         installHintBanner
@@ -138,21 +141,28 @@ private struct MainPageView: View {
       // there is no data, so the popover stays pixel-identical for users without history.
       RecentDictationsSection(appState: appState)
 
-      // Engine/model selection lives only in Settings → Modelle now; the popover start page no
-      // longer carries the bottom engine bar.
+      // Model management lives in the models hub (gear → modelle → öffnen); the start page carries
+      // only the compact provider selector in its header.
       AppFooter(appState: appState)
     }
   }
 
   // MARK: Header
 
+  /// Brand on the left, the one global provider choice and the settings gear on the right. The
+  /// brand mark and the gear sit on the same column as the mode tiles and keycaps below, so header
+  /// and modes read as one surface; nothing between header and modes competes with them.
   private var headerBand: some View {
     VStack(spacing: 0) {
       HStack(spacing: 7) {
         BrandMark()
         Wordmark(size: 16)
 
-        Spacer()
+        Spacer(minLength: 8)
+
+        // Same binding and lock as the models hub; a locked workflow explains itself in the
+        // activity line below.
+        ProcessingPathPicker(appState: appState, style: .compact)
 
         Button {
           appState.openSettings()
@@ -180,7 +190,7 @@ private struct MainPageView: View {
         .help(gearHelp)
         .accessibilityLabel(gearHelp)
       }
-      .padding(.horizontal, 16)
+      .padding(.horizontal, MenuBarTokens.pageGutter)
       .padding(.top, 12)
       .padding(.bottom, appState.isConfigured ? 12 : 8)
 
