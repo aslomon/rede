@@ -115,11 +115,11 @@ struct HuggingFaceModelService: Sendable {
   private func data(from url: URL) async throws -> Data {
     do {
       let (data, response) = try await session.data(from: url)
-      guard let response = response as? HTTPURLResponse else {
+      guard let httpResponse = response as? HTTPURLResponse else {
         throw FetchError.invalidResponse
       }
-      guard (200..<300).contains(response.statusCode) else {
-        throw FetchError.http(statusCode: response.statusCode)
+      guard (200..<300).contains(httpResponse.statusCode) else {
+        throw FetchError.http(statusCode: httpResponse.statusCode)
       }
       return data
     } catch let error as FetchError {
