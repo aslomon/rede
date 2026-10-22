@@ -54,7 +54,8 @@ struct DictationTestStepView: View {
 
   private var testHint: String {
     if appState.appSettings.secureLocalModeEnabled {
-      return "sprich einen kurzen satz. die aufnahme bleibt lokal und läuft über \(ProcessingPath.localSpeechName(in: appState.appSettings))."
+      let engine = ProcessingPath.localSpeechName(in: appState.appSettings)
+      return "sprich einen kurzen satz. die aufnahme bleibt lokal und läuft über \(engine)."
     }
     return "sprich einen kurzen satz. audio wird für diesen test an OpenAI gesendet."
   }

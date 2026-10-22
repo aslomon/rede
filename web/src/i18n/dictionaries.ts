@@ -351,7 +351,7 @@ const de = {
           },
           {
             h: "alles an einem ort",
-            p: "das fenster „modelle“ verwaltet Whisper-modelle und umschreib-modelle gemeinsam: laden, prüfen, löschen — pro modelltyp gleich. das embedding-modell für das semantische schreibgedächtnis verwaltest du im fenster „gedächtnis & privatsphäre“. Apple Speech und Moonshine verwaltest du in der karte „lokale spracherkennung“. rede läuft auf Apple Silicon und Intel; die optionale Metal-beschleunigung für lokale modelle gibt es nur auf Apple Silicon, zum tempo auf Intel machen wir keine aussage.",
+            p: "das fenster „modelle“ verwaltet Whisper-modelle und umschreib-modelle gemeinsam: laden, neu prüfen, löschen — jede zeile ist gleich aufgebaut. löschen entfernt Whisper- und GGUF-dateien sofort und endgültig; nur Moonshine-dateien gehen in den papierkorb. das embedding-modell für das semantische schreibgedächtnis verwaltest du im fenster „gedächtnis & privatsphäre“. Apple Speech und Moonshine verwaltest du in der karte „lokale spracherkennung“. rede läuft auf Apple Silicon und Intel; die optionale Metal-beschleunigung für lokale modelle gibt es nur auf Apple Silicon, zum tempo auf Intel machen wir keine aussage.",
           },
         ],
       },
@@ -775,7 +775,7 @@ const en = {
           },
           {
             h: "all in one place",
-            p: "the “modelle” window manages Whisper models and rewrite models together: load, check, delete — identical per model type. the embedding model for semantic writing memory is managed in the “gedächtnis & privatsphäre” window. you manage Apple Speech and Moonshine in the “lokale spracherkennung” card. rede runs on Apple silicon and Intel; the optional Metal acceleration for local models is Apple silicon only, and we make no statement about speed on Intel.",
+            p: "the “modelle” window manages Whisper models and rewrite models together: load, re-check, delete — every row is built the same way. deleting removes Whisper and GGUF files at once and for good; only Moonshine files go to the trash. the embedding model for semantic writing memory is managed in the “gedächtnis & privatsphäre” window. you manage Apple Speech and Moonshine in the “lokale spracherkennung” card. rede runs on Apple silicon and Intel; the optional Metal acceleration for local models is Apple silicon only, and we make no statement about speed on Intel.",
           },
         ],
       },

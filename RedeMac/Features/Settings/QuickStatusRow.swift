@@ -5,8 +5,8 @@ import SwiftUI
 struct QuickStatusRow<Pill: View>: View {
   let icon: String
   let title: String
-  var detail: String? = nil
-  var jump: (label: String, perform: () -> Void)? = nil
+  var detail: String?
+  var jump: (label: String, perform: () -> Void)?
   let pill: Pill
 
   init(

@@ -12,7 +12,6 @@ struct RecordingPillLiveCard: View {
   let onStop: () -> Void
   let onCancel: () -> Void
 
-
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       header

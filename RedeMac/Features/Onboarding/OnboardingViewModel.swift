@@ -178,11 +178,11 @@ final class OnboardingViewModel {
     case .processing:
       return appState.appSettings.secureLocalModeEnabled || isOpenAIKeyConfigured()
     case .models:
-      // Engine-aware like the rest of the app: a local setup is complete with Apple Speech or
-      // Moonshine and no Whisper. Online with a key needs nothing local; online without a key
-      // still falls back to the installed Whisper, as before.
+      // Mirrors `AppState.transcriptionBackendReady`: a local setup is complete with Apple Speech
+      // or Moonshine and no Whisper; online needs the OpenAI key and nothing local — an installed
+      // Whisper is no fallback for the online route.
       if appState.appSettings.secureLocalModeEnabled { return appState.localTranscriptionReady }
-      return isOpenAIKeyConfigured() ? true : appState.selectedLocalModelIsInstalled
+      return isOpenAIKeyConfigured()
     }
   }
 
@@ -197,7 +197,7 @@ final class OnboardingViewModel {
     case .models:
       return appState.appSettings.secureLocalModeEnabled
         ? "wähl eine spracherkennung und lade, was fehlt."
-        : "ohne API-Key braucht rede ein geladenes Whisper-Modell."
+        : "für „online · OpenAI“ fehlt der API-Key."
     default:
       return nil
     }

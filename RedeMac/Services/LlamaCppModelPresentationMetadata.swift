@@ -33,7 +33,7 @@ struct LlamaCppModelPresentationMetadata: Equatable, Sendable {
     "gemma-3-12b-it-q4-k-m": .init(family: "Gemma", generation: "3", catalogDate: nil),
     "qwen3-14b-q4-k-m": .init(family: "Qwen", generation: "3", catalogDate: nil),
     "gemma-3-27b-it-q4-k-m": .init(family: "Gemma", generation: "3", catalogDate: nil),
-    "qwen3-32b-q4-k-m": .init(family: "Qwen", generation: "3", catalogDate: nil),
+    "qwen3-32b-q4-k-m": .init(family: "Qwen", generation: "3", catalogDate: nil)
   ]
 
   /// nil for ids outside the bundled catalog (live Hugging Face rows, custom URLs, installed files

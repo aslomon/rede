@@ -62,19 +62,29 @@ struct MemoryMasterSection: View {
         InfoDisclosure("was memory macht") {
           VStack(alignment: .leading, spacing: 5) {
             Text(
-              "wörter lernen: sucht im verlauf nach wiederkehrenden namen und fachbegriffen. namen/fremdwörter werden nach zwei vorkommen übernommen, fachbegriffe nach drei."
+              "wörter lernen: sucht im verlauf nach wiederkehrenden namen und fachbegriffen. "
+                + "namen/fremdwörter werden nach zwei vorkommen übernommen, fachbegriffe nach drei."
             )
             Text(
-              "schreibbeispiele (E-Mail-Memory): speichert fertige, von rede erzeugte texte aus den umschreib-modi — nicht nur E-Mail, auch Prompt und Social — lokal mit embeddings (höchstens 30 tage, 300 beispiele). beim nächsten umschreiben findet es ähnliche frühere beispiele als hintergrund, in jeder app. bei prompt- und code-zielen kommen nur beispiele aus dem Prompt-modus infrage, und gespeicherte mail-threads fließen nur bei e-mail-zielen ein."
+              "schreibbeispiele (E-Mail-Memory): speichert fertige, von rede erzeugte texte aus den "
+                + "umschreib-modi — nicht nur E-Mail, auch Prompt und Social — lokal mit embeddings "
+                + "(höchstens 30 tage, 300 beispiele). beim nächsten umschreiben findet es ähnliche "
+                + "frühere beispiele als hintergrund, in jeder app. bei prompt- und code-zielen kommen nur "
+                + "beispiele aus dem Prompt-modus infrage, und gespeicherte mail-threads fließen nur bei "
+                + "e-mail-zielen ein."
             )
             Text(
-              "lernen aus korrekturen: liest nach dem einfügen optional nochmal den feldinhalt, um deine manuellen korrekturen als vorschläge zu erkennen."
+              "lernen aus korrekturen: liest nach dem einfügen optional nochmal den feldinhalt, um "
+                + "deine manuellen korrekturen als vorschläge zu erkennen."
             )
             Text(
-              "memory aus stoppt nur das lernen aus dem verlauf und die suche nach früheren schreibbeispielen. bereits gelernte begriffe bleiben als wörter aktiv und werden weiter zum erkennen, schreiben und korrigieren genutzt."
+              "memory aus stoppt nur das lernen aus dem verlauf und die suche nach früheren "
+                + "schreibbeispielen. bereits gelernte begriffe bleiben als wörter aktiv und werden weiter "
+                + "zum erkennen, schreiben und korrigieren genutzt."
             )
             Text(
-              "Apple Mail und der dauerhafte mail-verlauf haben eigene schalter und einen eigenen speicher. memory ein- oder auszuschalten ändert an diesen beiden schaltern nichts."
+              "Apple Mail und der dauerhafte mail-verlauf haben eigene schalter und einen eigenen "
+                + "speicher. memory ein- oder auszuschalten ändert an diesen beiden schaltern nichts."
             )
           }
         }
@@ -184,8 +194,7 @@ struct MemoryMasterSection: View {
           .foregroundStyle(.secondary)
       }
     } else if let error = appState.localModelManager.lastError,
-      appState.appSettings.semanticEmailMemoryEnabled
-    {
+      appState.appSettings.semanticEmailMemoryEnabled {
       Text(error)
         .font(.system(size: 10.5))
         .foregroundStyle(.red)
@@ -194,14 +203,16 @@ struct MemoryMasterSection: View {
   }
 
   private var emailMemoryPillState: RedeStatusPill.State {
+    // Off, or paused while the verlauf is off: neither reads as ready.
     if !appState.appSettings.semanticEmailMemoryEnabled { return .muted }
+    if !appState.isArchiveEnabled { return .muted }
     if appState.semanticEmailMemoryIsReady { return .ready }
     if appState.semanticEmailEmbeddingIsPreparing { return .download }
     return .warning
   }
 
   private var memoryPillState: RedeStatusPill.State {
-    if !appState.isUnifiedMemoryEnabled { return .muted }
+    if !appState.isUnifiedMemoryEnabled || !appState.isArchiveEnabled { return .muted }
     if appState.semanticEmailEmbeddingIsPreparing { return .download }
     if appState.appSettings.semanticEmailMemoryEnabled, !appState.semanticEmailEmbeddingIsReady {
       return .warning
@@ -216,14 +227,16 @@ struct MemoryMasterSection: View {
       DestructiveClearButton(
         "memory löschen",
         message:
-          "alle automatisch gelernten begriffe werden entfernt. verlauf, schreibbeispiele und Mail bleiben unberührt. das lässt sich nicht rückgängig machen."
+          "alle automatisch gelernten begriffe werden entfernt. verlauf, schreibbeispiele und Mail "
+            + "bleiben unberührt. das lässt sich nicht rückgängig machen."
       ) {
         appState.clearMemory()
       }
       DestructiveClearButton(
         "schreibbeispiele löschen",
         message:
-          "alle gespeicherten schreibbeispiele (E-Mail-Memory) werden entfernt. verlauf, gelernte begriffe und Mail bleiben unberührt. das lässt sich nicht rückgängig machen."
+          "alle gespeicherten schreibbeispiele (E-Mail-Memory) werden entfernt. verlauf, gelernte "
+            + "begriffe und Mail bleiben unberührt. das lässt sich nicht rückgängig machen."
       ) {
         appState.clearEmailSemanticMemory()
       }

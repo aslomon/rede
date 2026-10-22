@@ -19,7 +19,7 @@ struct ModelManagementRow: View {
   struct Deletion {
     let displayName: String
     let freedSizeText: String?
-    var message: String? = nil
+    var message: String?
     let perform: () -> Void
   }
 
@@ -27,24 +27,24 @@ struct ModelManagementRow: View {
   let marker: Marker
   /// State as text: `geladen · 7,2 GB` / `nicht geladen · 7,2 GB`.
   let stateText: String
-  var facts: String? = nil
-  var dateLine: String? = nil
-  var fitLine: String? = nil
-  var fit: SystemCapabilities.Fit? = nil
-  var verification: LocalModelCatalogPresentation.VerificationPill? = nil
-  var rewriteCasesLine: String? = nil
-  var tokenBudgetLine: String? = nil
-  var progress: Progress? = nil
-  var loadDisabledReason: String? = nil
-  var errorText: String? = nil
+  var facts: String?
+  var dateLine: String?
+  var fitLine: String?
+  var fit: SystemCapabilities.Fit?
+  var verification: LocalModelCatalogPresentation.VerificationPill?
+  var rewriteCasesLine: String?
+  var tokenBudgetLine: String?
+  var progress: Progress?
+  var loadDisabledReason: String?
+  var errorText: String?
 
-  var use: (() -> Void)? = nil
-  var stopUsing: (() -> Void)? = nil
-  var load: (() -> Void)? = nil
-  var cancel: (() -> Void)? = nil
-  var recheck: (() -> Void)? = nil
+  var use: (() -> Void)?
+  var stopUsing: (() -> Void)?
+  var load: (() -> Void)?
+  var cancel: (() -> Void)?
+  var recheck: (() -> Void)?
   var recheckLabel = "neu prüfen"
-  var deletion: Deletion? = nil
+  var deletion: Deletion?
   /// Disables every action (e.g. while another download runs) without hiding any of them.
   var actionsDisabled = false
 

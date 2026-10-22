@@ -32,7 +32,7 @@ struct MemoryOverviewFacet: View {
           jump: (label: "öffnen", perform: { navigation.facet = .memory })
         ) {
           RedeStatusPill(
-            state: appState.isUnifiedMemoryEnabled ? .ready : .muted,
+            state: appState.isUnifiedMemoryEnabled && appState.isArchiveEnabled ? .ready : .muted,
             label: appState.unifiedMemoryStatusLabel)
         }
 

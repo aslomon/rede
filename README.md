@@ -63,9 +63,10 @@ switch) are kept and take effect only when you switch to that side.
 
 ### 🎙️ Local speech engines and local live text
 
-With **verarbeitung** set to **lokal · sicher**, you choose under **modelle → lokale spracherkennung**
-what transcribes locally. The card, its engines and local live text appear only under **lokal · sicher**;
-with **online** selected they are not shown and rede does not transcribe locally in their place:
+With **verarbeitung** set to **lokal · sicher**, you choose in the **lokale spracherkennung** card of the
+**rede modelle** window what transcribes locally; the **modelle** tab only shows its status and opens the
+window. The card, its engines and local live text appear only under **lokal · sicher**; with **online**
+selected they are not shown and rede does not transcribe locally in their place:
 
 | Engine                                         | Needs                      | Notes                                                                                                                                  |
 | ---------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -74,9 +75,12 @@ with **online** selected they are not shown and rede does not transcribe locally
 | **Moonshine · Deutsch** (German Small, v0.1.5) | macOS 14+                  | About 122 MB, MIT license. Files come from `download.moonshine.ai`; each one is checked against a pinned SHA-256 before it is used.    |
 
 - **Nothing happens by itself.** Choosing an engine only saves your preference. Only an explicit action
-  fetches anything: **laden** (Moonshine) or **vorbereiten** (Apple's language data, via macOS).
-  **prüfen** re-checks files that are already installed, offline. rede never switches your engine or
-  downloads a model at launch, and the Whisper model you already chose stays as it is.
+  fetches anything: **laden** (Moonshine, Whisper, GGUF models) or **vorbereiten** (Apple's language
+  data, via macOS). **prüfen** re-checks files that are already installed, offline. rede never switches
+  your engine or downloads a model at launch, and the Whisper model you already chose stays as it is.
+- **Removing is per engine.** Deleting a Whisper or GGUF model asks first, then deletes its files at once
+  — they do not go to the Trash. Only Moonshine's **entfernen** moves its files to the Trash. Whisper's
+  **neu laden** removes the files and loads them fresh; a GGUF row's **neu prüfen** only re-reads the disk.
 - **Local live text** (**live-text lokal beim sprechen**, off by default) shows your words in the
   floating pill while you speak — **on your Mac, only under lokal · sicher**. It is the local
   counterpart of OpenAI live text, which belongs to the online path only: just the side you selected
@@ -107,7 +111,9 @@ with **online** selected they are not shown and rede does not transcribe locally
   discovery pool by update time, not a popularity ranking or a complete release list. It accepts
   single-file Q4_K_M or Q4_0 exports, skips draft/MTP and multimodal-projection companion files, hides
   models already installed or too large for your Mac, and pins each download to the repository revision
-  and LFS hash it returned. A failed check currently looks like an empty list; the reload button asks again.
+  and LFS hash it returned. The feed tells its outcomes apart: offline, an HTTP error, an unreadable answer, an interrupted
+  connection and an answer with nothing left to show each read differently. After a failed check the rows
+  from the last successful one stay, marked with their age, and the reload button asks again.
 - **Any `.gguf` URL** — paste a link to a niche fine-tune and run it on the spot.
 - **RAM fit, not a quality recommendation.** rede reads your chip, RAM and free disk and tells you
   whether a model's estimated memory need fits comfortably, tightly or not at all, and disables **laden**
@@ -259,6 +265,8 @@ The **gedächtnis & privatsphäre** window has four facets:
 - **verlauf** holds stored dictations as text only, without audio, for 90 days. Its statistics sit in a
   collapsed group on top.
 - **gedächtnis** holds the Memory master, the Apple Mail cards, the learning switch and the embedding model.
+  Switching the Memory master on starts the one-time embedding model download (about 146 MB, no content of
+  yours) if the model is missing; the embedding row's **laden** starts the same download.
 - **protokolle** holds the app log (app names and window titles, no dictated text) and the learning log (your
   corrections, verbatim, for 30 days or 200 entries), each with its own clear action.
 

@@ -782,6 +782,8 @@ final class AppState {
 
   var unifiedMemoryStatusLabel: String {
     guard isUnifiedMemoryEnabled else { return "aus" }
+    // The flags can stay on while the verlauf is off, but ingestion and lookup are then inert.
+    guard appSettings.archiveEnabled else { return "pausiert" }
     if semanticEmailEmbeddingIsPreparing { return "lädt" }
     if appSettings.semanticEmailMemoryEnabled, !semanticEmailEmbeddingIsReady {
       return "modell fehlt"

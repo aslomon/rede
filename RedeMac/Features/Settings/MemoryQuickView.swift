@@ -16,7 +16,7 @@ struct MemoryQuickView: View {
           QuickStatusRow(icon: "clock.arrow.circlepath", title: "verlauf") { archivePill }
           QuickStatusRow(icon: "brain", title: "memory") {
             RedeStatusPill(
-              state: appState.isUnifiedMemoryEnabled ? .ready : .muted,
+              state: appState.isUnifiedMemoryEnabled && appState.isArchiveEnabled ? .ready : .muted,
               label: appState.unifiedMemoryStatusLabel)
           }
           QuickStatusRow(icon: "envelope", title: "Apple Mail") { mailPill }

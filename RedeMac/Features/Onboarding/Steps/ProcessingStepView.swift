@@ -8,6 +8,12 @@ struct ProcessingStepView: View {
 
   private var isLocal: Bool { appState.appSettings.secureLocalModeEnabled }
 
+  /// Same lock as the shared `verarbeitung` card: reopening the wizard during a dictation must not
+  /// switch the route that run is using.
+  private var isLocked: Bool {
+    ProcessingPath.selectorIsLocked(during: appState.currentPhase)
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: OnboardingChrome.contentSpacing) {
       VStack(spacing: 10) {
@@ -20,7 +26,7 @@ struct ProcessingStepView: View {
           detail: LocalASRSettingsCopy.secureLocalProcessing(
             usesWhisper: appState.appSettings.selectedLocalASR == nil)
         ) {
-          appState.appSettings.secureLocalModeEnabled = true
+          choose(local: true)
         }
 
         choiceCard(
@@ -32,8 +38,15 @@ struct ProcessingStepView: View {
           detail:
             "schnell und stark. audio und text gehen an die OpenAI-API. eigener API-Key nötig."
         ) {
-          appState.appSettings.secureLocalModeEnabled = false
+          choose(local: false)
         }
+      }
+
+      if isLocked {
+        Text(ProcessingPath.selectorLockedHint)
+          .font(.system(size: 10.5))
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
       }
 
       if isLocal {
@@ -44,6 +57,12 @@ struct ProcessingStepView: View {
         }
       }
     }
+  }
+
+  /// The one writer of the route in this step; re-checks the lock at tap time, not only in the view.
+  private func choose(local: Bool) {
+    guard !ProcessingPath.selectorIsLocked(during: appState.currentPhase) else { return }
+    appState.appSettings.secureLocalModeEnabled = local
   }
 
   private func choiceCard(
@@ -107,6 +126,7 @@ struct ProcessingStepView: View {
       )
     }
     .buttonStyle(.plain)
+    .disabled(isLocked)
     .help(title)
     .accessibilityLabel(title)
     .accessibilityAddTraits(selected ? .isSelected : [])

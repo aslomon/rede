@@ -46,8 +46,7 @@ struct HuggingFaceModelService: Sendable {
       repos += try await listRepos(author: author, limit: perAuthorLimit)
     }
 
-    let fetched = try await withThrowingTaskGroup(of: (Int, LlamaCppModelCatalog.Model?).self) {
-      group in
+    let fetched = try await withThrowingTaskGroup(of: (Int, LlamaCppModelCatalog.Model?).self) { group in
       for (index, repo) in repos.enumerated() {
         group.addTask { (index, try await self.model(forRepo: repo.id, revision: repo.sha)) }
       }
@@ -81,8 +80,7 @@ struct HuggingFaceModelService: Sendable {
   ]
 
   private func model(forRepo repo: String, revision: String?) async throws
-    -> LlamaCppModelCatalog.Model?
-  {
+    -> LlamaCppModelCatalog.Model? {
     let lowerRepo = repo.lowercased()
     guard !Self.excludedFragments.contains(where: lowerRepo.contains) else { return nil }
     guard let revision, revision.range(of: #"^[a-f0-9]{40}$"#, options: .regularExpression) != nil,

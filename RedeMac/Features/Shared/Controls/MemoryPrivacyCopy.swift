@@ -100,7 +100,8 @@ enum MemoryPrivacyCopy {
 
   static let clearArchiveMessage =
     "alle gespeicherten diktate werden von diesem Mac entfernt. app-protokoll, lern-protokoll, "
-    + "gelernte begriffe und Mail bleiben unberührt. das lässt sich nicht rückgängig machen."
+    + "gelernte begriffe, schreibbeispiele (E-Mail-Memory) und Mail bleiben unberührt. das lässt "
+    + "sich nicht rückgängig machen."
 
   static let clearAppLogMessage =
     "das app-protokoll (app-name und fenstertitel) wird von diesem Mac entfernt. verlauf, "

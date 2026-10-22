@@ -3,8 +3,8 @@ import Foundation
 /// How the live Hugging Face feed reads in the models hub: loading, a list, an honestly empty list,
 /// or one of the failures. Pure. The failure kinds mirror what the feed service can tell apart
 /// (offline, HTTP status, unreadable response, transport) so „no models“ is never conflated with
-/// „could not ask“. `HuggingFaceFeedSnapshot.init(manager:)` is the one adapter from the manager's
-/// state; everything else renders only this snapshot.
+/// „could not ask“. `HuggingFaceFeedSnapshot.init(manager:visibleModelCount:)` is the one adapter
+/// from the manager's state; everything else renders only this snapshot.
 enum HuggingFaceFeedIssue: Equatable {
   case offline
   case http(status: Int)
@@ -17,20 +17,35 @@ struct HuggingFaceFeedSnapshot: Equatable {
   /// Rows that survive the hub's filters (not installed, not too large for this Mac).
   var visibleModelCount = 0
   /// When the feed was last asked, whatever the outcome.
-  var lastChecked: Date? = nil
+  var lastChecked: Date?
   /// When the feed last answered successfully; any rows shown come from that answer.
-  var lastSucceeded: Date? = nil
-  var issue: HuggingFaceFeedIssue? = nil
+  var lastSucceeded: Date?
+  var issue: HuggingFaceFeedIssue?
 }
 
 extension HuggingFaceFeedSnapshot {
-  /// Builds the snapshot from the manager. Until the manager reports its check outcome, only the
-  /// facts it already exposes are known — the date and failure fields stay nil, and the state
-  /// then reads as „unknown“ instead of guessing between offline and empty.
+  /// Builds the snapshot from the manager's non-persisted check outcome. A failed check keeps the
+  /// rows of the last successful one, so `issue` and `lastSucceeded` can both be set; the rows
+  /// shown then carry their own age instead of a fresh-looking date.
   @MainActor
   init(manager: LocalModelManager, visibleModelCount: Int) {
     self.init(
-      isFetching: manager.isFetchingHuggingFace, visibleModelCount: visibleModelCount)
+      isFetching: manager.isFetchingHuggingFace,
+      visibleModelCount: visibleModelCount,
+      lastChecked: manager.huggingFaceLastChecked,
+      lastSucceeded: manager.huggingFaceLastSucceeded,
+      issue: manager.huggingFaceFailure.map { HuggingFaceFeedIssue($0) })
+  }
+}
+
+extension HuggingFaceFeedIssue {
+  init(_ error: HuggingFaceModelService.FetchError) {
+    switch error {
+    case .offline: self = .offline
+    case .http(let statusCode): self = .http(status: statusCode)
+    case .invalidResponse: self = .invalidResponse
+    case .transport: self = .transport
+    }
   }
 }
 
@@ -40,8 +55,8 @@ enum HuggingFaceFeedPresentation {
     case list
     /// The feed answered and nothing is left to show.
     case empty
-    /// The manager reports no outcome: the feed was empty, failed or not asked yet — none of these
-    /// is claimed. Replaced by `.empty` / `.failed` once the manager exposes the check result.
+    /// No outcome yet: the feed was not asked, or the request was cancelled before it answered.
+    /// Never shown after a success or a failure — those are `.empty` / `.list` / `.failed`.
     case unknown
     case failed(HuggingFaceFeedIssue)
   }
@@ -64,8 +79,8 @@ enum HuggingFaceFeedPresentation {
     case .list: return nil
     case .empty: return "keine zusätzlichen modelle gefunden — das ist die antwort des katalogs."
     case .unknown:
-      return "keine zusätzlichen modelle zu sehen — der katalog war leer oder nicht erreichbar. "
-        + "„neu laden“ fragt erneut."
+      guard snapshot.lastChecked != nil else { return nil }
+      return "der katalog hat noch nicht geantwortet — „neu laden“ fragt erneut."
     case .failed(let issue): return failureCopy(issue)
     }
   }

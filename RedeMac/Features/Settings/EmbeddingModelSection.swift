@@ -53,8 +53,9 @@ struct EmbeddingModelSection: View {
       deletion: installed
         ? ModelManagementRow.Deletion(
           displayName: model.displayName, freedSizeText: size,
-          message: "ohne das modell kann rede schreibbeispiele nicht einordnen oder suchen, bis "
-            + "du es wieder lädst (~\(size), ohne deine inhalte).",
+          message: "löscht die datei sofort und endgültig, nicht in den papierkorb. ohne das modell "
+            + "kann rede schreibbeispiele nicht einordnen oder suchen, bis du es wieder lädst "
+            + "(~\(size), ohne deine inhalte).",
           perform: { manager.deleteLlamaCpp(model) }) : nil
     )
   }

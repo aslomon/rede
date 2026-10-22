@@ -29,8 +29,7 @@ struct LocalLanguageModelsSection: View {
       trailing: { ModelsStatusPills.languageModel(appState) }
     ) {
       if let recommendation = Presentation.recommendation(
-        system: manager.system, installedIDs: installedIDs)
-      {
+        system: manager.system, installedIDs: installedIDs) {
         recommendationCard(recommendation)
       }
 
@@ -77,8 +76,8 @@ struct LocalLanguageModelsSection: View {
           Text(
             "„nicht nutzen“ löscht kein modell. solange danach keins gewählt ist, kann rede in "
               + "„lokal · sicher“ beim start, im tab modelle oder beim bearbeiten eines modus wieder "
-              + "das erste geladene modell wählen. entfernen kannst du ein modell mit dem "
-              + "papierkorb."
+              + "das erste geladene modell wählen. mit dem mülleimer-symbol löschst du die datei "
+              + "sofort und endgültig."
           )
         }
       }

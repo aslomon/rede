@@ -18,8 +18,7 @@ struct ModelsQuickView: View {
 
       SettingsSection("modelle", icon: "shippingbox") {
         VStack(spacing: 6) {
-          ForEach(path.modelsCards.filter { $0 != .processing && $0 != .modelOffer }, id: \.self) {
-            card in
+          ForEach(path.modelsCards.filter { $0 != .processing && $0 != .modelOffer }, id: \.self) { card in
             row(for: card)
           }
         }

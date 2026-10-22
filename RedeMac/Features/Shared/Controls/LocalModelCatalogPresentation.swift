@@ -158,7 +158,7 @@ enum LocalModelCatalogPresentation {
       }
       return VerificationPill(
         label: "nicht lokal geprüft",
-        help: "diese datei wurde auf keinem mac von rede geladen und getestet.")
+        help: "für diese datei hat rede keinen protokollierten lade- und lauf-nachweis.")
     }
   }
 
