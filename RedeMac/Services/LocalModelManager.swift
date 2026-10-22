@@ -30,6 +30,12 @@ final class LocalModelManager {
   /// Chat models fetched live from Hugging Face for the "browse more" section.
   private(set) var huggingFaceModels: [LlamaCppModelCatalog.Model] = []
   private(set) var isFetchingHuggingFace = false
+  /// Last attempted Hugging Face discovery request, not persisted.
+  private(set) var huggingFaceLastChecked: Date?
+  /// Last successful Hugging Face discovery request, not persisted.
+  private(set) var huggingFaceLastSucceeded: Date?
+  /// Last Hugging Face discovery failure; download/delete errors remain in `lastError`.
+  private(set) var huggingFaceFailure: HuggingFaceModelService.FetchError?
   @ObservationIgnored private var didFetchHuggingFace = false
 
   /// Live GGUF download tasks keyed by catalog id. Not observed.
@@ -175,9 +181,21 @@ final class LocalModelManager {
     guard !isFetchingHuggingFace else { return }
     isFetchingHuggingFace = true
     defer { isFetchingHuggingFace = false }
+    huggingFaceLastChecked = Date()
     let service = HuggingFaceModelService(
       session: URLSession(configuration: .ephemeral))
-    huggingFaceModels = await service.fetchChatModels()
-    didFetchHuggingFace = true
+    do {
+      let models = try await service.fetchChatModels()
+      huggingFaceModels = models
+      huggingFaceLastSucceeded = Date()
+      huggingFaceFailure = nil
+      didFetchHuggingFace = true
+    } catch is CancellationError {
+      return
+    } catch let error as HuggingFaceModelService.FetchError {
+      huggingFaceFailure = error
+    } catch {
+      huggingFaceFailure = .transport
+    }
   }
 }

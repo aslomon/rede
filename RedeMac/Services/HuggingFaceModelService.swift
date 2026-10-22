@@ -4,6 +4,13 @@ import Foundation
 /// not a complete release tracker. Metadata absent from the API (parameter size, RAM fit) is parsed
 /// heuristically from the file/repo name — good enough for the hardware fit, never load-bearing.
 struct HuggingFaceModelService: Sendable {
+  enum FetchError: Error, Equatable, Sendable {
+    case offline
+    case http(statusCode: Int)
+    case invalidResponse
+    case transport
+  }
+
   /// Trusted orgs whose GGUFs we surface. ggml-org is the official llama.cpp conversion org, so its
   /// files carry correct chat templates and pooling metadata.
   static let trustedAuthors = ["ggml-org"]
@@ -21,8 +28,8 @@ struct HuggingFaceModelService: Sendable {
     let sha: String?
   }
 
-  private struct TreeEntry: Decodable {
-    struct LFS: Decodable {
+  private struct TreeEntry: Decodable, Sendable {
+    struct LFS: Decodable, Sendable {
       let oid: String
       let size: Int64
     }
@@ -33,18 +40,19 @@ struct HuggingFaceModelService: Sendable {
   // MARK: - Fetch
 
   /// Recent single-file Q4_K_M/Q4_0 artifacts, preserving publisher update order, not size rank.
-  func fetchChatModels(perAuthorLimit: Int = 32) async -> [LlamaCppModelCatalog.Model] {
+  func fetchChatModels(perAuthorLimit: Int = 32) async throws -> [LlamaCppModelCatalog.Model] {
     var repos: [RepoSummary] = []
     for author in Self.trustedAuthors {
-      repos += await listRepos(author: author, limit: perAuthorLimit)
+      repos += try await listRepos(author: author, limit: perAuthorLimit)
     }
 
-    let fetched = await withTaskGroup(of: (Int, LlamaCppModelCatalog.Model?).self) { group in
+    let fetched = try await withThrowingTaskGroup(of: (Int, LlamaCppModelCatalog.Model?).self) {
+      group in
       for (index, repo) in repos.enumerated() {
-        group.addTask { (index, await self.model(forRepo: repo.id, revision: repo.sha)) }
+        group.addTask { (index, try await self.model(forRepo: repo.id, revision: repo.sha)) }
       }
       var result: [(Int, LlamaCppModelCatalog.Model)] = []
-      for await (index, model) in group {
+      for try await (index, model) in group {
         if let model { result.append((index, model)) }
       }
       return result.sorted { $0.0 < $1.0 }.map { $0.1 }
@@ -53,16 +61,17 @@ struct HuggingFaceModelService: Sendable {
     return Self.deduped(fetched)
   }
 
-  private func listRepos(author: String, limit: Int) async -> [RepoSummary] {
-    guard
-      let url = URL(
-        string:
-          "https://huggingface.co/api/models?author=\(author)&filter=gguf&sort=lastModified&direction=-1&limit=\(limit)&full=true"
-      ),
-      let (data, _) = try? await session.data(from: url),
-      let summaries = try? JSONDecoder().decode([RepoSummary].self, from: data)
-    else { return [] }
-    return summaries
+  private func listRepos(author: String, limit: Int) async throws -> [RepoSummary] {
+    guard let url = URL(
+      string:
+        "https://huggingface.co/api/models?author=\(author)&filter=gguf&sort=lastModified&direction=-1&limit=\(limit)&full=true"
+    ) else { throw FetchError.invalidResponse }
+    let data = try await data(from: url)
+    do {
+      return try JSONDecoder().decode([RepoSummary].self, from: data)
+    } catch {
+      throw FetchError.invalidResponse
+    }
   }
 
   /// Repo-name fragments that mark non-chat or junk artifacts we never want to surface.
@@ -71,14 +80,21 @@ struct HuggingFaceModelService: Sendable {
     "infill", "-qat", "-assistant", "-mtp", "draft", "vocabs",
   ]
 
-  private func model(forRepo repo: String, revision: String?) async -> LlamaCppModelCatalog.Model? {
+  private func model(forRepo repo: String, revision: String?) async throws
+    -> LlamaCppModelCatalog.Model?
+  {
     let lowerRepo = repo.lowercased()
     guard !Self.excludedFragments.contains(where: lowerRepo.contains) else { return nil }
     guard let revision, revision.range(of: #"^[a-f0-9]{40}$"#, options: .regularExpression) != nil,
-      let url = URL(string: "https://huggingface.co/api/models/\(repo)/tree/\(revision)"),
-      let (data, _) = try? await session.data(from: url),
-      let files = try? JSONDecoder().decode([TreeEntry].self, from: data)
+      let url = URL(string: "https://huggingface.co/api/models/\(repo)/tree/\(revision)")
     else { return nil }
+    let data = try await data(from: url)
+    let files: [TreeEntry]
+    do {
+      files = try JSONDecoder().decode([TreeEntry].self, from: data)
+    } catch {
+      throw FetchError.invalidResponse
+    }
 
     // Prefer Q4_K_M, accepting Q4_0 for current Gemma exports. Never surface MTP/mmproj companions.
     guard
@@ -94,6 +110,36 @@ struct HuggingFaceModelService: Sendable {
 
     return Self.makeModel(repo: repo, fileName: file.path, sha256: lfs.oid,
       sizeBytes: lfs.size, revision: revision)
+  }
+
+  private func data(from url: URL) async throws -> Data {
+    do {
+      let (data, response) = try await session.data(from: url)
+      guard let httpResponse = response as? HTTPURLResponse else {
+        throw FetchError.invalidResponse
+      }
+      guard (200..<300).contains(httpResponse.statusCode) else {
+        throw FetchError.http(statusCode: httpResponse.statusCode)
+      }
+      return data
+    } catch let error as FetchError {
+      throw error
+    } catch let error as URLError {
+      if error.code == .cancelled {
+        throw CancellationError()
+      }
+      switch error.code {
+      case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed,
+        .internationalRoamingOff:
+        throw FetchError.offline
+      default:
+        throw FetchError.transport
+      }
+    } catch is CancellationError {
+      throw CancellationError()
+    } catch {
+      throw FetchError.transport
+    }
   }
 
   // MARK: - Mapping
