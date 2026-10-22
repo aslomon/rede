@@ -45,7 +45,7 @@ struct WorkflowRowView: View {
     .disabled(!enabled)
     .opacity(enabled ? 1 : 0.5)
     .onHover { hovering in
-      withAnimation(.easeOut(duration: 0.12)) {
+      withRedeAnimation(.easeOut(duration: 0.12)) {
         isHovered = hovering
       }
     }
@@ -84,6 +84,7 @@ struct WorkflowRowView: View {
       Image(systemName: type.icon)
         .font(.system(size: 15, weight: .semibold))
         .foregroundStyle(type.accentColorValue)
+        .accessibilityHidden(true)
     }
   }
 

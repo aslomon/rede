@@ -101,6 +101,8 @@ struct VocabularySettingsView: View {
         }
         .buttonStyle(PopoverIconButtonStyle(.primary))
         .disabled(newTerm.trimmingCharacters(in: .whitespaces).isEmpty)
+        .accessibilityLabel("begriff hinzufügen")
+        .help("begriff hinzufügen")
       }
 
       fuzzyToggle

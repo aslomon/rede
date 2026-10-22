@@ -18,7 +18,8 @@ enum ProcessingPath: Equatable {
 
   // MARK: - Modelle tab
 
-  /// Every card the Modelle tab can show. `ModelsSettingsView` renders them exhaustively.
+  /// Every card the models surfaces can show. `ModelsHubView` renders them exhaustively; the popover
+  /// `ModelsQuickView` shows one status row per card.
   enum ModelsCard: Hashable, CaseIterable {
     case processing
     /// OpenAI live text + Automatik.

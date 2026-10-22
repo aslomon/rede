@@ -42,7 +42,7 @@ enum MailMemoryCopy {
     "ausschalten stoppt das speichern und das nutzen: rede legt nichts mehr ab und liest beim "
       + "umschreiben nichts aus dem gespeicherten verlauf. schon gespeicherte mails bleiben als "
       + "dateien liegen, bis du sie unter „gespeicherte mails verwalten“ in den papierkorb "
-      + "legst — das geht auch bei aus. der schalter ist unabhängig von memory und archiv.",
+      + "legst — das geht auch bei aus. der schalter ist unabhängig von memory und verlauf.",
   ]
 
   static let contextDisclosure =

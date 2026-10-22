@@ -160,6 +160,7 @@ private struct MainPageView: View {
           ZStack(alignment: .topTrailing) {
             // gearshape (not "gear") — one symbol per concept, matches the system tab icon.
             Image(systemName: "gearshape")
+              .accessibilityHidden(true)
 
             if !appState.accessibilityPermissionGranted {
               Circle()
@@ -213,6 +214,7 @@ private struct MainPageView: View {
         Image(systemName: "key.fill")
           .font(.system(size: 16, weight: .medium))
           .foregroundStyle(.orange)
+          .accessibilityHidden(true)
       }
 
       Text("einrichtung nötig")
@@ -268,6 +270,7 @@ private struct MainPageView: View {
         .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(.orange)
         .frame(width: 18, height: 18)
+        .accessibilityHidden(true)
 
       VStack(alignment: .leading, spacing: 3) {
         Text("für sauberen anmeldestart nach /Applications verschieben.")
@@ -298,6 +301,7 @@ private struct MainPageView: View {
         .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(.orange)
         .frame(width: 18, height: 18)
+        .accessibilityHidden(true)
 
       VStack(alignment: .leading, spacing: 4) {
         Text("modell oder zugang fehlt.")
@@ -474,6 +478,7 @@ private struct WorkflowPageView: View {
       HStack(spacing: 5) {
         Image(systemName: workflow.type.icon)
           .font(.system(size: 11))
+          .accessibilityHidden(true)
           // Accent colour explicitly set — not overridden by .primary
           .foregroundStyle(workflow.type.accentColorValue)
         Text(appState.displayName(for: workflow.type))
@@ -494,6 +499,7 @@ private struct WorkflowPageView: View {
       Image(systemName: "clock.badge.exclamationmark")
         .font(.system(size: 11, weight: .semibold))
         .foregroundStyle(.orange)
+        .accessibilityHidden(true)
       Text(
         "aufnahme war zu lang und wurde nach \(minutes) Min automatisch gestoppt. "
           + "nur der anfang wurde übernommen."
@@ -833,6 +839,7 @@ private func variantChoicePopoverHint() -> some View {
     Image(systemName: "square.split.2x1")
       .font(.system(size: 24, weight: .semibold))
       .foregroundStyle(.secondary)
+      .accessibilityHidden(true)
     Text("version in der pille wählen")
       .font(.system(size: 13, weight: .semibold))
     Text("kommt erst nach deiner auswahl rein.")
@@ -869,6 +876,7 @@ private struct _AutoPasteView: View {
         Image(systemName: iconName)
           .font(.system(size: 24))
           .foregroundStyle(accent)
+          .accessibilityHidden(true)
       }
 
       Text(title)
@@ -928,6 +936,7 @@ private struct _ErrorView: View {
         Image(systemName: "exclamationmark.triangle.fill")
           .font(.system(size: 18))
           .foregroundStyle(.orange)
+          .accessibilityHidden(true)
       }
 
       Text(message)

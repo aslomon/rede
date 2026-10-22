@@ -21,7 +21,7 @@ struct DictationReplacementsBlock: View {
     VStack(alignment: .leading, spacing: 6) {
       HStack(spacing: 5) {
         Image(systemName: "arrow.left.arrow.right")
-          .font(.system(size: 9, weight: .semibold))
+          .font(.system(size: 10, weight: .semibold))
           .foregroundStyle(.secondary)
           .accessibilityHidden(true)
         Text("ersetzungen")
@@ -68,8 +68,9 @@ struct DictationReplacementsBlock: View {
         .accessibilityLabel("Wort")
         .onSubmit { addReplacement() }
       Image(systemName: "arrow.right")
-        .font(.system(size: 8, weight: .semibold))
+        .font(.system(size: 10, weight: .semibold))
         .foregroundStyle(.tertiary)
+        .accessibilityHidden(true)
       TextField("ersetzung", text: $newTo)
         .textFieldStyle(.roundedBorder)
         .font(.system(size: 11))
@@ -97,7 +98,7 @@ struct DictationReplacementsBlock: View {
     Text("schon vorhanden.")
       .font(.system(size: 10.5))
       .foregroundStyle(.orange)
-      .transition(.opacity)
+      .redeTransition(.opacity)
   }
 
   // MARK: - Mutations
@@ -117,7 +118,7 @@ struct DictationReplacementsBlock: View {
       flashDuplicateHint()
       return
     }
-    withAnimation(.easeOut(duration: 0.15)) {
+    withRedeAnimation(.easeOut(duration: 0.15)) {
       appState.appSettings.dictationDictionary.replacements.append(
         DictationReplacement(from: from, to: to, wholeWord: newWholeWord))
     }
@@ -127,9 +128,9 @@ struct DictationReplacementsBlock: View {
   }
 
   private func flashDuplicateHint() {
-    withAnimation(.easeOut(duration: 0.15)) { showDuplicateHint = true }
+    withRedeAnimation(.easeOut(duration: 0.15)) { showDuplicateHint = true }
     DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-      withAnimation(.easeOut(duration: 0.2)) { showDuplicateHint = false }
+      withRedeAnimation(.easeOut(duration: 0.2)) { showDuplicateHint = false }
     }
   }
 
@@ -139,7 +140,7 @@ struct DictationReplacementsBlock: View {
   }
 
   private func removeReplacement(_ replacement: DictationReplacement) {
-    withAnimation(.easeOut(duration: 0.15)) {
+    withRedeAnimation(.easeOut(duration: 0.15)) {
       appState.appSettings.dictationDictionary.replacements.removeAll { $0.id == replacement.id }
     }
   }

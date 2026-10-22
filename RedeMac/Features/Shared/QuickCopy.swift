@@ -15,7 +15,8 @@ struct QuickCopyGlyph: View {
   var body: some View {
     Image(systemName: copied ? "checkmark.circle.fill" : "doc.on.doc")
       .foregroundStyle(copied ? AnyShapeStyle(Color.green) : AnyShapeStyle(.foreground))
-      .animation(.easeInOut(duration: 0.15), value: copied)
+      .redeAnimation(.easeInOut(duration: 0.15), value: copied)
+      .accessibilityHidden(true)
   }
 }
 

@@ -2,8 +2,9 @@ import Foundation
 
 /// Pure presentation of the bundled GGUF catalog for the models hub: grouping, the facts line, the
 /// hardware fit line, evidence statements and disabled-reason copy. It never reads the legacy
-/// `qualityRank`, never selects or adopts a model and makes no quality claim — every statement is
-/// either a catalog fact, an estimate that says so, or the recorded evidence of one exact artifact.
+/// catalog sort rank, never selects or adopts a model and makes no quality claim — every statement
+/// is either a catalog fact, an estimate that says so, or the recorded evidence of one exact
+/// artifact.
 enum LocalModelCatalogPresentation {
   typealias Model = LlamaCppModelCatalog.Model
 

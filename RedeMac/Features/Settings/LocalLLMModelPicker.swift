@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Inline selection for the local rewrite model: every installed GGUF model shows as a selectable
 /// `ModelSelectRow` right here — no window round-trip just to activate a model that is already on
-/// disk. Downloads and deletes stay in the standalone "lokale modelle" window. llama.cpp is the
-/// only local runtime.
+/// disk. Downloads and deletes live in the `modelle` hub window. llama.cpp is the only local
+/// runtime.
 struct LocalLLMModelPicker: View {
   @Bindable var appState: AppState
 
@@ -16,7 +16,7 @@ struct LocalLLMModelPicker: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       if manager.llamaCppInstalled.isEmpty {
-        Text("noch kein GGUF-Modell auf diesem Mac — lade eins über „modelle laden …\u{201C}.")
+        Text("noch kein sprachmodell auf diesem Mac — lade eins über „modelle laden …\u{201C}.")
           .font(.system(size: 10.5))
           .foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
@@ -69,6 +69,7 @@ struct LocalLLMModelPicker: View {
       .buttonStyle(PopoverIconButtonStyle(.quiet))
       .disabled(manager.isRefreshing)
       .help("status prüfen")
+      .accessibilityLabel("modellstatus prüfen")
     }
   }
 

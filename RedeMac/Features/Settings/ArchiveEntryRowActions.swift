@@ -86,6 +86,7 @@ struct ArchiveEntryRowActions: View {
           ProgressView().controlSize(.small).scaleEffect(0.6)
         } else {
           Image(systemName: "arrow.triangle.2.circlepath")
+            .accessibilityHidden(true)
         }
         Text("neu umschreiben …")
       }

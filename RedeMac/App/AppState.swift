@@ -772,7 +772,7 @@ final class AppState {
 
   var semanticEmailMemoryStatusLabel: String {
     guard appSettings.semanticEmailMemoryEnabled else { return "aus" }
-    guard appSettings.archiveEnabled else { return "archiv aus" }
+    guard appSettings.archiveEnabled else { return "verlauf aus" }
     guard semanticEmailEmbeddingIsReady else {
       return semanticEmailEmbeddingIsPreparing ? "lädt" : "modell fehlt"
     }

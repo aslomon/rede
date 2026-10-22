@@ -190,7 +190,7 @@ struct NeutralEvidencePill: View {
   var body: some View {
     HStack(alignment: .firstTextBaseline, spacing: 4) {
       Image(systemName: "info.circle")
-        .font(.system(size: 9.5, weight: .semibold))
+        .font(.system(size: 10, weight: .semibold))
         .accessibilityHidden(true)
       Text(pill.label)
         .font(.system(size: 10.5, weight: .medium))

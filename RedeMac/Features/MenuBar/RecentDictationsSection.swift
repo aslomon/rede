@@ -54,11 +54,12 @@ struct RecentDictationsSection: View {
       if appState.isArchiveEnabled {
         if appState.archiveStore.entries.count > RecentDictationsBuffer.cap {
           Button("alle anzeigen") {
-            NotificationCenter.default.post(name: .openArchiveWindow, object: nil)
+            NotificationCenter.default.post(name: .openArchiveWindow, object: MemoryHubFacet.history)
           }
           // Deliberately text-only (like the footer "beenden") — a section header cue, not a CTA.
           .buttonStyle(FooterTextButtonStyle())
-          .help("archiv-fenster öffnen")
+          .help("verlauf öffnen")
+          .accessibilityLabel("alle diktate im verlauf anzeigen")
         }
       } else {
         RedeStatusPill(state: .muted, label: "nur diese sitzung")
@@ -71,11 +72,11 @@ struct RecentDictationsSection: View {
   private var archiveOffCaption: some View {
     HStack(spacing: 6) {
       Text("beim beenden weg.")
-        .font(.system(size: 10))
+        .font(.system(size: 10.5))
         .foregroundStyle(.secondary)
 
-      Button("archiv aktivieren") {
-        appState.openSettings(tab: 3)
+      Button("verlauf einschalten") {
+        NotificationCenter.default.post(name: .openArchiveWindow, object: MemoryHubFacet.history)
       }
       .buttonStyle(PopoverActionButtonStyle(.quiet))
 
@@ -143,7 +144,7 @@ private struct RecentDictationRow: View {
     }
     .buttonStyle(.plain)
     .onHover { hovering in
-      withAnimation(.easeOut(duration: 0.12)) { isHovered = hovering }
+      withRedeAnimation(.easeOut(duration: 0.12)) { isHovered = hovering }
     }
     .help(entry.finalText)
     .accessibilityLabel("diktat, \(modeName), \(RelativeTime.short(entry.date))")

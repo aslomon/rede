@@ -113,7 +113,7 @@ private struct VariantActionButtonStyle: ButtonStyle {
       .padding(.vertical, 6)
       .background(backgroundShape)
       .opacity(configuration.isPressed ? 0.72 : 1)
-      .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+      .redeAnimation(.easeOut(duration: 0.1), value: configuration.isPressed)
   }
 
   private var foregroundColor: Color {

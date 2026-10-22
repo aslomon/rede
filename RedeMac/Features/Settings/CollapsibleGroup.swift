@@ -23,7 +23,7 @@ struct CollapsibleGroup<Content: View>: View {
       } label: {
         HStack(spacing: 6) {
           Image(systemName: "chevron.right")
-            .font(.system(size: 9, weight: .semibold))
+            .font(.system(size: 10, weight: .semibold))
             .rotationEffect(.degrees(isOpen ? 90 : 0))
             .accessibilityHidden(true)
           Text(title)

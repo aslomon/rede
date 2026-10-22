@@ -106,7 +106,7 @@ struct OnlineExtrasContent: View {
           get: { routing.includesFieldText },
           set: onFieldText)
       ) {
-        Label("text aus dem aktuellen feld mitsenden", systemImage: "text.cursor")
+        Label("feldtext mitsenden", systemImage: "text.cursor")
           .labelStyle(QuietToggleLabelStyle())
       }
       .toggleStyle(.switch)
@@ -128,7 +128,7 @@ struct OnlineExtrasContent: View {
           "automatik erkennt, ob dein diktat eine e-mail oder ein ki-prompt ist, und passt das "
             + "umschreiben daran an. dafür gehen das diktat (gekürzt), der app-name, markierter "
             + "text und der text im aktuellen feld (gekürzt) an OpenAI. in passwortfeldern läuft "
-            + "nichts. den feldtext schickt rede nur in modi, die feldkontext ohnehin nutzen. "
+            + "nichts. den feldtext schickt rede nur in modi, die „feldtext einbeziehen“ ohnehin nutzen. "
             + "wie lange OpenAI diese anfragen aufbewahrt, steuert rede nicht. ist die erkennung "
             + "unsicher, läuft alles wie gewohnt. sie ist ein hilfsmittel, keine garantie."
         )

@@ -32,6 +32,7 @@ struct DictationFallbackCard: View {
         .foregroundStyle(RedeBrand.violet)
         .frame(width: 32, height: 32)
         .background(RedeBrand.violet.opacity(0.1), in: RoundedRectangle(cornerRadius: 9))
+        .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 3) {
         Text("dein text \(CopyOnlyCopy.phrase).")
           .font(.system(size: 13, weight: .semibold))

@@ -12,7 +12,6 @@ struct RecordingPillLiveCard: View {
   let onStop: () -> Void
   let onCancel: () -> Void
 
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -47,11 +46,11 @@ struct RecordingPillLiveCard: View {
             "xmark", tint: Color.primary.opacity(0.55), label: "Aufnahme abbrechen",
             action: onCancel)
         }
-        .transition(.opacity)
+        .redeTransition(.opacity)
       }
     }
     .frame(height: 22)
-    .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: isHovering)
+    .redeAnimation(.easeInOut(duration: 0.16), value: isHovering)
   }
 
   private func headerButton(

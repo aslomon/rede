@@ -88,8 +88,9 @@ struct OpenAIKeySection: View {
   private var maskedKey: some View {
     HStack(spacing: 6) {
       Image(systemName: "lock.fill")
-        .font(.system(size: 9))
+        .font(.system(size: 10))
         .foregroundStyle(.green.opacity(0.8))
+        .accessibilityHidden(true)
       Text(appState.apiKeyDisplayValue(for: .openAIAPIKey))
         .font(.system(size: 11, design: .monospaced))
         .foregroundStyle(.secondary)
@@ -137,7 +138,7 @@ struct OpenAIKeySection: View {
   private func helpStep(_ number: String, _ text: String) -> some View {
     HStack(alignment: .top, spacing: 6) {
       Text(number)
-        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+        .font(.system(size: 10, weight: .semibold, design: .monospaced))
         .foregroundStyle(.white)
         .frame(width: 16, height: 16)
         .background(Circle().fill(RedeBrand.violet))
@@ -191,7 +192,7 @@ struct OpenAIKeySection: View {
         }
       }
       .buttonStyle(PopoverActionButtonStyle(saved ? .secondary : .primary))
-      .animation(.easeInOut(duration: 0.2), value: saved)
+      .redeAnimation(.easeInOut(duration: 0.2), value: saved)
     }
   }
 
@@ -227,9 +228,9 @@ struct OpenAIKeySection: View {
       return
     }
 
-    withAnimation(.easeInOut(duration: 0.2)) { saved = true }
+    withRedeAnimation(.easeInOut(duration: 0.2)) { saved = true }
     DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-      withAnimation(.easeInOut(duration: 0.2)) { saved = false }
+      withRedeAnimation(.easeInOut(duration: 0.2)) { saved = false }
     }
   }
 }

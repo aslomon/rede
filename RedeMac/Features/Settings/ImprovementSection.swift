@@ -147,6 +147,7 @@ private struct ImprovementRow: View {
       Image(systemName: observation.changed ? "pencil.line" : "checkmark")
         .font(.system(size: 10, weight: .semibold))
         .foregroundStyle(observation.changed ? .orange : .secondary)
+        .accessibilityHidden(true)
       Text(appLabel)
         .font(.system(size: 11.5, weight: .semibold))
         .lineLimit(1)
@@ -170,7 +171,7 @@ private struct ImprovementRow: View {
   private func diffLine(label: String, text: String, accent: HierarchicalShapeStyle) -> some View {
     HStack(alignment: .top, spacing: 6) {
       Text(label)
-        .font(.system(size: 9, weight: .medium))
+        .font(.system(size: 10, weight: .medium))
         .foregroundStyle(.tertiary)
         .frame(width: 52, alignment: .leading)
       Text(truncated(text))
@@ -202,20 +203,22 @@ private struct ImprovementSuggestionRow: View {
       Image(systemName: "wand.and.stars")
         .font(.system(size: 11, weight: .semibold))
         .foregroundStyle(.blue)
+        .accessibilityHidden(true)
 
       HStack(spacing: 4) {
         Text(suggestion.from)
           .font(.system(size: 11.5, weight: .semibold))
           .lineLimit(1)
         Image(systemName: "arrow.right")
-          .font(.system(size: 9, weight: .semibold))
+          .font(.system(size: 10, weight: .semibold))
           .foregroundStyle(.secondary)
+          .accessibilityHidden(true)
         Text(suggestion.to)
           .font(.system(size: 11.5, weight: .semibold))
           .foregroundStyle(.blue)
           .lineLimit(1)
         Text("\(suggestion.count)×")
-          .font(.system(size: 9))
+          .font(.system(size: 10))
           .foregroundStyle(.secondary)
       }
 

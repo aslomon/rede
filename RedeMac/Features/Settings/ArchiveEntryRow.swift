@@ -79,6 +79,7 @@ struct ArchiveEntryRow: View {
       Image(systemName: expanded ? "chevron.up" : "chevron.down")
         .font(.system(size: 10, weight: .semibold))
         .foregroundStyle(.tertiary)
+        .accessibilityHidden(true)
         // 24×24pt hit area for the small glyph (DESIGN.md D2 floor); the row button next to it
         // already exposes the same action to VoiceOver, so the glyph itself stays hidden.
         .frame(width: 24, height: 24)

@@ -53,6 +53,7 @@ struct ModesStepView: View {
           Image(systemName: modeSymbol)
             .font(.system(size: 10, weight: .semibold))
             .foregroundStyle(accent)
+            .accessibilityHidden(true)
             // Purely decorative — duplicated by the SectionLabel text
             .accessibilityHidden(true)
           SectionLabel(text: title)
@@ -66,7 +67,7 @@ struct ModesStepView: View {
 
         HStack(spacing: 8) {
           Button {
-            withAnimation(.easeInOut(duration: 0.16)) { isEditing.wrappedValue.toggle() }
+            withRedeAnimation(.easeInOut(duration: 0.16)) { isEditing.wrappedValue.toggle() }
           } label: {
             Label(isEditing.wrappedValue ? "fertig" : "anpassen", systemImage: "pencil")
           }
@@ -120,7 +121,7 @@ struct ModesStepView: View {
 
         HStack(spacing: 8) {
           Button {
-            withAnimation(.easeInOut(duration: 0.16)) { isEditingSocial.toggle() }
+            withRedeAnimation(.easeInOut(duration: 0.16)) { isEditingSocial.toggle() }
           } label: {
             Label(isEditingSocial ? "fertig" : "anpassen", systemImage: "pencil")
           }

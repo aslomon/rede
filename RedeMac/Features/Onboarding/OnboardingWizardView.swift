@@ -85,6 +85,7 @@ struct OnboardingWizardView: View {
         Image(systemName: step.systemImage)
           .font(.system(size: 26, weight: .semibold))
           .foregroundStyle(step.accent)
+          .accessibilityHidden(true)
       }
       .accessibilityHidden(true)
 
