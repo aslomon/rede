@@ -333,8 +333,8 @@ struct ModeConfig: Codable, Sendable, Identifiable {
   static func legacyDefaultRewrite(for slot: WorkflowType) -> RewriteConfig {
     var config = defaultRewrite(for: slot)
     switch slot {
-    case .textImprover, .dampfAblassen: config.modelID = RewriteModelRegistry.strongModelID
-    case .emojiText: config.modelID = RewriteModelRegistry.fastModelID
+    case .textImprover, .dampfAblassen: config.modelID = RewriteModelRegistry.legacyStrongModelID
+    case .emojiText: config.modelID = RewriteModelRegistry.legacyFastModelID
     case .transcription, .localTranscription: config.modelID = RewriteModelRegistry.defaultModelID
     }
     return config

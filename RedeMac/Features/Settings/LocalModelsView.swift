@@ -212,7 +212,8 @@ struct LocalModelsView: View {
   }
 
   private var notInstalledChatModels: [LlamaCppModelCatalog.Model] {
-    LlamaCppModelCatalog.models.filter { !manager.isLlamaCppInstalled($0.id) }
+    LlamaCppModelCatalog.displayOrdered(
+      LlamaCppModelCatalog.models.filter { !manager.isLlamaCppInstalled($0.id) })
   }
 
   /// One downloaded model: shows what is installed and lets you activate / deactivate / delete it.

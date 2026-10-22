@@ -6,7 +6,7 @@ set -euo pipefail
 # Generated files stay in .derivedData-llamacpp-helper/ and are not tracked.
 
 LLAMACPP_REPO="${LLAMACPP_REPO:-https://github.com/ggml-org/llama.cpp.git}"
-LLAMACPP_REF="${LLAMACPP_REF:-b9360}"
+LLAMACPP_REF="${LLAMACPP_REF:-b11808}"
 UNIVERSAL_ARCHS="${UNIVERSAL_ARCHS:-arm64;x86_64}"
 FROM_SOURCE=false
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -21,8 +21,9 @@ usage() {
     echo "Usage: $0 [--ref <llama.cpp-release-or-commit>] [--repo <git-url>] [--from-source]"
     echo ""
     echo "Environment:"
-    echo "  LLAMACPP_REF       llama.cpp release tag/commit (default: b9360)"
+    echo "  LLAMACPP_REF       llama.cpp release tag/commit (default: b11808)"
     echo "  LLAMACPP_REPO      git repository URL"
+    echo "  LLAMACPP_ARM64_SHA256 / LLAMACPP_X64_SHA256: required for non-default release refs"
     echo "  UNIVERSAL_ARCHS    CMAKE_OSX_ARCHITECTURES value for --from-source"
 }
 
@@ -94,6 +95,19 @@ build_from_source() {
     cp -f "$built_helper" "$OUTPUT_HELPER"
 }
 
+verify_release_archive() {
+    local archive="$1" expected_sha="$2" actual_sha
+    if [[ ! "$expected_sha" =~ ^[a-fA-F0-9]{64}$ ]]; then
+        echo "A pinned archive SHA-256 is required before extraction: $archive" >&2
+        return 1
+    fi
+    actual_sha="$(shasum -a 256 "$archive" | awk '{print $1}')"
+    if [ "$actual_sha" != "$expected_sha" ]; then
+        echo "Release archive SHA-256 mismatch: $archive" >&2
+        return 1
+    fi
+}
+
 build_from_release_artifacts() {
     require_command curl
     require_command tar
@@ -104,9 +118,20 @@ build_from_release_artifacts() {
     local x64_dir="$WORK_DIR/extract-$LLAMACPP_REF-x64"
     local arm_url="https://github.com/ggml-org/llama.cpp/releases/download/$LLAMACPP_REF/llama-$LLAMACPP_REF-bin-macos-arm64.tar.gz"
     local x64_url="https://github.com/ggml-org/llama.cpp/releases/download/$LLAMACPP_REF/llama-$LLAMACPP_REF-bin-macos-x64.tar.gz"
+    local arm_sha="${LLAMACPP_ARM64_SHA256:-}" x64_sha="${LLAMACPP_X64_SHA256:-}"
+    if [ "$LLAMACPP_REF" = "b11808" ]; then
+        arm_sha="${arm_sha:-fad1d981cb7255271db900f60ff738f8ed92e36af156575b09df346ecfd53df3}"
+        x64_sha="${x64_sha:-ba29ac150b14a480f004c0c435ac4b7a7affc3c22f369fca1c276095d233143d}"
+    fi
+    if [[ ! "$arm_sha" =~ ^[a-fA-F0-9]{64}$ || ! "$x64_sha" =~ ^[a-fA-F0-9]{64}$ ]]; then
+        echo "Set both release archive SHA-256 pins for $LLAMACPP_REF." >&2
+        exit 1
+    fi
 
     curl -L --fail -o "$arm_archive" "$arm_url"
     curl -L --fail -o "$x64_archive" "$x64_url"
+    verify_release_archive "$arm_archive" "$arm_sha"
+    verify_release_archive "$x64_archive" "$x64_sha"
 
     rm -rf "$arm_dir" "$x64_dir"
     mkdir -p "$arm_dir" "$x64_dir"

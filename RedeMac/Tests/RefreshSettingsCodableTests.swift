@@ -213,11 +213,11 @@ final class RefreshSettingsCodableTests: XCTestCase {
 
   func testModeWithoutRewriteBlockKeepsPreviousSlotDefaults() throws {
     let expected: [WorkflowType: String] = [
-      .textImprover: RewriteModelRegistry.strongModelID,
-      .dampfAblassen: RewriteModelRegistry.strongModelID,
-      .emojiText: RewriteModelRegistry.fastModelID,
-      .transcription: RewriteModelRegistry.defaultModelID,
-      .localTranscription: RewriteModelRegistry.defaultModelID
+      .textImprover: "gpt-5.4",
+      .dampfAblassen: "gpt-5.4",
+      .emojiText: "gpt-4o-mini",
+      .transcription: "gpt-4o",
+      .localTranscription: "gpt-4o"
     ]
     for (slot, modelID) in expected {
       let mode = try JSONDecoder().decode(

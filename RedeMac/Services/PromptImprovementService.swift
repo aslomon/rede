@@ -81,7 +81,8 @@ extension AppState {
       provider = LlamaCppRewriteProvider(modelID: localModelID)
     } else if !appSettings.secureLocalModeEnabled, hasOpenAIKey {
       provider = OpenAIRewriteProvider(
-        modelID: RewriteModelRegistry.strongModelID, isRemoteAllowed: remoteGate.allowsRemote)
+        modelID: RewriteModelRegistry.recommendedModelID, reasoningEffort: .high,
+        isRemoteAllowed: remoteGate.allowsRemote)
     } else {
       return .failure(PromptImprovementError.noRewriteEngine)
     }

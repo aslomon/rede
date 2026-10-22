@@ -129,10 +129,23 @@ If the folder is nested differently, the app will not detect the model.
 
 ## Local Rewrite Models (llama.cpp / GGUF)
 
-rede rewrites locally with a bundled llama.cpp server on `127.0.0.1`. The catalog lists Qwen3 (1.7B to
-32B), Gemma 3 (4B to 27B), and newer Qwen3.5 (4B, 9B) and Gemma 4 (E2B, E4B in Q4_0) entries. You can
-also load any `.gguf` URL, and a live Hugging Face feed can show newly published models without an app
-update. A GGUF file downloads only when you press **laden**.
+rede rewrites locally with a bundled llama.cpp server on `127.0.0.1`. The 2026-10-22 refresh adds
+**Gemma 4 12B Q4_0** (7.22 GB, approximately 10.5 GB runtime RAM) and **Qwen3.8 27B Q4_0**
+(16.06 GB, approximately 19.5 GB runtime RAM), ahead of the other available catalog entries.
+Both downloads are pinned to immutable publisher revisions and SHA-256 checksums. Smaller Qwen3.5
+(4B, 9B) and Gemma 4 (E2B, E4B) options remain available, as do legacy Qwen3 and Gemma 3 entries.
+Presentation order does not change installed-model adoption or saved selections.
+
+The bundled runtime is pinned to **llama.cpp b11808** (2026-10-22). Its official arm64 and x86_64
+release archives are combined into a universal helper; the optional Metal backend is arm64-only.
+The new model files have not been benchmarked or run through a dictation/rewrite session in rede.
+A matching GGUF architecture and a checksum establish format and artifact identity, not quality.
+
+The secondary Hugging Face feed queries the 32 most recently updated `ggml-org` GGUF repos, accepts
+single-file Q4_K_M or Q4_0 exports, and pins downloads to the returned repository revision and LFS
+hash. It excludes draft/MTP and multimodal projection companion files. This bounded discovery pool
+is not a complete list of the latest releases or a runtime-compatibility guarantee.
+You can also load a `.gguf` URL. Normal in-app GGUF downloads require pressing **laden**.
 
 ### What the tags mean
 
@@ -156,6 +169,31 @@ rely on it. RAM figures are estimates, not a speed promise.
 If you already use a Gemma 4 E4B Q4_K_M file, it stays valid and selected. The publisher has withdrawn
 that quantization, so rede does not offer it as a download or recommend it again.
 
+### Online models and local speech (2026-10-22)
+
+The curated online rewrite choices are **GPT-6 Luna** and **GPT-6.1 Sol**. Luna remains the inexpensive
+default; explicit saved models and thinking efforts are preserved. The online prompt-improvement
+helper also uses Luna with High effort. Legacy migration uses separate historical model constants,
+so it cannot silently move an existing installation to Sol. GPT-4o remains only the missing-ID
+decode default for old settings, and GPT-4o mini remains the compatibility fallback when a selected
+online model is unavailable. Neither is promoted in the current curated menu. File transcription uses
+**gpt-transcribe**; live transcription uses **gpt-live-transcribe**. These IDs are current in the
+[official transcription guide](https://developers.openai.com/api/docs/guides/transcription).
+
+For local live German dictation on macOS 26, **Apple Speech** continues to use the OS-managed speech
+assets. Moonshine German Small Streaming remains pinned to its 2026-08-24 artifacts. Qwen3-ASR,
+Parakeet v3 and Voxtral were researched, but are not advertised as working engines: they require a
+separate native adapter/runtime. A newer hosted Qwen ASR service is not a downloadable local model.
+The global Online/Local choice is unchanged; updating the catalog never switches providers.
+
+Sources: [Gemma 4 12B](https://huggingface.co/google/gemma-4-12B-it),
+[GGUF export](https://huggingface.co/ggml-org/gemma-4-12B-it-GGUF),
+[Qwen3.8 27B](https://huggingface.co/Qwen/Qwen3.8-27B),
+[GGUF export](https://huggingface.co/unsloth/Qwen3.8-27B-GGUF),
+[GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna),
+[GPT-6.1 Sol](https://developers.openai.com/api/docs/models/gpt-6.1-sol),
+[llama.cpp b11808](https://github.com/ggml-org/llama.cpp/releases/tag/b11808).
+
 ### Context window
 
 How much text a local model sees at once is decided by the running server, not by the model card. A
@@ -163,7 +201,8 @@ How much text a local model sees at once is decided by the running server, not b
 
 - Local models run with a conservative **4,096-token** window by default. That includes the Qwen3.5 entries.
 - Only one exact file, the Gemma 4 E4B Q4_K_M mentioned above, has a measured larger window: 16,384 tokens
-  on the Apple Silicon test Mac with 48 GB of RAM. On smaller Macs rede estimates a smaller window.
+  on the Apple Silicon test Mac with 48 GB of RAM using b9360. This historical measurement has not
+  been repeated with b11808. On smaller Macs rede estimates a smaller window.
 - Context rede gathers from the app you are in is trimmed to that budget, so local rewriting sees less of
   a long document or mail thread than the online path does.
 

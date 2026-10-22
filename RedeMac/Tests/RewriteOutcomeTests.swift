@@ -58,9 +58,9 @@ final class RewriteOutcomeTests: XCTestCase {
   }
 
   func testFallbackNoteIsBuiltFromCuratedLabelsInGerman() {
-    let note = RewriteModelRegistry.fallbackNote(requested: "gpt-5.4", used: "gpt-4o-mini")
+    let note = RewriteModelRegistry.fallbackNote(requested: "gpt-6.1-sol", used: "gpt-6-luna")
     // Uses the friendly curated labels, not the raw ids, and reads in German du-form.
-    XCTAssertEqual(note, "Modell GPT-5.4 nicht verfügbar — GPT-4o mini verwendet.")
+    XCTAssertEqual(note, "Modell GPT-6.1 Sol nicht verfügbar — GPT-6 Luna verwendet.")
   }
 
   /// The default real-world case: chosen strong model rejected → universal safe fallback.

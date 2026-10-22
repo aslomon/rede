@@ -90,14 +90,17 @@ with **online** selected they are not shown and rede does not transcribe locally
 
 ### 🗂️ A model catalog that grows by itself — with RAM-fit hints, not a "best model" verdict
 
-- **A curated, checksum-pinned catalog** from small Macs to large ones: Qwen3 (1.7B–32B) and
-  Gemma 3 (4B–27B), plus newer Qwen3.5 (4B, 9B) and Gemma 4 (E2B, E4B in Q4_0) entries. Newer entries
-  carry the tags _neu_ and _nicht lokal geprüft_ until that exact file has been load-tested on a Mac;
-  _lokal geprüft_ means only that the file loaded and ran with rede's bundled llama.cpp build — not that
-  it writes well. A GGUF file downloads only when you press **laden**.
-- **A live Hugging Face feed** that discovers new GGUFs from trusted orgs, so fresh models can show up
-  **without an app update**. Junk repos are filtered, oversized models hidden, LFS hashes verified on
-  download.
+- **A curated, checksum-pinned catalog** from small Macs to large ones. The newest catalog entries,
+  Gemma 4 12B (Q4_0, 7.2 GB) and Qwen3.8 27B (Q4_0, 16.1 GB), are shown first among models you haven't
+  downloaded; smaller Qwen3.5 (4B, 9B) and Gemma 4 (E2B, E4B) options and the older Qwen3 (1.7B–32B)
+  and Gemma 3 (4B–27B) entries remain. The new entries use exact publisher revisions and SHA-256 pins.
+  New entries carry the tags _neu_ and _nicht lokal geprüft_ until that exact file has been load-tested;
+  _lokal geprüft_ means only that the file loaded and ran with the llama.cpp build shown on its tag,
+  not that it writes well. A GGUF file downloads only when you press **laden**.
+- **A live Hugging Face feed** that checks the 32 most recently updated `ggml-org` GGUF repos, a bounded
+  discovery pool by update time, not a popularity ranking or a complete release list. It accepts
+  single-file Q4_K_M or Q4_0 exports, skips draft/MTP and multimodal-projection companion files, hides
+  models too large for your Mac, and pins each download to the repository revision and LFS hash it returned.
 - **Any `.gguf` URL** — paste a link to a niche fine-tune and run it on the spot.
 - **RAM fit, not a quality recommendation.** rede reads your chip, RAM and free disk and tells you
   whether a model's estimated memory need fits comfortably, tightly or not at all, and disables **laden**
@@ -113,6 +116,7 @@ with **online** selected they are not shown and rede does not transcribe locally
   keeps working) — has a measured larger window: 16K on a 48 GB Apple Silicon test Mac, a smaller
   estimate on smaller Macs. Qwen and every other model stay at 4K, so long context is trimmed harder on
   the local path than online.
+  The larger-window measurement used llama.cpp b9360; it has not been repeated with b11808.
 
 ### 🧩 Context and Memory in every app (opt-in, stored on your Mac)
 
@@ -196,7 +200,10 @@ Two opt-in features for the online path, under **Modelle → online-extras**. Th
 modes start on **GPT-6 Luna**, the recommended default; you can pick another OpenAI model per mode. For
 Luna, **denkaufwand** (thinking effort) is off by default and can be raised to medium, high or very
 high — higher means a longer wait. For modes you already have, rede only _offers_ the switch to Luna
-in a banner; it never changes them silently.
+in a banner; it never changes them silently. GPT-6.1 Sol is the other curated choice, optional per
+mode: with Sol, rede sends no thinking effort until you choose one (OpenAI's default applies meanwhile);
+models you already saved stay as they are. The online prompt-improvement helper uses Luna with High
+thinking effort.
 
 ### 🎯 Five purpose-built modes — speech in, the _finished thing_ out
 

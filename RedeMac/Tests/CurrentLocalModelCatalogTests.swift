@@ -14,6 +14,16 @@ final class CurrentLocalModelCatalogTests: XCTestCase {
 
   private let downloads: [DownloadFixture] = [
     DownloadFixture(
+      id: "gemma-4-12b-it-q4-0", repository: "ggml-org/gemma-4-12B-it-GGUF",
+      revision: "a29b2a6b584a5bdcb672ccdcda99ea9faeacc51a",
+      fileName: "gemma-4-12B-it-Q4_0.gguf", sizeBytes: 7_219_673_216,
+      sha256: "3712b9bd32cae83a22f67ee7a4466d8d7a4f21646ac8a07d19bf9418e8767a70"),
+    DownloadFixture(
+      id: "qwen3.8-27b-q4-0", repository: "unsloth/Qwen3.8-27B-GGUF",
+      revision: "4ca720788d1e01f1bff70c033e0d0028fd02e502",
+      fileName: "Qwen3.8-27B-Q4_0.gguf", sizeBytes: 16_056_478_688,
+      sha256: "ede16c7b36e578ca87a8c70e011e4b4633a32c831c0ce76d0f474582384e671d"),
+    DownloadFixture(
       id: "qwen3.5-4b-q4-k-m", repository: "unsloth/Qwen3.5-4B-GGUF",
       revision: "e87f176479d0855a907a41277aca2f8ee7a09523",
       fileName: "Qwen3.5-4B-Q4_K_M.gguf", sizeBytes: 2_740_937_888,
@@ -80,6 +90,8 @@ final class CurrentLocalModelCatalogTests: XCTestCase {
 
   func testCurrentModelsDoNotDisplaceExistingDefaultSelection() {
     XCTAssertEqual(LlamaCppModelCatalog.models.first?.id, "qwen3-1.7b-q4-k-m")
+    XCTAssertEqual(LlamaCppModelCatalog.displayOrdered(LlamaCppModelCatalog.models).prefix(2).map(\.id),
+      ["gemma-4-12b-it-q4-0", "qwen3.8-27b-q4-0"])
     XCTAssertFalse(AppSettings().selectedLocalLLM.isConfigured)
   }
 

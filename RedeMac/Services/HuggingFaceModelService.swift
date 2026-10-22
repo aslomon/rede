@@ -1,7 +1,7 @@
 import Foundation
 
-/// Fetches GGUF chat models live from trusted Hugging Face orgs so the catalog expands automatically
-/// as new models are published. Metadata that isn't in the API (parameter size, RAM fit) is parsed
+/// Discovers recently updated GGUF chat repos from the trusted publisher. This bounded feed is
+/// not a complete release tracker. Metadata absent from the API (parameter size, RAM fit) is parsed
 /// heuristically from the file/repo name — good enough for the hardware fit, never load-bearing.
 struct HuggingFaceModelService: Sendable {
   /// Trusted orgs whose GGUFs we surface. ggml-org is the official llama.cpp conversion org, so its
@@ -16,8 +16,9 @@ struct HuggingFaceModelService: Sendable {
 
   // MARK: - API DTOs
 
-  private struct RepoSummary: Decodable {
+  private struct RepoSummary: Decodable, Sendable {
     let id: String
+    let sha: String?
   }
 
   private struct TreeEntry: Decodable {
@@ -31,69 +32,74 @@ struct HuggingFaceModelService: Sendable {
 
   // MARK: - Fetch
 
-  /// Top chat GGUFs (Q4_K_M) across the trusted orgs, sorted by quality. Network failures yield [].
-  func fetchChatModels(perAuthorLimit: Int = 16) async -> [LlamaCppModelCatalog.Model] {
-    var repos: [String] = []
+  /// Recent single-file Q4_K_M/Q4_0 artifacts, preserving publisher update order, not size rank.
+  func fetchChatModels(perAuthorLimit: Int = 32) async -> [LlamaCppModelCatalog.Model] {
+    var repos: [RepoSummary] = []
     for author in Self.trustedAuthors {
       repos += await listRepos(author: author, limit: perAuthorLimit)
     }
 
-    let fetched = await withTaskGroup(of: LlamaCppModelCatalog.Model?.self) { group in
-      for repo in repos {
-        group.addTask { await self.model(forRepo: repo) }
+    let fetched = await withTaskGroup(of: (Int, LlamaCppModelCatalog.Model?).self) { group in
+      for (index, repo) in repos.enumerated() {
+        group.addTask { (index, await self.model(forRepo: repo.id, revision: repo.sha)) }
       }
-      var result: [LlamaCppModelCatalog.Model] = []
-      for await model in group {
-        if let model { result.append(model) }
+      var result: [(Int, LlamaCppModelCatalog.Model)] = []
+      for await (index, model) in group {
+        if let model { result.append((index, model)) }
       }
-      return result
+      return result.sorted { $0.0 < $1.0 }.map { $0.1 }
     }
 
-    return Self.deduped(fetched).sorted { $0.qualityRank > $1.qualityRank }
+    return Self.deduped(fetched)
   }
 
-  private func listRepos(author: String, limit: Int) async -> [String] {
+  private func listRepos(author: String, limit: Int) async -> [RepoSummary] {
     guard
       let url = URL(
         string:
-          "https://huggingface.co/api/models?author=\(author)&filter=gguf&sort=downloads&direction=-1&limit=\(limit)"
+          "https://huggingface.co/api/models?author=\(author)&filter=gguf&sort=lastModified&direction=-1&limit=\(limit)&full=true"
       ),
       let (data, _) = try? await session.data(from: url),
       let summaries = try? JSONDecoder().decode([RepoSummary].self, from: data)
     else { return [] }
-    return summaries.map(\.id)
+    return summaries
   }
 
   /// Repo-name fragments that mark non-chat or junk artifacts we never want to surface.
   static let excludedFragments = [
     "embed", "vlm", "test-model", "stories", "models-moved", "whisper", "audio", "-tts", "reranker",
-    "infill", "-qat",
+    "infill", "-qat", "-assistant", "-mtp", "draft", "vocabs",
   ]
 
-  private func model(forRepo repo: String) async -> LlamaCppModelCatalog.Model? {
+  private func model(forRepo repo: String, revision: String?) async -> LlamaCppModelCatalog.Model? {
     let lowerRepo = repo.lowercased()
     guard !Self.excludedFragments.contains(where: lowerRepo.contains) else { return nil }
-    guard let url = URL(string: "https://huggingface.co/api/models/\(repo)/tree/main"),
+    guard let revision, revision.range(of: #"^[a-f0-9]{40}$"#, options: .regularExpression) != nil,
+      let url = URL(string: "https://huggingface.co/api/models/\(repo)/tree/\(revision)"),
       let (data, _) = try? await session.data(from: url),
       let files = try? JSONDecoder().decode([TreeEntry].self, from: data)
     else { return nil }
 
-    // A single-file Q4_K_M GGUF only — skip sharded ("00001-of-0000x") and non-chat artifacts.
+    // Prefer Q4_K_M, accepting Q4_0 for current Gemma exports. Never surface MTP/mmproj companions.
     guard
-      let file = files.first(where: { entry in
+      let file = files.filter({ entry in
         let name = entry.path.lowercased()
-        return name.hasSuffix(".gguf") && name.contains("q4_k_m") && !name.contains("-of-")
+        return name.range(of: #"(?:^|[-.])q4_(?:k_m|0)\.gguf$"#, options: .regularExpression) != nil
+          && !name.contains("-of-") && !name.contains("mtp") && !name.contains("mmproj")
+          && !name.contains("draft")
           && entry.lfs != nil
-      }),
+      }).sorted(by: { $0.path.lowercased().contains("q4_k_m") && !$1.path.lowercased().contains("q4_k_m") }).first,
       let lfs = file.lfs
     else { return nil }
 
-    return Self.makeModel(repo: repo, fileName: file.path, sha256: lfs.oid, sizeBytes: lfs.size)
+    return Self.makeModel(repo: repo, fileName: file.path, sha256: lfs.oid,
+      sizeBytes: lfs.size, revision: revision)
   }
 
   // MARK: - Mapping
 
-  static func makeModel(repo: String, fileName: String, sha256: String, sizeBytes: Int64)
+  static func makeModel(repo: String, fileName: String, sha256: String, sizeBytes: Int64,
+    revision: String = "main")
     -> LlamaCppModelCatalog.Model
   {
     let author = repo.split(separator: "/").first.map(String.init) ?? ""
@@ -108,13 +114,13 @@ struct HuggingFaceModelService: Sendable {
         of: "-gguf", with: ""),
       fileName: fileName,
       downloadURL: URL(
-        string: "https://huggingface.co/\(repo)/resolve/main/\(fileName)?download=true")!,
+        string: "https://huggingface.co/\(repo)/resolve/\(revision)/\(fileName)?download=true")!,
       sha256: sha256,
       sizeBytes: sizeBytes,
       // Weights + KV cache + runtime overhead.
       estimatedRuntimeRAMGB: gb + 2.5,
       parameterSize: params.map { Self.formatParams($0) } ?? "—",
-      quantization: "Q4_K_M",
+      quantization: fileName.lowercased().contains("q4_0") ? "Q4_0" : "Q4_K_M",
       licenseName: "—",
       licenseURL: URL(string: "https://huggingface.co/\(repo)"),
       blurb: "Live aus dem Hugging-Face-Katalog (\(author)).",

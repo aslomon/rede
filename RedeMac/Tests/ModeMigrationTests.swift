@@ -26,9 +26,9 @@ final class ModeMigrationTests: XCTestCase {
   func testExistingPreModeInstallationKeepsHistoricalSlotModels() {
     let result = migrate(isExistingInstallation: true).modes
 
-    XCTAssertEqual(model(result, .textImprover), RewriteModelRegistry.strongModelID)
-    XCTAssertEqual(model(result, .dampfAblassen), RewriteModelRegistry.strongModelID)
-    XCTAssertEqual(model(result, .emojiText), RewriteModelRegistry.fastModelID)
+    XCTAssertEqual(model(result, .textImprover), "gpt-5.4")
+    XCTAssertEqual(model(result, .dampfAblassen), "gpt-5.4")
+    XCTAssertEqual(model(result, .emojiText), "gpt-4o-mini")
     XCTAssertEqual(model(result, .transcription), RewriteModelRegistry.defaultModelID)
     XCTAssertEqual(model(result, .localTranscription), RewriteModelRegistry.defaultModelID)
   }

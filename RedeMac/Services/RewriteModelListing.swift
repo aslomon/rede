@@ -57,7 +57,7 @@ extension RewriteModelRegistry {
   private static func isChatModel(_ modelID: String) -> Bool {
     let lowered = modelID.lowercased()
     let prefixes = ["gpt-", "o1", "o3", "o4", "chatgpt"]
-    let excluded = ["audio", "realtime", "transcribe", "tts", "image", "embedding",
+    let excluded = ["audio", "realtime", "live", "transcribe", "tts", "image", "embedding",
       "search", "moderation"]
     return prefixes.contains { lowered.hasPrefix($0) }
       && !excluded.contains { lowered.contains($0) }

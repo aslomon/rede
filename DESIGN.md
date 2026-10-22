@@ -662,3 +662,12 @@ behält den Modus-Akzent zur Modus-Kodierung. Rot nur im Abbruch-Zustand.
   State explicitly that the text is already copied, with Cmd+V guidance and the existing
   primary button style plus QuickCopyGlyph feedback. Keep dismissal available.
 - Final output stays on the clipboard after successful insertion too; no delayed restoration.
+
+## Model catalog refresh — 2026-10-22
+
+Available GGUF rows use a presentation-only order: Gemma 4 12B and Qwen3.8 27B first, followed by
+the smaller current entries and older catalog rows. This does not change installed-model ordering,
+automatic adoption, saved selections, provider isolation, or the meaning of verification badges.
+The two added artifacts remain unverified in the app; no quality or speed winner is claimed.
+The curated online rewrite menu contains GPT-6 Luna and GPT-6.1 Sol; old stored IDs remain selectable.
+No new visual tokens, layout, controls, or navigation are introduced.

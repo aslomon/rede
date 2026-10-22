@@ -19,13 +19,15 @@ struct RewriteModelOption: Identifiable, Hashable {
 /// Curated registry of OpenAI chat models usable for rewriting, plus helpers to
 /// resolve unknown ids and to merge in models actually available on the account.
 enum RewriteModelRegistry {
-  // Stable, broadly available ids (safe fallbacks).
+  // Legacy decode sentinel: missing IDs in old settings retain their original behavior.
   static let defaultModelID = "gpt-4o"
+  static let legacyStrongModelID = "gpt-5.4"
+  static let legacyFastModelID = "gpt-4o-mini"
   static let recommendedModelID = "gpt-6-luna"
-  static let fastModelID = "gpt-4o-mini"
-  /// Stronger newer model for high-quality language tasks (verified available June 2026).
-  static let strongModelID = "gpt-5.4"
-  /// Universal hard fallback when a chosen model id is rejected by the API.
+  static let fastModelID = "gpt-6-luna"
+  /// Optional stronger tier, verified in the official catalog on 2026-10-22.
+  static let strongModelID = "gpt-6.1-sol"
+  /// Compatibility fallback: retain a separate model when Luna itself is unavailable.
   static let safeFallbackModelID = "gpt-4o-mini"
 
   /// Reasoning model defaults reject `temperature`; omit it until a supported non-reasoning
@@ -35,18 +37,6 @@ enum RewriteModelRegistry {
   static let curated: [RewriteModelOption] = [
     RewriteModelOption(
       id: "gpt-6-luna", label: "GPT-6 Luna", tier: "Sehr schnell & günstig", supportsTemperature: false),
-    RewriteModelOption(
-      id: "gpt-4o-mini", label: "GPT-4o mini", tier: "Schnell & günstig", supportsTemperature: true),
-    RewriteModelOption(
-      id: "gpt-4o", label: "GPT-4o", tier: "Ausgewogen", supportsTemperature: true),
-    RewriteModelOption(
-      id: "gpt-5.4-mini", label: "GPT-5.4 mini", tier: "Schnell, neuer", supportsTemperature: false),
-    RewriteModelOption(
-      id: "gpt-5.4", label: "GPT-5.4", tier: "Stark für Sprache", supportsTemperature: false),
-    RewriteModelOption(
-      id: "gpt-5.5", label: "GPT-5.5", tier: "Maximale Qualität", supportsTemperature: false),
-    RewriteModelOption(
-      id: "gpt-6-sol", label: "GPT-6 Sol", tier: "Ausgewogen", supportsTemperature: false),
     RewriteModelOption(
       id: "gpt-6.1-sol", label: "GPT-6.1 Sol", tier: "Ausgewogen", supportsTemperature: false)
   ]

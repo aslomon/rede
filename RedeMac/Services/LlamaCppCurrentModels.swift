@@ -1,10 +1,48 @@
 import Foundation
 
 extension LlamaCppModelCatalog {
-  /// Publisher metadata verified on 2026-10-19. Revision URLs and checksums refer to the same
+  /// Publisher metadata refreshed on 2026-10-22. Revision URLs and checksums refer to the same
   /// immutable artifacts. RAM values are conservative estimates. Recommendations require separate
   /// exact-artifact benchmark evidence; legacy ranks do not establish runtime compatibility.
   static let currentModels: [Model] = [
+    Model(
+      id: "gemma-4-12b-it-q4-0",
+      displayName: "Gemma 4 · 12B · Q4_0",
+      fileName: "gemma-4-12B-it-Q4_0.gguf",
+      downloadURL: URL(
+        string: "https://huggingface.co/ggml-org/gemma-4-12B-it-GGUF/"
+          + "resolve/a29b2a6b584a5bdcb672ccdcda99ea9faeacc51a/"
+          + "gemma-4-12B-it-Q4_0.gguf?download=true"
+      )!,
+      sha256: "3712b9bd32cae83a22f67ee7a4466d8d7a4f21646ac8a07d19bf9418e8767a70",
+      sizeBytes: 7_219_673_216,
+      estimatedRuntimeRAMGB: 10.5,
+      parameterSize: "12B",
+      quantization: "Q4_0",
+      licenseName: "Apache-2.0",
+      licenseURL: URL(string: "https://huggingface.co/google/gemma-4-12B-it"),
+      blurb: "Googles Gemma 4 in mittlerer Größe für lokale Umschreibungen auf Macs mit viel RAM.",
+      qualityRank: 0
+    ),
+    Model(
+      id: "qwen3.8-27b-q4-0",
+      displayName: "Qwen3.8 · 27B · Q4_0",
+      fileName: "Qwen3.8-27B-Q4_0.gguf",
+      downloadURL: URL(
+        string: "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/"
+          + "resolve/4ca720788d1e01f1bff70c033e0d0028fd02e502/"
+          + "Qwen3.8-27B-Q4_0.gguf?download=true"
+      )!,
+      sha256: "ede16c7b36e578ca87a8c70e011e4b4633a32c831c0ce76d0f474582384e671d",
+      sizeBytes: 16_056_478_688,
+      estimatedRuntimeRAMGB: 19.5,
+      parameterSize: "27B",
+      quantization: "Q4_0",
+      licenseName: "Apache-2.0",
+      licenseURL: URL(string: "https://huggingface.co/Qwen/Qwen3.8-27B"),
+      blurb: "Qwen3.8 in großer Ausführung für lokale Umschreibungen auf Macs mit sehr viel RAM.",
+      qualityRank: 0
+    ),
     Model(
       id: "qwen3.5-4b-q4-k-m",
       displayName: "Qwen3.5 · 4B · Q4_K_M",
@@ -86,4 +124,21 @@ extension LlamaCppModelCatalog {
       qualityRank: 0
     )
   ]
+
+  /// Presentation only: recent bundled entries precede older catalog entries. Never use this
+  /// order to adopt a model or select a provider; installed-model ordering remains unchanged.
+  static func displayOrdered(_ candidates: [Model]) -> [Model] {
+    let positions = Dictionary(currentModels.enumerated().map { ($1.id, $0) },
+      uniquingKeysWith: { min($0, $1) })
+    let catalogIDs = Set(models.map(\.id))
+    func position(_ model: Model) -> Int {
+      positions[model.id] ?? (catalogIDs.contains(model.id) ? currentModels.count : currentModels.count + 1)
+    }
+    return candidates.sorted {
+      let lhs = position($0), rhs = position($1)
+      if lhs != rhs { return lhs < rhs }
+      if $0.sizeBytes != $1.sizeBytes { return $0.sizeBytes < $1.sizeBytes }
+      return $0.id < $1.id
+    }
+  }
 }

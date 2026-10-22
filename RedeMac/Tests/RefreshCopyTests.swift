@@ -98,7 +98,7 @@ final class RefreshCopyTests: XCTestCase {
   }
 
   func testCurrentRefreshModelsShowOnlyExactArtifactVerification() {
-    XCTAssertEqual(LlamaCppModelCatalog.currentModels.count, 4)
+    XCTAssertEqual(LlamaCppModelCatalog.currentModels.count, 6)
     for current in LlamaCppModelCatalog.currentModels {
       let verified = current.id == "qwen3.5-4b-q4-k-m"
       let expected: [LocalModelBadge] = verified

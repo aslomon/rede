@@ -4,7 +4,7 @@ import XCTest
 
 final class RewriteModelRegistryTests: XCTestCase {
   func testVerifiedGPT6RewriteModelsAreCuratedWithoutTemperature() throws {
-    for id in ["gpt-6-luna", "gpt-6-sol", "gpt-6.1-sol"] {
+    for id in ["gpt-6-luna", "gpt-6.1-sol"] {
       let model = try XCTUnwrap(RewriteModelRegistry.curated.first { $0.id == id })
       XCTAssertNotEqual(model.label, id)
       XCTAssertFalse(model.supportsTemperature)
@@ -22,16 +22,15 @@ final class RewriteModelRegistryTests: XCTestCase {
 
   func testVerifiedMetadataAdditionPreservesExistingDefaults() {
     XCTAssertEqual(RewriteModelRegistry.defaultModelID, "gpt-4o")
-    XCTAssertEqual(RewriteModelRegistry.fastModelID, "gpt-4o-mini")
-    XCTAssertEqual(RewriteModelRegistry.strongModelID, "gpt-5.4")
+    XCTAssertEqual(RewriteModelRegistry.fastModelID, "gpt-6-luna")
+    XCTAssertEqual(RewriteModelRegistry.strongModelID, "gpt-6.1-sol")
     XCTAssertEqual(RewriteModelRegistry.safeFallbackModelID, "gpt-4o-mini")
   }
 
   func testRecommendedModelPreservesLegacyOrderAndResolutionDefaults() {
     XCTAssertEqual(RewriteModelRegistry.recommendedModelID, "gpt-6-luna")
     XCTAssertEqual(RewriteModelRegistry.curated.first?.tier, "Sehr schnell & günstig")
-    XCTAssertEqual(Array(RewriteModelRegistry.curated.dropFirst().prefix(5).map(\.id)),
-      ["gpt-4o-mini", "gpt-4o", "gpt-5.4-mini", "gpt-5.4", "gpt-5.5"])
+    XCTAssertEqual(RewriteModelRegistry.curated.map(\.id), ["gpt-6-luna", "gpt-6.1-sol"])
     XCTAssertEqual(RewriteModelRegistry.selectableEfforts(for: "gpt-6-luna"),
       [.none, .medium, .high, .xhigh])
     for model in ["gpt-6-luna", "gpt-6-sol", "gpt-6.1-sol", "gpt-4o", "unknown"] {

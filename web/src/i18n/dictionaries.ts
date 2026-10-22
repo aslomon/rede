@@ -270,7 +270,7 @@ const de = {
           },
           {
             h: "modell & denkaufwand",
-            p: "neue umschreib-modi starten mit GPT-6 Luna, dem empfohlenen standard. pro modus kannst du ein anderes OpenAI-modell wählen. bei Luna gibt es zusätzlich den denkaufwand: aus ist der standard, mittel, hoch und sehr hoch lassen das modell länger nachdenken — dein text kommt dann später. bestehende modi wechselt rede nie von selbst; im modelle-tab erscheint nur ein angebot, das du auch ablehnen kannst.",
+            p: "neue umschreib-modi starten mit GPT-6 Luna, dem empfohlenen standard. pro modus kannst du ein anderes OpenAI-modell wählen. GPT-6.1 Sol ist die zweite kuratierte wahl, optional pro modus: bei Sol sendet rede keinen denkaufwand und es gilt der OpenAI-standard, solange du keinen gewählt hast; sobald du einen wählst, sendet rede genau diesen. bei Luna gibt es zusätzlich den denkaufwand: aus ist der standard, mittel, hoch und sehr hoch lassen das modell länger nachdenken — dein text kommt dann später. bestehende modi wechselt rede nie von selbst; im modelle-tab erscheint nur ein angebot, das du auch ablehnen kannst.",
           },
           {
             h: "live-text beim sprechen (OpenAI)",
@@ -339,7 +339,7 @@ const de = {
           },
           {
             h: "modelle auswählen",
-            p: "der katalog reicht von kleinen bis zu großen modellen: Qwen3, Gemma 3 und neuere einträge mit Qwen3.5 und Gemma 4. rede zeigt dir anhand von chip, arbeitsspeicher und freiem speicher, ob ein modell bequem, knapp oder gar nicht passt — und sperrt „laden“, wenn der speicherplatz fehlt. neue einträge tragen „neu“ und „nicht lokal geprüft“; „lokal geprüft“ heißt nur, dass genau diese datei geladen und gelaufen ist, kein qualitätsurteil. eine GGUF-datei wird erst geladen, wenn du „laden“ drückst. größenangaben sind schätzungen, kein tempo-versprechen.",
+            p: "der katalog reicht von kleinen bis zu großen modellen: neu sind Gemma 4 12B und Qwen3.8 27B (jeweils Q4_0); kleinere Qwen3.5- und Gemma-4-einträge (E2B, E4B) sowie ältere Qwen3- und Gemma-3-modelle bleiben verfügbar. rede zeigt dir anhand von chip, arbeitsspeicher und freiem speicher, ob ein modell bequem, knapp oder gar nicht passt — und sperrt „laden“, wenn der speicherplatz fehlt. neue einträge tragen „neu“ und „nicht lokal geprüft“; „lokal geprüft“ heißt nur, dass genau diese datei geladen und gelaufen ist, kein qualitätsurteil. eine GGUF-datei wird erst geladen, wenn du „laden“ drückst. größenangaben sind schätzungen, kein tempo-versprechen.",
           },
           {
             h: "warum keine modell-empfehlung",
@@ -694,7 +694,7 @@ const en = {
           },
           {
             h: "model & thinking effort",
-            p: "new rewrite modes start on GPT-6 Luna, the recommended default. you can pick a different OpenAI model per mode. for Luna there's also a thinking effort: off is the default, while medium, high and very high let the model think longer — so your text arrives later. rede never switches your existing modes on its own; the models tab only shows an offer, and you can turn it down.",
+            p: "new rewrite modes start on GPT-6 Luna, the recommended default. you can pick a different OpenAI model per mode. GPT-6.1 Sol is the other curated choice, optional per mode: with Sol, rede sends no thinking effort until you choose one (OpenAI's default applies meanwhile); models you already saved stay as they are. for Luna there's also a thinking effort: off is the default, while medium, high and very high let the model think longer — so your text arrives later. rede never switches your existing modes on its own; the models tab only shows an offer, and you can turn it down.",
           },
           {
             h: "live text while you speak (OpenAI)",
@@ -763,7 +763,7 @@ const en = {
           },
           {
             h: "choosing a model",
-            p: "the catalog runs from small to large models: Qwen3, Gemma 3 and newer entries with Qwen3.5 and Gemma 4. based on your chip, memory and free disk, rede shows whether a model fits comfortably, tightly or not at all — and disables “laden” when disk space is short. new entries carry “neu” and “nicht lokal geprüft”; “lokal geprüft” only means that exact file loaded and ran, not a quality verdict. a GGUF file downloads only when you press “laden”. sizes are estimates, not a speed promise.",
+            p: "the catalog runs from small to large models: new are Gemma 4 12B and Qwen3.8 27B (both Q4_0), while smaller Qwen3.5 and Gemma 4 (E2B, E4B) entries and older Qwen3 and Gemma 3 models remain available. based on your chip, memory and free disk, rede shows whether a model fits comfortably, tightly or not at all — and disables “laden” when disk space is short. new entries carry “neu” and “nicht lokal geprüft”; “lokal geprüft” only means that exact file loaded and ran, not a quality verdict. a GGUF file downloads only when you press “laden”. sizes are estimates, not a speed promise.",
           },
           {
             h: "why no model recommendation",
