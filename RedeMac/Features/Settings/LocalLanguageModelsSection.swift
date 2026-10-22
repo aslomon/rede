@@ -76,8 +76,8 @@ struct LocalLanguageModelsSection: View {
         InfoDisclosure("was heißt „nicht nutzen“?") {
           Text(
             "„nicht nutzen“ löscht kein modell. solange danach keins gewählt ist, kann rede in "
-              + "„lokal · sicher“ beim start oder beim öffnen der modell-ansichten wieder das "
-              + "erste geladene modell wählen. entfernen kannst du ein modell mit dem "
+              + "„lokal · sicher“ beim start, im tab modelle oder beim bearbeiten eines modus wieder "
+              + "das erste geladene modell wählen. entfernen kannst du ein modell mit dem "
               + "papierkorb."
           )
         }

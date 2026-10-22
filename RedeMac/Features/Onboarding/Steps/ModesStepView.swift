@@ -53,7 +53,6 @@ struct ModesStepView: View {
           Image(systemName: modeSymbol)
             .font(.system(size: 10, weight: .semibold))
             .foregroundStyle(accent)
-            .accessibilityHidden(true)
             // Purely decorative — duplicated by the SectionLabel text
             .accessibilityHidden(true)
           SectionLabel(text: title)

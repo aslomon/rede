@@ -753,10 +753,10 @@ docs pass reconciles the older text.
   (`eingabelänge in tokens`) shows only where a per-artifact value already exists, marked
   `gemessen` or `geschätzt`; otherwise nothing is shown.
 - **Evidence is neutral.** File verification, rewrite cases and recommendation are three separate
-  statements. Verification is an outlined neutral pill (`lädt und läuft · llama.cpp b9360 · 2026-10-19 ·
+  statements. Verification is an outlined neutral pill (`lädt und läuft · llama.cpp b9360 · 19.10.2026 ·
   kein qualitätsurteil`), never green. The build and date are historical evidence for that artifact, not
-  a minimum supported runtime. Rewrite cases are a separate neutral line (`8 synthetische fälle:
-  7 bestanden`) and are never hidden or rounded up. The recommendation card renders only with a
+  a minimum supported runtime. Rewrite cases are a separate neutral line (`7 von 8 synthetischen fällen
+  bestanden · … · nicht als empfehlung übernommen`) and are never hidden or rounded up. The recommendation card renders only with a
   non-nil basis string; without accepted evidence it is absent.
 - **A4 exception (owner, recorded).** Automatic adoption and the durable meaning of clearing a choice
   are unchanged: `adoptInstalledLocalModelsIfNeeded()` still runs only on the models quick tab and may

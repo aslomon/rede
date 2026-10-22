@@ -23,7 +23,6 @@ struct LocalASREngineRow: View {
         Image(systemName: selected ? "checkmark.circle.fill" : "circle")
           .font(.system(size: 13, weight: .semibold))
           .foregroundStyle(selected ? AnyShapeStyle(.green) : AnyShapeStyle(.tertiary))
-          .accessibilityHidden(true)
           // Fixed slot so the detail block below can align under the title exactly.
           .frame(width: Self.markerWidth)
           .accessibilityHidden(true)

@@ -80,6 +80,7 @@ enum LocalModelCatalogPresentation {
   }
 
   static func sizeText(forBytes bytes: Int64) -> String {
+    if bytes <= 0 { return "größe unbekannt" }
     if bytes < 1_000_000_000 { return "\(max(1, Int((Double(bytes) / 1_000_000).rounded()))) MB" }
     return SystemCapabilities.formatGB(Double(bytes) / 1_000_000_000)
   }
