@@ -37,3 +37,10 @@ node_modules/
 
 # Sparkle CLI tools (downloaded, not tracked)
 .sparkle-tools/
+
+# Cockpit run artifacts — briefings are tracked, run output is not
+ops/reports/
+ops/evidence/
+ops/log/lane-lifecycle.log
+.worktrees/
+node_modules/
