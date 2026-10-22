@@ -54,6 +54,9 @@ final class RecordingPillController {
       // Surface the actual error message — crucial for background-hotkey runs, which otherwise
       // show only a silent red status with no explanation of WHY the dictation failed.
       flashErrorAndHide(message: appState?.lastRunErrorMessage)
+      if let message = appState?.lastRunErrorMessage, !message.isEmpty {
+        announce("fehler: \(message)")
+      }
     case .idle:
       // Ignore the .idle that arrives right after a cancel — the flash owns the hide.
       if !isFlashing { hide() }
@@ -137,6 +140,7 @@ final class RecordingPillController {
     isFlashing = true  // protect from a trailing `.idle` hide
     model.copyOnlyText = trimmed
     model.phase = .copyOnly
+    announce("nicht eingefügt — \(CopyOnlyCopy.phrase). \(CopyOnlyCopy.pasteHint).")
     stopLevelTimer()
     flashTask?.cancel()
     flashTask = Task { @MainActor [weak self] in
@@ -158,6 +162,7 @@ final class RecordingPillController {
     isFlashing = true
     model.pendingVariants = variants
     model.phase = .variantChoice
+    announce("zwei versionen bereit. wähl eine zum einfügen.")
     stopLevelTimer()
     flashTask?.cancel()
     flashTask = Task { @MainActor [weak self] in
@@ -190,6 +195,12 @@ final class RecordingPillController {
         if let panel { self.positionPanel(panel) }
       }
     }
+  }
+
+  /// The pill is a non-activating panel, so VoiceOver would never learn that it changed. Announcements
+  /// only — no focus change, no new window behaviour.
+  private func announce(_ text: String) {
+    AccessibilityNotification.Announcement(text).post()
   }
 
   private func dismissCopyOnly() {

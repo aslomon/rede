@@ -96,29 +96,31 @@ struct ExtrasStepView: View {
     OnboardingCard(accent: appState.isUnifiedMemoryEnabled ? .green : nil) {
       VStack(alignment: .leading, spacing: 6) {
         HStack(spacing: 8) {
-          SectionLabel(text: "archiv & memory", icon: "brain")
+          SectionLabel(text: "verlauf & memory", icon: "brain")
           if appState.isUnifiedMemoryEnabled {
-            RedeStatusPill(state: .local, label: "lokal aktiv")
+            RedeStatusPill(state: .local, label: "lokal gespeichert")
           }
           Spacer()
-          Toggle("archiv und memory aktivieren", isOn: $appState.isUnifiedMemoryEnabled)
+          Toggle("verlauf und memory einschalten", isOn: $appState.isUnifiedMemoryEnabled)
             .toggleStyle(.switch)
             .controlSize(.small)
             .labelsHidden()
-            .accessibilityLabel("archiv und memory aktivieren")
+            .accessibilityLabel("verlauf und memory einschalten")
         }
 
-        // Privacy copy stays sober and explicit: what is stored, where, and that it is opt-in.
+        // Privacy copy stays sober and explicit: what is stored, what is downloaded once, where the
+        // content can go, and what „aus“ does not do. The same sentences as the memory hub.
         Text(
-          "speichert transkripte als text-archiv und lernt wiederkehrende begriffe — alles nur "
-            + "auf diesem Mac, kein audio, nichts geht online. aus = es wird nichts gespeichert."
+          MemoryPrivacyCopy.masterCaption + " "
+            + MemoryPrivacyCopy.memoryFlow(ProcessingPath(settings: appState.appSettings)) + " "
+            + MemoryPrivacyCopy.masterOffNote
         )
         .font(.system(size: 10.5))
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
 
         if appState.isUnifiedMemoryEnabled {
-          Text("feintuning (E-Mail-Memory, korrekturlernen) findest du im tab vokabular.")
+          Text("feintuning findest du im tab gedächtnis.")
             .font(.system(size: 10.5))
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)

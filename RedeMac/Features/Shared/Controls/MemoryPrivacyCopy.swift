@@ -72,6 +72,18 @@ enum MemoryPrivacyCopy {
     }
   }
 
+  // MARK: Consent at the permission
+
+  /// The accessibility right also lets rede read the field text — said at the permission, not only
+  /// at the per-mode switch.
+  static let accessibilityGranted =
+    "direktes einfügen ist freigegeben und lässt rede den feldtext lesen, wenn ein modus "
+    + "„feldtext einbeziehen“ nutzt."
+
+  static let accessibilityMissing =
+    "direktes einfügen ist noch nicht freigegeben. die freigabe lässt rede auch den feldtext "
+    + "lesen, wenn ein modus „feldtext einbeziehen“ nutzt."
+
   // MARK: Logs and clearing
 
   static let appLogScope =

@@ -30,6 +30,7 @@ struct PermissionsStepView: View {
           .font(.system(size: 12, weight: .semibold))
           .foregroundStyle(micStatus.isGranted ? .green : .orange)
           .frame(width: 16, height: 16)
+          .accessibilityHidden(true)
 
           Text(micStatusTitle)
             .font(.system(size: 11.5, weight: .semibold))
@@ -70,6 +71,7 @@ struct PermissionsStepView: View {
             }
             .buttonStyle(PopoverIconButtonStyle(.quiet))
             .help("status aktualisieren")
+            .accessibilityLabel("mikrofon-status aktualisieren")
           }
         }
       }

@@ -43,7 +43,7 @@ struct OnboardingWizardView: View {
           }
           .frame(maxWidth: .infinity)
           .id(viewModel.step)
-          .transition(.opacity)
+          .redeTransition(.opacity)
         }
 
         footer
@@ -59,12 +59,13 @@ struct OnboardingWizardView: View {
       }
     }
     .frame(minWidth: 620, minHeight: 640)
-    .animation(.easeInOut(duration: 0.16), value: viewModel.step)
+    .redeAnimation(.easeInOut(duration: 0.16), value: viewModel.step)
     // Glass backdrop for the entire wizard window.
     .redeSurface()
     // rede voice: SF Rounded across the whole wizard window, matching the popover root.
     // Monospaced runs (hotkeys, paths) opt out explicitly with .monospaced.
     .fontDesign(.rounded)
+    .tint(RedeBrand.violet)
   }
 
   // MARK: - Hero (icon tile + headline + subheadline)
@@ -147,6 +148,16 @@ struct OnboardingWizardView: View {
 
         Spacer()
 
+        // A disabled „weiter“ always says what is missing.
+        if let reason = viewModel.blockedReason(appState) {
+          Text(reason)
+            .font(.system(size: 10.5))
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.trailing)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: 230, alignment: .trailing)
+        }
+
         if viewModel.isLastStep {
           Button("zu den einstellungen") { openSettings() }
             .buttonStyle(PopoverActionButtonStyle(.secondary))
@@ -169,7 +180,7 @@ struct OnboardingWizardView: View {
           .frame(width: step == viewModel.step ? 18 : 5, height: 5)
       }
     }
-    .animation(.spring(response: 0.3, dampingFraction: 0.8), value: viewModel.step)
+    .redeAnimation(.spring(response: 0.3, dampingFraction: 0.8), value: viewModel.step)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(
       "Schritt \(viewModel.step.displayIndex) von \(OnboardingViewModel.stepCount)")
@@ -190,7 +201,8 @@ struct OnboardingWizardView: View {
         Text(viewModel.step.primaryActionLabel)
         if !viewModel.isLastStep {
           Image(systemName: "chevron.right")
-            .font(.system(size: 9, weight: .bold))
+            .font(.system(size: 10, weight: .bold))
+            .accessibilityHidden(true)
         }
       }
     }

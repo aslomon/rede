@@ -188,8 +188,11 @@ final class AppState {
   private var activeLive: WorkflowLiveSupport?
 
   // Computed
+  /// Something can transcribe: an OpenAI key, an installed Whisper model, or a ready local engine
+  /// (Apple Speech / Moonshine) — the same engine-aware readiness the wizard gate and recap use.
   var isConfigured: Bool {
     KeychainService.isConfigured || !LocalTranscriptionService.installedModels().isEmpty
+      || localTranscriptionReady
   }
   var shouldShowOnboarding: Bool {
     !isConfigured && !appSettings.hasCompletedOnboarding
@@ -1776,7 +1779,7 @@ final class AppState {
       // clipboard and surface it in the fallback pill so the dictation is never lost, plus guide the
       // user to fix the permission (the common ad-hoc-signing / stale-grant case).
       lastRunErrorMessage =
-        "Bedienungshilfen-Recht fehlt — Text kopiert, mit ⌘V einfügen. In Systemeinstellungen → Bedienungshilfen erneut erlauben."
+        "Text liegt in der Zwischenablage — mit ⌘V einfügen. Das Bedienungshilfen-Recht fehlt: in Systemeinstellungen → Bedienungshilfen erneut erlauben."
       markCopyOnly()
       return
     }

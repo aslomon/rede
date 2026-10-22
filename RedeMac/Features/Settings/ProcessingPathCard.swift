@@ -1,37 +1,52 @@
 import SwiftUI
 
-/// The `verarbeitung` card: THE one provider choice (`AppSettings.secureLocalModeEnabled`), shared
-/// by the popover `modelle` tab and the models hub so both bind the same field with the same lock.
+/// The `verarbeitung` selector: THE one provider choice (`AppSettings.secureLocalModeEnabled`),
+/// shared by the popover start page, the popover `modelle` tab and the models hub so all of them
+/// bind the same field with the same lock.
 ///
 /// The selector edits `secureLocalModeEnabled` and nothing else: it never starts a download
 /// (loading a model is an explicit tap on its row) and never touches a stored choice. It is locked
 /// while a dictation runs, because the switch also closes / opens the OpenAI gate for the very next
 /// request of that run.
+struct ProcessingPathPicker: View {
+  @Bindable var appState: AppState
+
+  /// Same predicate that rejects a second workflow start (`blocksNewWorkflowStart`).
+  private var isLocked: Bool {
+    ProcessingPath.selectorIsLocked(during: appState.currentPhase)
+  }
+
+  var body: some View {
+    Picker("", selection: $appState.appSettings.secureLocalModeEnabled) {
+      Text("online · OpenAI").tag(false)
+      Text("lokal · sicher").tag(true)
+    }
+    .pickerStyle(.segmented)
+    .controlSize(.small)
+    .labelsHidden()
+    .accessibilityLabel("verarbeitung")
+    .disabled(isLocked)
+  }
+}
+
+/// The `verarbeitung` card: the picker plus its permanent data-flow caption, the lock hint and the
+/// note about stored choices of the other path.
 struct ProcessingPathCard: View {
   @Bindable var appState: AppState
 
   private var path: ProcessingPath { ProcessingPath(settings: appState.appSettings) }
 
-  /// Same predicate that rejects a second workflow start (`blocksNewWorkflowStart`).
-  private var selectorIsLocked: Bool {
+  private var isLocked: Bool {
     ProcessingPath.selectorIsLocked(during: appState.currentPhase)
   }
 
   var body: some View {
     SettingsSection("verarbeitung", icon: "cpu") {
-      Picker("", selection: $appState.appSettings.secureLocalModeEnabled) {
-        Text("online · OpenAI").tag(false)
-        Text("lokal · sicher").tag(true)
-      }
-      .pickerStyle(.segmented)
-      .controlSize(.small)
-      .labelsHidden()
-      .accessibilityLabel("verarbeitung")
-      .disabled(selectorIsLocked)
+      ProcessingPathPicker(appState: appState)
 
       // Data-flow note stays permanently visible (DESIGN.md: sensible Hinweise als Caption).
       note(path.caption(in: appState.appSettings))
-      if selectorIsLocked { note(ProcessingPath.selectorLockedHint) }
+      if isLocked { note(ProcessingPath.selectorLockedHint) }
       // Only when the other path holds stored choices: they are kept, they just do not apply here.
       if let stored = path.storedChoicesNote(in: appState.appSettings) { note(stored) }
     }

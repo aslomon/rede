@@ -30,12 +30,16 @@ struct FinishStepView: View {
             detail: processingDetail,
             isPositive: processingReady)
           OnboardingRecapRow(
-            title: "Whisper",
-            detail: whisperDetail,
-            isPositive: whisperReady)
+            title: "transkription",
+            detail: transcriptionDetail,
+            isPositive: transcriptionReady)
+          // One row per enabled mode, from the same readiness as the popover banner.
+          ForEach(appState.modeReadinessRows) { row in
+            OnboardingRecapRow(title: row.name, detail: row.detail, isPositive: row.isReady)
+          }
           OnboardingRecapRow(
-            title: "modi & hotkeys",
-            detail: modesDetail,
+            title: "hotkeys",
+            detail: hotkeysDetail,
             isPositive: true)
           OnboardingRecapRow(
             title: "extras",
@@ -60,14 +64,14 @@ struct FinishStepView: View {
   private var discoverContent: some View {
     VStack(alignment: .leading, spacing: 8) {
       discoverRow(
-        "archivebox",
-        "lokales archiv & diktier-statistik — opt-in, alles bleibt auf deinem Mac.")
+        "clock.arrow.circlepath",
+        "verlauf & diktier-statistik — opt-in, liegt lokal auf deinem Mac.")
       discoverRow(
         "wand.and.stars",
         "lernt aus deinen korrekturen und schlägt feste wörterbuch-wörter vor.")
       discoverRow(
         "character.cursor.ibeam",
-        "eigene begriffe und ersetzungen für namen, marken und fachwörter — im tab vokabular.")
+        "eigene begriffe und ersetzungen für namen, marken und fachwörter — im tab wörter.")
     }
   }
 
@@ -77,6 +81,7 @@ struct FinishStepView: View {
         .font(.system(size: 11, weight: .medium))
         .foregroundStyle(.blue)
         .frame(width: 16)
+        .accessibilityHidden(true)
       Text(text)
         .font(.system(size: 11))
         .foregroundStyle(.secondary)
@@ -89,39 +94,37 @@ struct FinishStepView: View {
   private var isLocal: Bool { appState.appSettings.secureLocalModeEnabled }
 
   private var processingReady: Bool {
-    isLocal ? appState.selectedLocalModelIsInstalled : KeychainService.isConfigured
+    isLocal ? appState.localTranscriptionReady : appState.hasOpenAIKey
   }
 
   private var processingDetail: String {
-    if isLocal {
-      return "sicherer lokaler modus — alles bleibt auf diesem Mac."
-    }
-    return KeychainService.isConfigured
-      ? "online über OpenAI — API-Key hinterlegt." : "online gewählt, aber kein API-Key."
+    if isLocal { return "lokal · sicher — inhalte bleiben auf diesem Mac." }
+    return appState.hasOpenAIKey
+      ? "online · OpenAI — API-Key hinterlegt." : "online gewählt, aber noch kein API-Key."
   }
 
-  private var whisperReady: Bool {
-    isLocal ? appState.selectedLocalModelIsInstalled : true
+  /// Online names no transcription model: the API default is not the UI's to claim.
+  private var transcriptionReady: Bool {
+    isLocal ? appState.localTranscriptionReady : appState.hasOpenAIKey
   }
 
-  private var whisperDetail: String {
-    if !isLocal { return "online über OpenAI Whisper." }
-    return appState.selectedLocalModelIsInstalled
-      ? "\u{201E}\(appState.selectedLocalModelDisplayName)\u{201C} ist geladen."
-      : "lokales modell fehlt noch."
+  private var transcriptionDetail: String {
+    if !isLocal { return "OpenAI-Transkription." }
+    return appState.localTranscriptionReady
+      ? appState.localTranscriptionSubtitle : "lokale spracherkennung fehlt noch."
   }
 
-  private var modesDetail: String {
+  private var hotkeysDetail: String {
     let trigger = appState.appSettings.hotkeyMode == .hold ? "halten" : "umschalten"
-    return "E-Mail, Prompt und Social vorbereitet — hotkeys im \(trigger)-modus."
+    return "pro modus ein hotkey — im \(trigger)-modus."
   }
 
   private var extrasDetail: String {
     var active: [String] = []
     if launchAtLoginService.isEnabled { active.append("autostart") }
     if appState.appSettings.soundFeedbackEnabled { active.append("töne") }
-    if appState.isUnifiedMemoryEnabled { active.append("archiv & memory") }
-    guard !active.isEmpty else { return "keine extras aktiviert — geht jederzeit im system-tab." }
+    if appState.isUnifiedMemoryEnabled { active.append("verlauf & memory") }
+    guard !active.isEmpty else { return "keine extras eingeschaltet — geht jederzeit in den einstellungen." }
     return active.joined(separator: " · ")
   }
 }

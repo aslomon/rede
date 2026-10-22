@@ -117,7 +117,7 @@ struct RecordingPillView: View {
     if let busyNotice { return busyNotice }
     switch phase {
     case .failed: return "fehler: \(errorMessage ?? "")"
-    case .copyOnly: return "nicht eingefügt — liegt in der zwischenablage: \(copyOnlyText ?? "")"
+    case .copyOnly: return "nicht eingefügt — \(CopyOnlyCopy.phrase): \(copyOnlyText ?? "")"
     case .variantChoice: return "zwei versionen bereit. wähl eine zum einfügen."
     case .processing: return "wird transkribiert"
     default: return "läuft — ich hör zu"

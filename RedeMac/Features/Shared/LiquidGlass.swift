@@ -150,8 +150,8 @@ private struct LiquidGlassCardFallback: ViewModifier {
 
 // MARK: - Chip background (macOS 26: thinMaterial; macOS 14–25: MenuBarTokens fill)
 //
-// Used for RecognizeChip / punctuationMappingChip inside GroupBox.
-// Per no-stacking rule: .thinMaterial (not .glassEffect) inside GroupBox on macOS 26.
+// Used for the term chips (RecognizeChip) inside a settings card.
+// Per no-stacking rule: .thinMaterial (not .glassEffect) inside a section card on macOS 26.
 
 public struct ChipBackgroundModifier: ViewModifier {
   var accent: Color
@@ -246,7 +246,7 @@ public struct GlassActionButtonStyle: ButtonStyle {
         // Disabled buttons must read as disabled on the glass path too (the 14–25
         // fallback gets this from PopoverActionButtonStyle).
         .opacity(isEnabled ? (configuration.isPressed ? 0.75 : 1) : 0.45)
-        .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+        .redeAnimation(.easeOut(duration: 0.1), value: configuration.isPressed)
     } else {
       PopoverActionButtonStyle(.primary).makeBody(configuration: configuration)
     }
@@ -256,7 +256,7 @@ public struct GlassActionButtonStyle: ButtonStyle {
 // MARK: - GlassProminentButtonStyle
 //
 // For the primary CTA in floating surfaces (Einfügen, Fertig in pill/onboarding).
-// macOS 26+: prominent glass using .glassEffect(.regular.tint(.accentColor).interactive()).
+// macOS 26+: prominent glass using .glassEffect(.regular.tint(RedeBrand.violet).interactive()).
 //   Same reasoning as GlassActionButtonStyle — applies glassEffect to the label view directly.
 // macOS 14–25: PopoverActionButtonStyle(.primary) fallback.
 
@@ -272,11 +272,11 @@ public struct GlassProminentButtonStyle: ButtonStyle {
         .font(.system(size: 11, weight: .semibold))
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .glassEffect(.regular.tint(Color.accentColor).interactive(), in: .rect(cornerRadius: 8))
+        .glassEffect(.regular.tint(RedeBrand.violet).interactive(), in: .rect(cornerRadius: 8))
         // Disabled buttons must read as disabled on the glass path too (the 14–25
         // fallback gets this from PopoverActionButtonStyle).
         .opacity(isEnabled ? (configuration.isPressed ? 0.75 : 1) : 0.45)
-        .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+        .redeAnimation(.easeOut(duration: 0.1), value: configuration.isPressed)
     } else {
       PopoverActionButtonStyle(.primary).makeBody(configuration: configuration)
     }

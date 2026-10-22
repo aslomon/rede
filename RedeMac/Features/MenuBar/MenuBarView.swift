@@ -57,7 +57,7 @@ struct MenuBarView: View {
       pageContent(for: visiblePage)
         .id(visiblePage)
         .frame(maxWidth: .infinity, alignment: .top)
-        .transition(.opacity)
+        .redeTransition(.opacity)
     }
     .clipped()
     // The SwiftUI root width IS the popover width (it overrides NSPopover.contentSize). Width stays
@@ -71,10 +71,11 @@ struct MenuBarView: View {
     // rede voice: SF Rounded across the popover for a young, friendly tone. Monospaced runs
     // (hotkeys, paths) opt out explicitly with .monospaced, so they are unaffected.
     .fontDesign(.rounded)
+    .tint(RedeBrand.violet)
     .onAppear { visiblePage = appState.page }
     .onChange(of: appState.page) { _, newPage in
       guard newPage != visiblePage else { return }
-      withAnimation(Self.pageAnimation) {
+      withRedeAnimation(Self.pageAnimation) {
         visiblePage = newPage
       }
     }
@@ -106,6 +107,7 @@ private struct MainPageView: View {
   var body: some View {
     VStack(spacing: 0) {
       headerBand
+      MainPageQuickStrip(appState: appState)
       WorkflowActivityStatus(appState: appState)
 
       if RedeInstallLocationService.shouldOfferMoveToApplications {
@@ -174,8 +176,8 @@ private struct MainPageView: View {
           }
         }
         .buttonStyle(PopoverIconButtonStyle(.quiet))
-        .help("einstellungen")
-        .accessibilityLabel("Einstellungen")
+        .help(gearHelp)
+        .accessibilityLabel(gearHelp)
       }
       .padding(.horizontal, 16)
       .padding(.top, 12)
@@ -188,6 +190,15 @@ private struct MainPageView: View {
       }
     }
     .background(MenuBarTokens.headerBand(colorScheme: colorScheme))
+  }
+
+  /// Names every cue the gear dot can carry — the dot itself shows only the most urgent one
+  /// (rights, orange, before an update, blue).
+  private var gearHelp: String {
+    var parts = ["einstellungen"]
+    if !appState.accessibilityPermissionGranted { parts.append("bedienungshilfen fehlen") }
+    if appState.updateService.availableUpdateVersion != nil { parts.append("update verfügbar") }
+    return parts.joined(separator: " — ")
   }
 
   // MARK: Status lines
@@ -226,6 +237,7 @@ private struct MainPageView: View {
         .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(.orange)
         .frame(width: 18, height: 18)
+        .accessibilityHidden(true)
 
       VStack(alignment: .leading, spacing: 3) {
         Text("einfügen braucht bedienungshilfen.")
@@ -353,13 +365,7 @@ private struct SettingsPageView: View {
         Button {
           appState.page = .main
         } label: {
-          HStack(spacing: 3) {
-            Image(systemName: "chevron.left")
-              .font(.system(size: 10, weight: .semibold))
-            Text("zurück")
-              .font(.system(size: 12))
-          }
-          .foregroundStyle(.secondary)
+          Label("zurück", systemImage: "chevron.left")
         }
         .buttonStyle(PopoverActionButtonStyle(.quiet))
 
@@ -393,13 +399,7 @@ private struct SettingsPageView: View {
       Button {
         appState.requestAccessibilityPermission()
       } label: {
-        HStack(spacing: 4) {
-          Image(systemName: "hand.raised")
-            .font(.system(size: 10, weight: .semibold))
-          Text("rechte")
-            .font(.system(size: 12))
-        }
-        .foregroundStyle(.orange)
+        Label("rechte", systemImage: "hand.raised")
       }
       .buttonStyle(PopoverActionButtonStyle(.warning))
     } else {
@@ -465,13 +465,7 @@ private struct WorkflowPageView: View {
       Button {
         appState.resetCurrentWorkflow()
       } label: {
-        HStack(spacing: 3) {
-          Image(systemName: "chevron.left")
-            .font(.system(size: 10, weight: .semibold))
-          Text("zurück")
-            .font(.system(size: 12))
-        }
-        .foregroundStyle(.secondary)
+        Label("zurück", systemImage: "chevron.left")
       }
       .buttonStyle(PopoverActionButtonStyle(.quiet))
 
@@ -530,10 +524,20 @@ private struct AppFooter: View {
       service: appState.updateService, isBusy: { appState.updateService.isBusy() })
   }
 
+  /// „läuft“ only while nothing is missing — no model, no key, no accessibility right. Otherwise
+  /// one calm „eingeschränkt“, so a ready signal never sits next to a not-ready banner.
+  private var footerStatusPill: RedeStatusPill {
+    let isComplete =
+      appState.mainPageReadinessIssues.isEmpty && appState.accessibilityPermissionGranted
+    return isComplete
+      ? RedeStatusPill(state: .ready, label: "läuft")
+      : RedeStatusPill(state: .warning, label: "eingeschränkt")
+  }
+
   var body: some View {
     HStack(spacing: 8) {
       if appState.isConfigured {
-        RedeStatusPill(state: .ready, label: "läuft")
+        footerStatusPill
       }
 
       Spacer()
@@ -571,7 +575,7 @@ struct FooterTextButtonStyle: ButtonStyle {
       .padding(.vertical, 4)
       .contentShape(Rectangle())
       .opacity(isEnabled ? (configuration.isPressed ? 0.55 : 1) : 0.4)
-      .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+      .redeAnimation(.easeOut(duration: 0.1), value: configuration.isPressed)
   }
 }
 
@@ -581,7 +585,7 @@ struct SubtleButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .opacity(configuration.isPressed ? 0.5 : 1.0)
-      .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+      .redeAnimation(.easeOut(duration: 0.1), value: configuration.isPressed)
   }
 }
 
@@ -853,7 +857,7 @@ private struct _AutoPasteView: View {
   private var iconName: String {
     copyOnly ? "doc.on.clipboard.fill" : "checkmark.circle.fill"
   }
-  private var title: String { copyOnly ? "kopiert — liegt bereit" : "sitzt." }
+  private var title: String { copyOnly ? CopyOnlyCopy.phrase : "sitzt." }
 
   var body: some View {
     // Spec change #14: .padding(.top, 16) on VStack replaces Spacer().frame(height: 20)

@@ -13,7 +13,7 @@ struct DictationTestStepView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: OnboardingChrome.contentSpacing) {
-      OnboardingCard(accent: .indigo) {
+      OnboardingCard(accent: RedeBrand.violet) {
         VStack(alignment: .leading, spacing: 10) {
           SectionLabel(text: "test-diktat", icon: "mic.fill")
 
@@ -54,9 +54,9 @@ struct DictationTestStepView: View {
 
   private var testHint: String {
     if appState.appSettings.secureLocalModeEnabled {
-      return "sprich einen kurzen satz. die aufnahme bleibt lokal und nutzt dein geladenes Whisper-Modell."
+      return "sprich einen kurzen satz. die aufnahme bleibt lokal und läuft über \(ProcessingPath.localSpeechName(in: appState.appSettings))."
     }
-    return "sprich einen kurzen satz. audio wird für diesen test an OpenAI Whisper gesendet."
+    return "sprich einen kurzen satz. audio wird für diesen test an OpenAI gesendet."
   }
 
   private var buttonIcon: String {
@@ -69,6 +69,7 @@ struct DictationTestStepView: View {
         .font(.system(size: 11, weight: .semibold))
         .foregroundStyle(statusColor)
         .frame(width: 14, height: 14)
+        .accessibilityHidden(true)
       Text(session.statusText)
         .font(.system(size: 10.5))
         .foregroundStyle(.secondary)

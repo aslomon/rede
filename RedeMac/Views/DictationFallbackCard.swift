@@ -33,7 +33,7 @@ struct DictationFallbackCard: View {
         .frame(width: 32, height: 32)
         .background(RedeBrand.violet.opacity(0.1), in: RoundedRectangle(cornerRadius: 9))
       VStack(alignment: .leading, spacing: 3) {
-        Text("dein text liegt bereit.")
+        Text("dein text \(CopyOnlyCopy.phrase).")
           .font(.system(size: 13, weight: .semibold))
         Text("automatisch einfügen ging hier nicht.")
           .font(.system(size: 10.5))
@@ -63,13 +63,8 @@ struct DictationFallbackCard: View {
 
   private var footer: some View {
     HStack(spacing: 10) {
-      VStack(alignment: .leading, spacing: 3) {
-        Text("mit ⌘V einfügen")
-          .font(.system(size: 11, weight: .semibold))
-        Text("schon in der zwischenablage")
-          .font(.system(size: 10))
-          .foregroundStyle(.secondary)
-      }
+      Text(CopyOnlyCopy.pasteHint)
+        .font(.system(size: 11, weight: .semibold))
       Spacer(minLength: 0)
       Button {
         onCopy(text)
