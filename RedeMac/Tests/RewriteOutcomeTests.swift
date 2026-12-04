@@ -75,7 +75,7 @@ final class RewriteOutcomeTests: XCTestCase {
 
   /// Unknown account ids fall through to their raw id as the label — still a single readable line.
   func testUnknownModelIDsFallBackToRawIDInTheNote() {
-    let note = RewriteModelRegistry.fallbackNote(requested: "acme-x", used: "gpt-4o-mini")
-    XCTAssertEqual(note, "Modell acme-x nicht verfügbar — GPT-4o mini verwendet.")
+    let note = RewriteModelRegistry.fallbackNote(requested: "acme-x", used: "acme-y")
+    XCTAssertEqual(note, "Modell acme-x nicht verfügbar — acme-y verwendet.")
   }
 }
