@@ -56,11 +56,9 @@ The docs pages are fixed routes (`setup`, `hotkeys`, `openai`, `local`) that ren
 dictionary, so new topics go into those pages' blocks without a layout change. The `openai` page now
 also carries the context, memory and Apple Mail topics (nav label "OpenAI, kontext & memory").
 
-The site describes the current source, which goes beyond the public download (1.1.0, build 2, signed
-with a local identity, not notarized). Two strings say so and must be updated or removed when the
-follow-up release ships: `download.note` and `docs.pages.index.intro`. The root `README.md` carries
-the same status note. No version or date is hard-coded in `src/lib/site.ts`; the download button stays
-on the latest-release page.
+The download button points to the latest GitHub release. When preparing a release, update
+`download.note` and `docs.pages.index.intro` in both locales, along with the release information
+in the root `README.md` and `docs/setup.md`.
 
 The copy states one provider contract and every page has to agree with it: online (OpenAI) or
 secure local is an exclusive global choice. Online sends all speech, live text and rewriting to

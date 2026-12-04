@@ -150,7 +150,7 @@ const de = {
       "für macOS 14+ · .zip · lokal signiert, nicht notarisiert · updates über Sparkle",
     cta: "rede laden",
     secondary: "quellcode auf github",
-    note: "open source unter MIT-lizenz. fragt macOS beim ersten start nach, wähle unter datenschutz & sicherheit „trotzdem öffnen“. aktuell öffentlich: 1.1.0 (build 2) — neuere funktionen aus der doku kommen mit dem nächsten release. experimentell — schau vor sensibler nutzung selbst drüber.",
+    note: "version 1.2.0 (build 7) für macOS. open source unter MIT-lizenz. fragt macOS beim ersten start nach, wähle unter datenschutz & sicherheit „trotzdem öffnen“. experimentell — schau vor sensibler nutzung selbst drüber.",
   },
   footer: {
     tagline: "voice-first. lokal-first. ehrlich.",
@@ -187,7 +187,7 @@ const de = {
       index: {
         title: "loslegen mit rede",
         intro:
-          "rede ist eine menüleisten-app für macOS. du brauchst keinen account — nur die app, die nötigen rechte und entweder einen OpenAI-key oder lokale modelle. starte mit dem einrichten. stand: öffentlich ist 1.1.0 (build 2). was die doku zusätzlich beschreibt — lokale spracherkennung, kontext in allen apps, die Apple-Mail-anbindung —, kommt mit dem nächsten release.",
+          "rede ist eine menüleisten-app für macOS. du brauchst keinen account — nur die app, die nötigen rechte und entweder einen OpenAI-key oder lokale modelle. starte mit dem einrichten. in version 1.2.0 kannst du lokal diktieren, kontext aus der aktiven app nutzen und Apple Mail bei bedarf anbinden.",
         cards: [
           {
             to: "setup",
@@ -574,7 +574,7 @@ const en = {
       "for macOS 14+ · .zip · signed locally, not notarized · updates via Sparkle",
     cta: "download rede",
     secondary: "source on github",
-    note: "open source under the MIT license. if macOS asks on first launch, choose “open anyway” under privacy & security. publicly available now: 1.1.0 (build 2) — newer features from the docs arrive with the next release. experimental — review it yourself before sensitive use.",
+    note: "version 1.2.0 (build 7) for macOS. open source under the MIT license. if macOS asks on first launch, choose “open anyway” under privacy & security. experimental — review it yourself before sensitive use.",
   },
   footer: {
     tagline: "voice-first. local-first. honest.",
@@ -611,7 +611,7 @@ const en = {
       index: {
         title: "getting started with rede",
         intro:
-          "rede is a menu bar app for macOS; its interface is in german. no account needed — just the app, the required permissions, and either an OpenAI key or local models. start with setup. status: the public download is 1.1.0 (build 2). what the docs describe on top of that — local speech recognition, context in all apps, the Apple Mail connector — arrives with the next release.",
+          "rede is a menu bar app for macOS with a german interface. no account needed — just the app, the required permissions, and either an OpenAI key or local models. start with setup. in version 1.2.0 you can dictate locally, use context from the active app and connect Apple Mail if you choose.",
         cards: [
           {
             to: "setup",

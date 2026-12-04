@@ -31,7 +31,7 @@ To launch after building:
 ./build.sh --run
 ```
 
-Building from the current source includes features that the public download does not have yet. The latest public release is 1.1.0 (build 2), signed with a stable local identity and not notarized; local speech engines, all-app context, the Apple Mail connector and Mail thread Memory are prepared for the next release. The build resolves three Swift packages at exact versions (WhisperKit via `argmax-oss-swift`, `moonshine-swift`, Sparkle); see `RedeMac/project.yml`.
+Version 1.2.0 (build 7) includes local speech engines, context from the active app and optional Apple Mail thread memory. The macOS ZIP uses the project's local signing identity. Apple has not notarized it. The build resolves three Swift packages at exact versions (WhisperKit via `argmax-oss-swift`, `moonshine-swift`, Sparkle). See `RedeMac/project.yml`.
 
 ## 3. Configure OpenAI For Online Workflows
 

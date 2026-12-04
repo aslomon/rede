@@ -21,11 +21,9 @@ No account. No cloud requirement. No telemetry. Bring your own OpenAI key only i
 
 > 🇩🇪 The app UI is **German** (informal, by design). Code, docs and this README are English.
 
-> 📌 **Release status.** The public download is **1.1.0 (build 2)**: signed with a stable local
-> identity, not notarized. This README describes the current source, which is not a published release
-> and goes beyond that build — the local speech engines, all-app context, the Apple Mail connector,
-> Mail thread Memory and the reorganized models and memory windows below are prepared for the next
-> release and are not in the 1.1.0 download yet.
+> **Version 1.2.0 (build 7)** includes local speech engines, context from the active app,
+> optional Apple Mail thread memory and redesigned model and memory settings.
+> The macOS ZIP uses the project's local signing identity. Apple has not notarized it.
 
 ---
 
