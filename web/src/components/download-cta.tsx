@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { site } from "@/lib/site";
+import { site, type Locale } from "@/lib/site";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { WaveMark } from "@/components/wave-mark";
 
-export function DownloadCTA({ dict }: { dict: Dictionary }) {
+export function DownloadCTA({ dict, locale }: { dict: Dictionary; locale: Locale }) {
   const d = dict.download;
   return (
     <section id="download" className="section scroll-mt-24">
@@ -70,6 +70,12 @@ export function DownloadCTA({ dict }: { dict: Dictionary }) {
               {d.requirement}
             </p>
             <p className="t-small mx-auto mt-4 max-w-sm">{d.note}</p>
+            <Link
+              href={`/${locale}/docs/setup/#development`}
+              className="mt-3 inline-block text-sm text-violet-soft underline underline-offset-4 hover:text-cloud"
+            >
+              {d.development}
+            </Link>
           </div>
         </div>
       </div>

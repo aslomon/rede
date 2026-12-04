@@ -7,7 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Audio files in Shortcuts**. The “Audiodatei transkribieren” action returns text using the active
+  secure local or OpenAI processing mode and leaves the original audio file intact.
+
 ### Changed
+
+- **Offline Whisper preparation**. Installing or repairing a supported model stores the tokenizer
+  files needed for offline use. An older installation with missing files reports that it needs repair.
+- Update the bundled Moonshine Voice dependency to 0.1.6.
 
 - **Archive Window Redesign (Modelle-window pattern)**: The archive window now shares the Local Models window scaffold — one ScrollView with a `VStack` (BrandMark header + subline first, then the tab bar) instead of a fixed header over a separate scroll area; window minimum size unified to 540×580 like the Modelle window
   - Stable header: the "archiv löschen" action no longer jumps in and out of the header per tab — it sits right-aligned below the history list
@@ -107,6 +116,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **HuggingFaceModelServiceTests**: Unit tests covering parameter parsing, model derivation, deduplication, and junk filtering
 
 ### Fixed
+
+- When online live transcription is still connecting at hotkey release, rede waits up to 250 ms for
+  the session handshake before switching to the saved recording. Preview-only local sessions finish
+  through the saved recording as soon as the preview closes.
+- Retry the OpenAI file model after dropping an explicitly rejected optional hint. Use Whisper-1 only
+  when OpenAI reports the current model unavailable.
+- Clearing writing memory blocks pending analysis from recreating deleted entries. A cancelled
+  transcription stops before any further upload attempt.
 
 - **Local Model Download Progress Reporting**: Fixed frozen-looking model downloads by implementing real progress updates
   - **Download Delegate Implementation**: Replaced `URLSession.download(from:)` (which reports no progress) with custom `URLSessionDownloadDelegate` that streams incremental progress via `didWriteData` callbacks

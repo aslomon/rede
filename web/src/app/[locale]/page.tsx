@@ -20,7 +20,7 @@ export default async function HomePage(props: PageProps<"/[locale]">) {
       <HowItWorks dict={dict} />
       <Privacy dict={dict} />
       <Screenshots dict={dict} />
-      <DownloadCTA dict={dict} />
+      <DownloadCTA dict={dict} locale={locale} />
     </>
   );
 }

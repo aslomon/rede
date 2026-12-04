@@ -150,6 +150,7 @@ const de = {
       "für macOS 14+ · .zip · lokal signiert, nicht notarisiert · updates über Sparkle",
     cta: "rede laden",
     secondary: "quellcode auf github",
+    development: "neu im quellcode",
     note: "version 1.2.0 (build 7) für macOS. open source unter MIT-lizenz. fragt macOS beim ersten start nach, wähle unter datenschutz & sicherheit „trotzdem öffnen“. experimentell — schau vor sensibler nutzung selbst drüber.",
   },
   footer: {
@@ -192,7 +193,7 @@ const de = {
           {
             to: "setup",
             title: "einrichten",
-            desc: "installation, rechte und der erste durchlauf.",
+            desc: "installation, rechte, der erste durchlauf und neuerungen im quellcode.",
           },
           {
             to: "hotkeys",
@@ -212,6 +213,28 @@ const de = {
         ],
       },
       setup: {
+        development: {
+          title: "neu im quellcode",
+          intro: "diese änderungen sind im entwicklungsstand auf GitHub (main). der veröffentlichte download ist rede 1.2.0 (build 7).",
+          blocks: [
+            {
+              h: "audiodateien in Kurzbefehlen transkribieren",
+              p: "suche in der macOS-app Kurzbefehle nach „Audiodatei transkribieren“ von rede. übergib eine audiodatei aus dem vorherigen schritt. die aktion gibt text an den nächsten schritt zurück und lässt deine originaldatei unverändert. mit lokal · sicher verarbeitet rede die datei auf deinem mac. mit online · OpenAI sendet rede eine audiokopie zur transkription an OpenAI.",
+            },
+            {
+              h: "bei hängendem online-live-text schneller weiter",
+              p: "fehlt beim loslassen noch die bestätigung der live-verbindung, wartet rede darauf höchstens eine viertelsekunde und nutzt dann die gespeicherte aufnahme für die online-transkription.",
+            },
+            {
+              h: "Whisper für offline-diktate vorbereiten",
+              p: "beim installieren oder reparieren eines unterstützten Whisper-modells legt rede auch die benötigten textdateien lokal ab. fehlen diese dateien bei einer bestehenden installation, zeigt rede das an. für die reparatur brauchst du einmal internet.",
+            },
+            {
+              h: "gelöschtes gedächtnis bleibt gelöscht",
+              p: "wenn du das schreibgedächtnis löschst, kann eine bereits laufende analyse die gelöschten daten nicht wieder eintragen.",
+            },
+          ],
+        },
         title: "einrichten",
         blocks: [
           {
@@ -323,7 +346,7 @@ const de = {
           },
           {
             h: "Moonshine · Deutsch",
-            p: "Moonshine German Small (streaming, version 0.1.5), MIT-lizenz, ab macOS 14, rund 122 MB. „laden“ holt die dateien von download.moonshine.ai; jede datei wird gegen eine fest hinterlegte SHA-256-prüfsumme geprüft. „prüfen“ kontrolliert installierte dateien ohne internet und lädt nichts, „entfernen“ legt sie in den papierkorb.",
+            p: "Moonshine German Small (streaming, Moonshine Voice 0.1.5 in rede 1.2.0), MIT-lizenz, ab macOS 14, rund 122 MB. „laden“ holt die dateien von download.moonshine.ai; jede datei wird gegen eine fest hinterlegte SHA-256-prüfsumme geprüft. „prüfen“ kontrolliert installierte dateien ohne internet und lädt nichts, „entfernen“ legt sie in den papierkorb.",
           },
           {
             h: "live-text lokal",
@@ -574,6 +597,7 @@ const en = {
       "for macOS 14+ · .zip · signed locally, not notarized · updates via Sparkle",
     cta: "download rede",
     secondary: "source on github",
+    development: "what’s new in the source",
     note: "version 1.2.0 (build 7) for macOS. open source under the MIT license. if macOS asks on first launch, choose “open anyway” under privacy & security. experimental — review it yourself before sensitive use.",
   },
   footer: {
@@ -616,7 +640,7 @@ const en = {
           {
             to: "setup",
             title: "setup",
-            desc: "install, permissions and the first run.",
+            desc: "installation, permissions, first run and changes in the source.",
           },
           {
             to: "hotkeys",
@@ -636,6 +660,28 @@ const en = {
         ],
       },
       setup: {
+        development: {
+          title: "what’s new in the source",
+          intro: "these changes are on the main branch on GitHub. the published download is rede 1.2.0 (build 7).",
+          blocks: [
+            {
+              h: "transcribe audio files in Shortcuts",
+              p: "in macOS Shortcuts, search for rede’s “Audiodatei transkribieren” action. pass it an audio file from the previous action. rede returns text to the next action and leaves the original file intact. in local · secure mode, rede processes the file on your Mac. in online · OpenAI mode, rede sends a copy of the audio to OpenAI for transcription.",
+            },
+            {
+              h: "less waiting when online live text stalls",
+              p: "if OpenAI hasn’t confirmed the live connection when you release the hotkey, rede waits up to a quarter second for it and then uses the saved recording for online transcription.",
+            },
+            {
+              h: "prepare Whisper for offline dictation",
+              p: "when you install or repair a supported Whisper model, rede also saves the text files it needs on your Mac. rede shows a notice if those files are missing from an older installation. repairing it requires a one-time internet connection.",
+            },
+            {
+              h: "clearing writing memory cancels pending analysis",
+              p: "when you clear writing memory, an analysis that was already running cannot put the deleted entries back.",
+            },
+          ],
+        },
         title: "setup",
         blocks: [
           {
@@ -747,7 +793,7 @@ const en = {
           },
           {
             h: "Moonshine · Deutsch",
-            p: "Moonshine German Small (streaming, version 0.1.5), MIT license, from macOS 14, about 122 MB. “laden” fetches the files from download.moonshine.ai; every file is checked against a pinned SHA-256 checksum. “prüfen” checks installed files without internet and downloads nothing; “entfernen” moves them to the trash.",
+            p: "Moonshine German Small (streaming, Moonshine Voice 0.1.5 in rede 1.2.0), MIT license, from macOS 14, about 122 MB. “laden” fetches the files from download.moonshine.ai; every file is checked against a pinned SHA-256 checksum. “prüfen” checks installed files without internet and downloads nothing; “entfernen” moves them to the trash.",
           },
           {
             h: "local live text",
