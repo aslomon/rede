@@ -1,6 +1,6 @@
 # Setup
 
-This guide is for people who want to build and inspect the preview themselves.
+This guide covers building from source and choosing how rede processes dictation.
 
 ## 1. Requirements
 
@@ -31,7 +31,9 @@ To launch after building:
 ./build.sh --run
 ```
 
-Version 1.2.0 (build 7) includes local speech engines, context from the active app and optional Apple Mail thread memory. The macOS ZIP uses the project's local signing identity. Apple has not notarized it. The build resolves three Swift packages at exact versions (WhisperKit via `argmax-oss-swift`, `moonshine-swift`, Sparkle). See `RedeMac/project.yml`.
+The [rede 1.3.0 release](https://github.com/aslomon/rede/releases/tag/v1.3.0) is build 8. Its macOS ZIP uses the project's local signing identity. Apple has not notarized it. The build pins the WhisperKit, Moonshine Voice, Swift Transformers and Sparkle packages in `RedeMac/project.yml`.
+
+In macOS Shortcuts, the **Audiodatei transkribieren** action takes an audio file and returns text. The original file stays intact. The action follows the processing setting you choose below.
 
 ## 3. Configure OpenAI For Online Workflows
 

@@ -21,8 +21,8 @@ No account. No cloud requirement. No telemetry. Bring your own OpenAI key only i
 
 > 🇩🇪 The app UI is **German** (informal, by design). Code, docs and this README are English.
 
-> **Version 1.2.0 (build 7)** includes local speech engines, context from the active app,
-> optional Apple Mail thread memory and redesigned model and memory settings.
+> **[Version 1.3.0 (build 8)](https://github.com/aslomon/rede/releases/tag/v1.3.0)** adds audio file
+> transcription in macOS Shortcuts and improves dictation, hotkeys and offline Whisper setup.
 > The macOS ZIP uses the project's local signing identity. Apple has not notarized it.
 
 ---
@@ -72,7 +72,7 @@ selected they are not shown and rede does not transcribe locally in their place:
 | **Apple Speech**                               | macOS 26+, Apple Silicon   | Uses the German speech assets macOS itself downloads and manages.                                                                      |
 | **Moonshine · Deutsch** (German Small) | macOS 14+                  | About 122 MB, MIT license. Files come from `download.moonshine.ai`; each one is checked against a pinned SHA-256 before it is used.    |
 
-The published rede 1.2.0 build includes Moonshine Voice 0.1.5. Builds from `main` use 0.1.6.
+rede 1.3.0 uses Moonshine Voice 0.1.6.
 
 - **Nothing happens by itself.** Choosing an engine only saves your preference. Only an explicit action
   fetches anything: **laden** (Moonshine, Whisper, GGUF models) or **vorbereiten** (Apple's language
@@ -293,10 +293,10 @@ existing modes, hotkeys, history and custom names are kept as they are.
 
 ---
 
-### Transcribe a file with Shortcuts (source builds)
+### Transcribe a file with Shortcuts
 
-The **Audiodatei transkribieren** action is available in builds from `main`. In macOS Shortcuts,
-search for the action and pass it an audio file from the previous step. The action returns text and
+In macOS Shortcuts, search for rede’s **Audiodatei transkribieren** action and pass it an audio file
+from the previous step. The action returns text and
 leaves the original file intact. In **lokal · sicher**, rede transcribes on your Mac. In **online ·
 OpenAI**, rede sends a copy of the audio to OpenAI for transcription.
 

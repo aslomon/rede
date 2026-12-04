@@ -71,10 +71,10 @@ export function DownloadCTA({ dict, locale }: { dict: Dictionary; locale: Locale
             </p>
             <p className="t-small mx-auto mt-4 max-w-sm">{d.note}</p>
             <Link
-              href={`/${locale}/docs/setup/#development`}
+              href={`/${locale}/docs/setup/#release`}
               className="mt-3 inline-block text-sm text-violet-soft underline underline-offset-4 hover:text-cloud"
             >
-              {d.development}
+              {d.release}
             </Link>
           </div>
         </div>
