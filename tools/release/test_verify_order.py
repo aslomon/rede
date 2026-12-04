@@ -21,6 +21,12 @@ class VerifyOrderTests(TestCase):
             "length": 7, "edSignature": base64.b64encode(b"x" * 64).decode(), "minimum_os": "14.0",
             "designated_requirement": "stable", "helpers": {},
         }
+        project = self.directory / "RedeMac"
+        project.mkdir()
+        (project / "project.yml").write_text(
+            f'    MARKETING_VERSION: "{self.metadata["version"]}"\n'
+            f'    CURRENT_PROJECT_VERSION: "{self.metadata["build"]}"\n'
+        )
         (self.directory / "release.json").write_text(json.dumps(self.metadata))
         (self.directory / "rede-1.1.0.zip").write_bytes(b"archive")
         (self.directory / "appcast.xml").write_bytes(compose_appcast(self.metadata, "<p>Neu.</p>"))
@@ -33,6 +39,7 @@ class VerifyOrderTests(TestCase):
             if reject_signature:
                 raise ValueError("Invalid signature")
         with ExitStack() as stack:
+            stack.enter_context(patch("cli.ROOT", self.directory))
             patches = {"assert_clean_source": None, "repository": "aslomon/rede",
                        "source_info": {"SUPublicEDKey": "pinned"}, "evidence_directory": self.directory,
                        "verify_codesign": "stable", "bundle_info": {}, "validate_manifest": None,
