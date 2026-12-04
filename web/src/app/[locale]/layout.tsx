@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import "../globals.css";
-import { isLocale, locales, site } from "@/lib/site";
+import { isLocale, locales, site, siteBasePath } from "@/lib/site";
 import { getDictionary } from "@/i18n/dictionaries";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -23,7 +23,7 @@ export async function generateMetadata(
     metadataBase: new URL(site.url),
     title: dict.meta.title,
     description: dict.meta.description,
-    icons: { icon: "/icon.png" },
+    icons: { icon: `${siteBasePath}/icon.png` },
     openGraph: {
       title: dict.meta.title,
       description: dict.meta.description,

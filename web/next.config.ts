@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { siteBasePath } from "./src/lib/site";
 
 /**
  * Static export for GitHub Pages project site at aslomon.github.io/rede.
@@ -11,12 +12,10 @@ import type { NextConfig } from "next";
  * static host, so it was removed; the site defaults to German via a root redirect
  * (public/index.html → de/). Language can still be switched in the header.
  */
-const REPO = "rede";
-
 const nextConfig: NextConfig = {
   output: "export",
-  basePath: `/${REPO}`,
-  assetPrefix: `/${REPO}/`,
+  basePath: siteBasePath,
+  assetPrefix: `${siteBasePath}/`,
   trailingSlash: true,
   images: { unoptimized: true },
 };

@@ -2,6 +2,7 @@ import Image from "next/image";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { SectionHeading } from "@/components/section-heading";
 import { clsx } from "@/lib/cn";
+import { siteBasePath } from "@/lib/site";
 
 const DIMS: Record<string, { w: number; h: number }> = {
   "/screenshots/menubar.png": { w: 842, h: 716 },
@@ -39,7 +40,7 @@ export function Screenshots({ dict }: { dict: Dictionary }) {
                 </div>
                 <div className="overflow-hidden rounded-2xl bg-ink-2/70">
                   <Image
-                    src={feature.src}
+                    src={`${siteBasePath}${feature.src}`}
                     alt={feature.caption}
                     width={featureDim.w}
                     height={featureDim.h}
@@ -70,7 +71,7 @@ export function Screenshots({ dict }: { dict: Dictionary }) {
                 >
                   <div className="overflow-hidden rounded-xl bg-ink-2/60">
                     <Image
-                      src={shot.src}
+                      src={`${siteBasePath}${shot.src}`}
                       alt={shot.caption}
                       width={dim.w}
                       height={dim.h}

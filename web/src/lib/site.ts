@@ -1,3 +1,5 @@
+export const siteBasePath = "/rede";
+
 /**
  * Central site configuration for the rede marketing site.
  * Download points at the GitHub Releases page: the app ships as a .zip signed with a
@@ -7,7 +9,7 @@
 export const site = {
   name: "rede",
   /** public URL once deployed (GitHub Pages project site, used for metadata / OG). */
-  url: "https://aslomon.github.io/rede",
+  url: `https://aslomon.github.io${siteBasePath}`,
   /** GitHub repository (source + releases). */
   github: "https://github.com/aslomon/rede",
   /** Latest release page — the download button links here because asset names carry the version. */
