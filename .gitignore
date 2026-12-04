@@ -37,3 +37,6 @@ node_modules/
 
 # Sparkle CLI tools (downloaded, not tracked)
 .sparkle-tools/
+
+# Coordinated refresh operations and evidence (local artifacts only)
+ops/
