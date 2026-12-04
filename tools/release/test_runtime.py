@@ -4,6 +4,39 @@ from unittest.mock import patch
 import runtime
 
 
+class PublicRepositoryTests(TestCase):
+    def test_public_repository_is_verified_without_github_cli(self):
+        with patch("runtime.anonymous_fetch", return_value=b'{"full_name":"Aslomon/Rede","private":false}') as fetch, \
+             patch("runtime.run") as run:
+            runtime.assert_public("aslomon/rede")
+        fetch.assert_called_once_with("https://api.github.com/repos/aslomon/rede")
+        run.assert_not_called()
+
+    def test_bad_metadata_cannot_pass_as_public(self):
+        for body in (
+            b'{"full_name":"aslomon/rede","private":true}',
+            b'{"full_name":"aslomon/rede","private":"false"}',
+            b'{"full_name":"aslomon/rede","private":0}',
+            b'{"full_name":"aslomon/rede"}',
+            b'{"full_name":"other/rede","private":false}',
+            b'{"private":false}',
+            b'[]',
+            b'not JSON',
+            b'\xff',
+        ):
+            with self.subTest(body=body), patch("runtime.anonymous_fetch", return_value=body):
+                with self.assertRaises(ValueError):
+                    runtime.assert_public("aslomon/rede")
+
+    def test_failed_anonymous_lookup_does_not_retry_with_credentials(self):
+        with patch("runtime.anonymous_fetch", side_effect=RuntimeError("HTTP 404")) as fetch, \
+             patch("runtime.run") as run:
+            with self.assertRaisesRegex(RuntimeError, "404"):
+                runtime.assert_public("aslomon/rede")
+        fetch.assert_called_once()
+        run.assert_not_called()
+
+
 class PreviousReleaseTests(TestCase):
     def test_bootstrap_requires_no_public_release_and_keeps_installed_identity(self):
         with patch("runtime.anonymous_fetch", side_effect=[None, None]) as fetch, \

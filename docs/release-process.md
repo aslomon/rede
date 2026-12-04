@@ -42,8 +42,9 @@ stop and let the owner decide; do not change access controls.
 ## Prepare and verify
 
 Use a reviewed, committed, clean checkout with an `origin` that identifies this repository.
-Xcode 26 or newer, XcodeGen, Python 3, GitHub CLI authentication, the stable certificate,
-the existing Sparkle key, and pinned Sparkle 2.9.3 tools are required. The source feed must
+Xcode 26 or newer, XcodeGen, Python 3, the stable certificate, the existing Sparkle key, and
+pinned Sparkle 2.9.3 tools are required. Prepare and verify read public GitHub metadata and
+release history anonymously over HTTPS and can run without a GitHub CLI login. The source feed must
 match the repository derived from `origin`. The previous installed app supplies the signing
 requirement for the first release; later releases use published metadata and appcast history.
 
@@ -79,6 +80,7 @@ non-empty current release notes.
 
 ## Owner approval and publication
 
+Publication requires an authenticated GitHub CLI session with write access to the release repository.
 Review the concrete archive and `release.json`, including its SHA-256, before owner approval.
 Only after that approval, run the exact hash-confirmed command:
 

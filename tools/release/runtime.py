@@ -47,9 +47,13 @@ def repository():
 
 
 def assert_public(repo):
-    private = run(["gh", "api", f"repos/{repo}", "--jq", ".private"])
-    if private != "false":
+    body = anonymous_fetch(f"https://api.github.com/repos/{repo}")
+    metadata = json.loads(body)
+    if not isinstance(metadata, dict) or metadata.get("private") is not False:
         raise ValueError("Anonymous Sparkle updates require a public GitHub repository")
+    full_name = metadata.get("full_name")
+    if not isinstance(full_name, str) or full_name.casefold() != repo.casefold():
+        raise ValueError("Public GitHub metadata does not identify the release repository")
 
 
 def assert_remote_target(repo, commit, tag):
