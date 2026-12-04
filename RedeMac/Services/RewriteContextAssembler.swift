@@ -89,7 +89,8 @@ enum RewriteContextAssembler {
   }
 
   static func neutralized(_ text: String) -> String {
-    text.replacingOccurrences(
+    guard text.utf8.contains(0x3C) else { return text }
+    return text.replacingOccurrences(
       of: #"(?i)<(/?(?:context|system|assistant|user|instruction|rules)[^>\n]{0,200})>"#,
       with: "[$1]", options: .regularExpression)
   }

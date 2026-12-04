@@ -49,6 +49,24 @@ final class RewriteContextAssemblerTests: XCTestCase {
       base.utf8.count + dictation.utf8.count + pack.text.utf8.count + 1024 + 512 + 410, 4096)
   }
 
+  func testSegmentCarryPreservesHeaderOrderAndCountsGraphemesOnlyOnce() {
+    let header = "Von: Zoë\nDatum: 2026-10-19"
+    let longParagraph = String(repeating: "e\u{301}", count: 1801)
+    let continuation = "Der aktuelle Betrag ist 140 Euro."
+    let nextMessage = "From: Ben\nDate: 2026-11-07\nDer Betrag ist 150 Euro."
+    let segments = RewriteContextSegmentation.segments(
+      "\(header)\n\(longParagraph)\n\(continuation)\n\n\(nextMessage)", query: "Betrag")
+
+    XCTAssertEqual(segments.map(\.order), [0, 1, 2])
+    XCTAssertEqual(segments.map(\.text), [
+      "\(header)\n\(longParagraph)", "\(header)\n\(continuation)", nextMessage,
+    ])
+    XCTAssertEqual(segments.map(\.sourceCharacters), [
+      header.count + 1 + 1801, continuation.count, nextMessage.count,
+    ])
+    XCTAssertEqual(segments.map(\.score), [261_049, 261_049, 261_167])
+  }
+
   func testHundredThousandCharacterAssemblyStaysWithinFiftyMillisecondMedian() {
     let text = String(repeating: "From: Anna\nDate: 2026-10-19\nThe current amount is 140 euros.\n\n", count: 1800)
     var durations: [Duration] = []

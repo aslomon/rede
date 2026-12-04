@@ -8,6 +8,26 @@ struct RewriteContextSegment: Sendable {
 }
 
 enum RewriteContextSegmentation {
+  private struct Chunk {
+    var text = ""
+    var headers: [String] = []
+    var characters = 0
+
+    mutating func append(_ line: String) {
+      if !text.isEmpty {
+        text += "\n"
+        characters += 1
+      }
+      text += line
+      characters += line.count
+      let lower = line.lowercased()
+      if headerLabels.contains(where: { lower.hasPrefix($0) }) { headers.append(line) }
+    }
+  }
+
+  private static let headerLabels = ["from:", "von:", "subject:", "betreff:", "date:", "datum:"]
+  private static let datePattern = try? NSRegularExpression(pattern: #"20\d{2}-\d{2}-\d{2}"#)
+
   static func segments(_ text: String, query: String) -> [RewriteContextSegment] {
     let words = Set(
       query.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber })
@@ -15,54 +35,64 @@ enum RewriteContextSegmentation {
     let chunks = split(text)
     var precedingHeader = ""
     return chunks.enumerated().map { index, chunk in
-      let lower = chunk.lowercased()
-      let overlap = words.filter { lower.contains($0) }.count
-      let headers = chunk.components(separatedBy: .newlines).filter { line in
-        ["from:", "von:", "date:", "datum:", "subject:", "betreff:"]
-          .contains { line.lowercased().hasPrefix($0) }
+      let lower = chunk.text.lowercased()
+      let overlap = words.reduce(into: 0) { count, word in
+        if lower.contains(word) { count += 1 }
       }
-      if !headers.isEmpty { precedingHeader = headers.joined(separator: "\n") }
-      let carriedHeader = headers.isEmpty && !precedingHeader.isEmpty ? precedingHeader + "\n" : ""
-      let latest = newestDate(in: carriedHeader + chunk)
+      let hasHeaders = !chunk.headers.isEmpty
+      if hasHeaders { precedingHeader = chunk.headers.joined(separator: "\n") + "\n" }
+      let rendered = hasHeaders ? chunk.text : precedingHeader + chunk.text
+      let latest = newestDate(in: rendered)
       let edge = index == 0 || index == chunks.count - 1 ? 20 : 0
+      let headerBonus = hasHeaders || isHeader(lower) ? 10 : 0
       return RewriteContextSegment(
-        text: carriedHeader + chunk, order: index,
-        score: overlap * 30 + (isHeader(chunk) ? 10 : 0) + latest + edge, sourceCharacters: chunk.count)
+        text: rendered, order: index, score: overlap * 30 + headerBonus + latest + edge,
+        sourceCharacters: chunk.characters)
     }
   }
 
-  static func split(_ text: String) -> [String] {
-    var chunks: [String] = []
-    var current = ""
+  private static func split(_ text: String) -> [Chunk] {
+    var chunks: [Chunk] = []
+    var current = Chunk()
     for line in text.components(separatedBy: .newlines) {
       let boundary = line.hasPrefix("From:") || line.hasPrefix("Von:")
-      if (line.isEmpty || boundary) && !current.isEmpty {
+      if (line.isEmpty || boundary) && !current.text.isEmpty {
         chunks.append(current)
-        current = ""
+        current = Chunk()
       }
-      if !line.isEmpty { current += (current.isEmpty ? "" : "\n") + line }
+      if !line.isEmpty { current.append(line) }
       // Bound individual segments without dropping message-header linkage.
-      if current.count > 1800 {
+      if current.characters > 1800 {
         chunks.append(current)
-        current = ""
+        current = Chunk()
       }
     }
-    if !current.isEmpty { chunks.append(current) }
+    if !current.text.isEmpty { chunks.append(current) }
     return chunks
   }
 
-  static func isHeader(_ text: String) -> Bool {
-    let lower = text.lowercased()
-    return ["from:", "von:", "subject:", "betreff:", "date:", "datum:"]
-      .contains { lower.contains($0) }
+  private static func isHeader(_ lowercasedText: String) -> Bool {
+    headerLabels.contains { lowercasedText.contains($0) }
   }
 
   private static func newestDate(in text: String) -> Int {
-    guard let regex = try? NSRegularExpression(pattern: #"20\d{2}-\d{2}-\d{2}"#) else { return 0 }
-    let values = regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap {
-      Range($0.range, in: text).map { Int(text[$0].replacingOccurrences(of: "-", with: "")) ?? 0 }
+    guard let regex = datePattern else { return 0 }
+    var latest: Int?
+    regex.enumerateMatches(in: text, range: NSRange(text.startIndex..., in: text)) { match, _, _ in
+      guard let match, let range = Range(match.range, in: text) else { return }
+      let date = dateNumber(text[range])
+      latest = max(latest ?? date, date)
     }
     // Preserve ordering of recognizable dates without drowning out all query relevance.
-    return (values.max() ?? 20_000_000) - 20_000_000
+    return (latest ?? 20_000_000) - 20_000_000
+  }
+
+  private static func dateNumber(_ text: Substring) -> Int {
+    var result = 0
+    for byte in text.utf8 where byte != 0x2D {
+      guard (0x30...0x39).contains(byte) else { return 0 }
+      result = result * 10 + Int(byte - 0x30)
+    }
+    return result
   }
 }
