@@ -68,7 +68,7 @@ struct WhisperModelsSection: View {
       load: model.isInstalled ? nil : { appState.installLocalModel(named: model.id) },
       // Whisper keeps its existing „neu laden“: it removes the files and loads them fresh.
       recheck: model.isInstalled ? { appState.reinstallLocalTranscriptionModel(model.id) } : nil,
-      recheckLabel: "neu laden (entfernt und lädt frisch)",
+      recheckLabel: "neu laden oder Tokenizer reparieren",
       deletion: model.isInstalled
         ? ModelManagementRow.Deletion(
           displayName: model.displayName, freedSizeText: model.sizeLabel,

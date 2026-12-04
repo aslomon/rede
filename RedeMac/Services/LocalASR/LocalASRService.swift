@@ -54,18 +54,12 @@ actor LocalASRService: LocalASRServicing {
 
     func transcribeFile(selection: LocalASRSelection, url: URL, language: String,
                         terms: [String]) async throws -> String {
-        try await verifyInstalled(selection, language: language)
-        try Task.checkCancellation()
-        return try await engine(for: selection).transcribeFile(url: url, language: language, terms: terms)
+        try await engine(for: selection).transcribeVerifiedFile(url: url, language: language, terms: terms)
     }
 
     func makeLiveStream(selection: LocalASRSelection,
                         configuration: LocalASRConfiguration) async throws -> any LocalASRLiveStream {
-        guard await readiness(selection, language: configuration.language).canTranscribe else {
-            throw LocalASRFailure.notVerified
-        }
-        try Task.checkCancellation()
-        return try await engine(for: selection).makeLiveStream(configuration)
+        try await engine(for: selection).makeVerifiedLiveStream(configuration)
     }
 
     func remove(_ selection: LocalASRSelection) throws {

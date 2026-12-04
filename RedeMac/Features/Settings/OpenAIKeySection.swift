@@ -198,7 +198,7 @@ struct OpenAIKeySection: View {
 
   private func save() {
     errorText = nil
-    KeychainService.invalidateCache()
+    appState.refreshCredentialPresence()
     let trimmedAPIKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
 
     if editing || !appState.hasValue(for: .openAIAPIKey) {
@@ -221,7 +221,7 @@ struct OpenAIKeySection: View {
       }
     }
 
-    KeychainService.invalidateCache()
+    appState.refreshCredentialPresence()
     if !appState.hasValue(for: .openAIAPIKey) {
       errorText =
         "OpenAI API Key wurde nicht persistent gespeichert. bitte app neu starten und erneut versuchen."

@@ -1,93 +1,111 @@
 import AppKit
 import ApplicationServices
 
-/// Reads the focused window title + focused-element role of a target app via the Accessibility
-/// API. Best-effort and fully guarded: when Accessibility is off (or the app exposes nothing),
-/// every field is nil. Reuses the existing Accessibility grant; never blocks the paste path —
-/// callers invoke it only at target-capture time, before rede activates.
+/// Best-effort reads from a known target app. The deadline covers the entire group of AX
+/// messages, and the remaining time is applied to each specific app or element object.
 @MainActor
-enum PasteContextAXReader {
-  /// Upper bound on the focused field value we re-read for MEM-2. A focused-element value can be an
-  /// entire document; beyond this we skip (return nil) rather than copy megabytes onto the main
-  /// actor and run the O(n²) anchor scan in `ImprovementDiff`. Generous enough for emails/chats.
+struct PasteContextAXReader {
   static let maxValueLength = 20_000
+  let deadline = ContinuousClock.now + .milliseconds(100)
 
-  /// Window title + focused-element role + whether the focused element is a SECURE (password)
-  /// field. All best-effort; `(nil, nil, false)` when Accessibility is off / nothing is exposed.
-  /// `isSecureField` lets callers treat a password field as sensitive (skip logging, etc.).
   static func read(pid: pid_t) -> (windowTitle: String?, elementRole: String?, isSecureField: Bool)
   {
-    guard AXIsProcessTrusted() else { return (nil, nil, false) }
-
+    guard pid > 0 else { return (nil, nil, false) }
+    let trusted = AXIsProcessTrusted()
+    guard trusted else { return (nil, nil, isSensitiveTarget(verifiedSecureField: nil, accessibilityTrusted: trusted)) }
+    let reader = Self()
     let app = AXUIElementCreateApplication(pid)
-    let windowTitle = focusedWindowTitle(app)
-    let (elementRole, isSecure) = focusedElementRoleAndSecurity(app)
-    return (windowTitle, elementRole, isSecure)
+    let element = reader.element(app, kAXFocusedUIElementAttribute, pid: pid)
+    let field = element.flatMap { reader.roleAndSecurity(of: $0) }
+    let sensitive = isSensitiveTarget(verifiedSecureField: field?.isSecure, accessibilityTrusted: trusted)
+    guard !sensitive else { return (nil, field?.role, true) }
+    let window = reader.element(app, kAXFocusedWindowAttribute, pid: pid)
+    let title = window.flatMap { reader.string($0, kAXTitleAttribute) }?
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    return (title?.isEmpty == false ? title : nil, field?.role, false)
   }
 
-  /// Re-reads the focused element's text VALUE for the given process, for the opt-in
-  /// "Verbesserungs-Erkennung" (MEM-2). Returns `nil` unless the focused element is a text-like
-  /// field (role contains TextField / TextArea) AND exposes a non-empty `kAXValueAttribute`. Fully
-  /// guarded: Accessibility off, no focused element, or a non-text role all yield `nil` (skip).
+  /// Focused value for the opt-in improvement diff. A secure or unverified field is skipped.
   static func readFocusedValue(pid: pid_t) -> String? {
-    guard AXIsProcessTrusted() else { return nil }
-
+    guard AXIsProcessTrusted(), pid > 0 else { return nil }
+    let reader = Self()
     let app = AXUIElementCreateApplication(pid)
-    guard let element = copyElement(app, kAXFocusedUIElementAttribute) else { return nil }
-
-    let role = copyString(element, kAXRoleAttribute).lowercased()
-    guard role.contains("textfield") || role.contains("textarea") else { return nil }
-
-    let value = copyString(element, kAXValueAttribute)
-    // Skip oversized fields (whole documents): the improvement diff is best-effort, so bounding the
-    // input here keeps both the copy and the downstream anchor scan off the main actor's critical path.
-    guard !value.isEmpty, value.count <= maxValueLength else { return nil }
-    return value
+    guard let element = reader.element(app, kAXFocusedUIElementAttribute, pid: pid),
+      let field = reader.roleAndSecurity(of: element), !field.isSecure,
+      field.role.localizedCaseInsensitiveContains("textfield")
+        || field.role.localizedCaseInsensitiveContains("textarea"),
+      let value = reader.string(element, kAXValueAttribute),
+      value.utf16.count <= maxValueLength
+    else { return nil }
+    let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmed.isEmpty ? nil : trimmed
   }
 
-  // MARK: - AX helpers
-
-  private static func focusedWindowTitle(_ app: AXUIElement) -> String? {
-    guard let window = copyElement(app, kAXFocusedWindowAttribute) else { return nil }
-    let title = copyString(window, kAXTitleAttribute)
-    return title.isEmpty ? nil : title
+  func nonSecureFocusedElement(_ app: AXUIElement, pid: pid_t) -> AXUIElement? {
+    guard let focused = element(app, kAXFocusedUIElementAttribute, pid: pid),
+      let field = roleAndSecurity(of: focused), !field.isSecure else { return nil }
+    return focused
   }
 
-  /// Focused-element role plus a secure-field flag. A macOS password field reports role
-  /// `AXTextField` with subrole `AXSecureTextField` (some report it as the role), so both are
-  /// checked case-insensitively.
-  private static func focusedElementRoleAndSecurity(_ app: AXUIElement) -> (
-    role: String?, isSecure: Bool
-  ) {
-    guard let element = copyElement(app, kAXFocusedUIElementAttribute) else { return (nil, false) }
-    let role = copyString(element, kAXRoleAttribute)
-    let subrole = copyString(element, kAXSubroleAttribute)
-    return (role.isEmpty ? nil : role, isSecureFieldRole(role: role, subrole: subrole))
+  private func roleAndSecurity(of element: AXUIElement) -> (role: String, isSecure: Bool)? {
+    guard let role = string(element, kAXRoleAttribute), !role.isEmpty else { return nil }
+    if Self.isSecureFieldRole(role: role, subrole: nil) { return (role, true) }
+
+    let subrole: String?
+    switch readAttribute(element, kAXSubroleAttribute) {
+    case (.success, let value):
+      guard let string = Self.stringValue(value) else { return nil }
+      subrole = string
+    case (.attributeUnsupported, _), (.noValue, _):
+      subrole = nil
+    default:
+      return nil
+    }
+    return (role, Self.isSecureFieldRole(role: role, subrole: subrole))
   }
 
-  /// Pure predicate (no AX state) so the secure-field rule is unit-testable: a macOS password field
-  /// carries the `AXSecureTextField` marker on its role or subrole. `nonisolated` — no MainActor.
+  /// A password field can carry the marker on its role or its subrole.
   nonisolated static func isSecureFieldRole(role: String?, subrole: String?) -> Bool {
     let marker = "securetextfield"
     return (role ?? "").lowercased().contains(marker)
       || (subrole ?? "").lowercased().contains(marker)
   }
 
-  private static func copyElement(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {
-    var value: CFTypeRef?
-    let result = AXUIElementCopyAttributeValue(element, attribute as CFString, &value)
-    guard result == .success, let value else { return nil }
-    guard CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
-    return unsafeDowncast(value, to: AXUIElement.self)
+  /// Losing metadata during an authorized capture must not authorize sensitive features.
+  /// With no Accessibility grant, ordinary dictation still follows its existing archive policy.
+  nonisolated static func isSensitiveTarget(verifiedSecureField: Bool?, accessibilityTrusted: Bool) -> Bool {
+    verifiedSecureField ?? accessibilityTrusted
   }
 
-  private static func copyString(_ element: AXUIElement, _ attribute: String) -> String {
+  func element(_ source: AXUIElement, _ attribute: String, pid: pid_t) -> AXUIElement? {
+    guard let value = value(source, attribute), CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+    let element = unsafeDowncast(value, to: AXUIElement.self)
+    var elementPID: pid_t = 0
+    guard AXUIElementGetPid(element, &elementPID) == .success, elementPID == pid else { return nil }
+    return element
+  }
+
+  func string(_ element: AXUIElement, _ attribute: String) -> String? {
+    Self.stringValue(value(element, attribute))
+  }
+
+  private static func stringValue(_ value: CFTypeRef?) -> String? {
+    guard let value, CFGetTypeID(value) == CFStringGetTypeID() else { return nil }
+    return unsafeDowncast(value, to: CFString.self) as String
+  }
+
+  func value(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
+    let (result, value) = readAttribute(element, attribute)
+    return result == .success ? value : nil
+  }
+
+  private func readAttribute(_ element: AXUIElement, _ attribute: String) -> (AXError, CFTypeRef?) {
+    let remaining = ContinuousClock.now.duration(to: deadline).components
+    let seconds = Double(remaining.seconds) + Double(remaining.attoseconds) / 1e18
+    guard seconds >= 0.001,
+      AXUIElementSetMessagingTimeout(element, Float(seconds)) == .success else { return (.cannotComplete, nil) }
     var value: CFTypeRef?
     let result = AXUIElementCopyAttributeValue(element, attribute as CFString, &value)
-    guard result == .success, let value, CFGetTypeID(value) == CFStringGetTypeID() else {
-      return ""
-    }
-    let string = unsafeDowncast(value, to: CFString.self) as String
-    return string.trimmingCharacters(in: .whitespacesAndNewlines)
+    return (result, value)
   }
 }

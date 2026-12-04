@@ -3,15 +3,15 @@ import Foundation
 enum WorkflowRewriteVariantProcessor {
   static func firstRewrite(
     provider: any RewriteProvider,
-    systemPrompt: String,
+    systemPrompt: PreparedRewritePrompt,
     userText: String,
     temperature: Double,
     mode: WorkflowType,
     backend: TranscriptionBackend
   ) async throws -> RewriteOutcome {
     let rewriteStartedAt = Date()
-    let outcome = try await provider.rewrite(
-      systemPrompt: systemPrompt,
+    let outcome = try await systemPrompt.rewrite(
+      provider: provider,
       userText: userText,
       temperature: temperature
     )
@@ -33,17 +33,18 @@ enum WorkflowRewriteVariantProcessor {
     backend: TranscriptionBackend,
     rewrite: RewriteConfig,
     provider: any RewriteProvider,
-    systemPrompt: String,
+    systemPrompt: PreparedRewritePrompt,
     temperature: Double,
     rejectsNoSpeechSentinel: Bool
   ) async throws -> WorkflowRewriteProcessingResult {
     if rewrite.showTwoVariants {
       do {
         let secondStartedAt = Date()
-        let secondOutcome = try await provider.rewrite(
-          systemPrompt: RewriteVariantBuilder.secondVariantPrompt(systemPrompt),
+        let secondOutcome = try await systemPrompt.rewrite(
+          provider: provider,
           userText: cleanedRawText,
-          temperature: temperature
+          temperature: temperature,
+          alternative: true
         )
         WorkflowLatencyDiagnostics.logStage(
           .secondVariant,
@@ -72,6 +73,7 @@ enum WorkflowRewriteVariantProcessor {
             primary: firstOutcome, secondary: secondOutcome)
         )
       } catch {
+        if WorkflowCancellation.isTerminal(error) { throw error }
         // One-variant fallback: keep the successful first rewrite and paste it normally.
       }
     }
@@ -90,21 +92,22 @@ enum WorkflowRewriteVariantProcessor {
     mode: WorkflowType,
     backend: TranscriptionBackend,
     provider: any RewriteProvider,
-    systemPrompt: String,
+    systemPrompt: PreparedRewritePrompt,
     temperature: Double,
     rejectsNoSpeechSentinel: Bool
   ) async throws -> WorkflowRewriteProcessingResult {
     let firstStartedAt = Date()
-    async let firstOutcome = provider.rewrite(
-      systemPrompt: systemPrompt,
+    async let firstOutcome = systemPrompt.rewrite(
+      provider: provider,
       userText: cleanedRawText,
       temperature: temperature
     )
     let secondStartedAt = Date()
-    async let secondOutcome = provider.rewrite(
-      systemPrompt: RewriteVariantBuilder.secondVariantPrompt(systemPrompt),
+    async let secondOutcome = systemPrompt.rewrite(
+      provider: provider,
       userText: cleanedRawText,
-      temperature: temperature
+      temperature: temperature,
+      alternative: true
     )
 
     let primary = try await firstOutcome
@@ -146,6 +149,7 @@ enum WorkflowRewriteVariantProcessor {
         fallbackNote: RewriteVariantBuilder.fallbackNote(primary: primary, secondary: secondary)
       )
     } catch {
+      if WorkflowCancellation.isTerminal(error) { throw error }
       return .completed(
         rawTranscript: cleanedRawText,
         finalText: firstText,

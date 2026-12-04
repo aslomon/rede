@@ -15,7 +15,9 @@ enum RewritePromptContext {
     var budget: RewriteContextBudget
   }
 
-  static func append(to base: String, input: Input) -> String {
+  static func append(
+    to base: String, input: Input, onExamples: ([MemoryWorkAuthorization]) -> Void
+  ) -> String {
     let (rewrite, selection, dictatedText, budget) =
       (input.rewrite, input.selection, input.dictatedText, input.budget)
     let selected = SelectionRewriteContext.render(mode: rewrite.replyContextMode, selection: selection)
@@ -26,17 +28,20 @@ enum RewritePromptContext {
     let stored = storedPack(input.automaticContext, dictatedText: dictatedText,
       budget: remainingBudget(budget, consumed: RewriteGrounding.rules + selected + current.text),
       base: grounded + current.text)
-    let memory = memoryPack(
-      input.emailMemory, dictatedText: dictatedText,
-      budget: remainingBudget(budget, consumed: RewriteGrounding.rules + selected + current.text + stored),
-      base: grounded + current.text + stored)
+    let memory = input.emailMemory.flatMap {
+      RewriteContextAssembler.assembleExamples(
+        $0, dictatedText: dictatedText,
+        budget: remainingBudget(budget, consumed: RewriteGrounding.rules + selected + current.text + stored),
+        basePrompt: grounded + current.text + stored)
+    }
+    if let memory { onExamples(memory.authorizations) }
     rewriteContextLogger.debug(
       """
       context_chars=\(current.text.count, privacy: .public) \
       omitted_chars=\(current.omittedCharacters, privacy: .public) not_fit=\(current.didNotFit, privacy: .public)
       """)
-    guard !selected.isEmpty || !current.text.isEmpty || !stored.isEmpty || !memory.isEmpty else { return base }
-    return grounded + current.text + stored + memory
+    guard !selected.isEmpty || !current.text.isEmpty || !stored.isEmpty || memory != nil else { return base }
+    return grounded + current.text + stored + (memory?.text ?? "")
   }
 
   private static func remainingBudget(_ budget: RewriteContextBudget, consumed: String) -> RewriteContextBudget {
@@ -69,16 +74,5 @@ enum RewritePromptContext {
     return RewriteContextAssembler.assemble(
       text: "Stored thread history — secondary background:\n" + ContextTextMerge.merge(history, limit: 96_000),
       dictatedText: dictatedText, budget: budget, basePrompt: base).text
-  }
-
-  private static func memoryPack(
-    _ memory: EmailSemanticMemoryContext?, dictatedText: String,
-    budget: RewriteContextBudget, base: String
-  ) -> String {
-    let available = budget.availableCharacters(basePrompt: base, dictatedText: dictatedText)
-    guard let memory, let block = EmailMemoryPrompt.render(
-      memory, limit: min(budget.memoryCharacterLimit, available)) else { return "" }
-    return RewriteContextAssembler.assemble(
-      text: block, dictatedText: dictatedText, budget: budget, basePrompt: base).text
   }
 }

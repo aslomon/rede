@@ -11,6 +11,7 @@ struct EmailSemanticMemoryRecord: Codable, Identifiable, Sendable, Equatable {
   let finalText: String
   let embedding: [Double]
   let embeddingModel: String
+  let embeddingVersion: String?
 
   init(
     id: UUID = UUID(),
@@ -22,7 +23,8 @@ struct EmailSemanticMemoryRecord: Codable, Identifiable, Sendable, Equatable {
     rawTranscript: String,
     finalText: String,
     embedding: [Double],
-    embeddingModel: String
+    embeddingModel: String,
+    embeddingVersion: String? = nil
   ) {
     self.id = id
     self.date = date
@@ -34,5 +36,6 @@ struct EmailSemanticMemoryRecord: Codable, Identifiable, Sendable, Equatable {
     self.finalText = finalText
     self.embedding = embedding
     self.embeddingModel = embeddingModel
+    self.embeddingVersion = embeddingVersion
   }
 }

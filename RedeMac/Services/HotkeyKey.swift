@@ -3,6 +3,20 @@ import CoreGraphics
 import Foundation
 
 enum HotkeyKey {
+  static let capsLockKeyCode: UInt16 = 57
+
+  static func captureModifiers(_ modifiers: [HotkeyModifier], flagsChangedKeyCode: UInt16? = nil)
+    -> [HotkeyModifier]
+  {
+    var captured = Set(modifiers)
+    if flagsChangedKeyCode == capsLockKeyCode {
+      captured.insert(.capsLock)
+    } else {
+      captured.remove(.capsLock)
+    }
+    return HotkeyModifier.displayOrder.filter { captured.contains($0) }
+  }
+
   static func label(keyCode: UInt16, characters: String?) -> String {
     if let special = specialLabels[keyCode] { return special }
     let trimmed = (characters ?? "").trimmingCharacters(in: .whitespacesAndNewlines)

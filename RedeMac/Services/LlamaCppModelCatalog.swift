@@ -31,7 +31,7 @@ enum LlamaCppModelCatalog {
           "https://huggingface.co/ggml-org/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf?download=true"
       )!,
       sha256: "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
-      sizeBytes: 1_280_000_000,
+      sizeBytes: 1_282_439_264,
       estimatedRuntimeRAMGB: 2.8,
       parameterSize: "1.7B",
       quantization: "Q4_K_M",
@@ -82,7 +82,7 @@ enum LlamaCppModelCatalog {
       fileName: "Qwen3-8B-Q4_K_M.gguf",
       downloadURL: URL(
         string:
-          "https://huggingface.co/ggml-org/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf?download=true"
+          "https://huggingface.co/ggml-org/Qwen3-8B-GGUF/resolve/727d9924d050e83806b3471cf92c1cb11876a72a/Qwen3-8B-Q4_K_M.gguf?download=true"
       )!,
       sha256: "a67d87633b5f5f191a5bd11e6d37cab18b9ce3d4a6af6861561e8a767352080b",
       sizeBytes: 5_027_783_872,

@@ -75,6 +75,29 @@ final class LiveAndRoutingControlTests: XCTestCase {
     }
   }
 
+  func testUnexpectedLiveCancellationReleasesRecordingAndEndsWorkflow() async throws {
+    let session = ScriptedLiveSession()
+    let live = support(session)
+    live.begin(language: "de", keywords: [])
+    let audioURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try Data().write(to: audioURL)
+    defer { try? FileManager.default.removeItem(at: audioURL) }
+    let workflow = TranscriptionWorkflow(
+      remote: WorkflowRemoteContext(live: live),
+      transcriptionOverride: { _, _ in
+        XCTFail("Cancelled live session started a file request")
+        throw CancellationError()
+      })
+
+    workflow.processForTesting(audioURL: audioURL, recordingDuration: 2)
+    await workflow.processingTaskForTesting?.value
+
+    guard case .error = workflow.phase else {
+      return XCTFail("Unexpected cancellation stranded the workflow in \(workflow.phase)")
+    }
+    XCTAssertFalse(FileManager.default.fileExists(atPath: audioURL.path))
+  }
+
   func testNoSessionMeansFilePathAndCancelIsHarmless() async throws {
     let live = support(ScriptedLiveSession())
     let text = try await live.finalTranscript()

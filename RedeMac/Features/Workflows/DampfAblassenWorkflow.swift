@@ -107,6 +107,7 @@ final class DampfAblassenWorkflow: Workflow, WorkflowContextReporting {
     }
     // Safety cap: if the recording runs past the max duration, stop+process what we have.
     recorder.onMaxDurationReached = { [weak self] in self?.stop() }
+    recorder.onRecordingFailure = { [weak self] message in self?.fail(message) }
     remote.live?.begin(language: language, keywords: customTerms)
     phase = .running("aufnahme läuft …")
   }
@@ -131,11 +132,7 @@ final class DampfAblassenWorkflow: Workflow, WorkflowContextReporting {
       }
       processRecording(totalStartedAt: stopStartedAt)
     } else {
-      processingTask?.cancel()
-      automaticContext?.cancelPendingCapture()
-      remote.live?.cancel()
-      runs.invalidate()
-      phase = .idle
+      reset()
     }
   }
 
@@ -144,9 +141,6 @@ final class DampfAblassenWorkflow: Workflow, WorkflowContextReporting {
     automaticContext?.cancelPendingCapture()
     remote.live?.cancel()
     runs.invalidate()
-    if recorder.isRecording {
-      recorder.stopRecording()
-    }
     recorder.discardRecording()
     phase = .idle
   }
@@ -187,22 +181,24 @@ final class DampfAblassenWorkflow: Workflow, WorkflowContextReporting {
     let injected = transcriptionOverride
     let runID = runs.begin()
     processingTask = Task(priority: .userInitiated) {
-      let liveText: String?
-      do { liveText = try await liveSession?.finalTranscript() } catch { return }
-      let transcriptionWorker = Task<WorkflowTranscriptionResult, Error>.detached(
-        priority: .userInitiated
-      ) {
-        if let injected { return try await injected(url, liveText) }
-        return try await WorkflowTranscriptionProcessor.transcribeAndClean(
-          originalAudioURL: url, mode: mode,
-          backend: transcriptionBackend, vocabularyHints: vocabularyHints,
-          language: requestLanguage, localModelName: selectedLocalModelName,
-          dictionary: dictationDictionary, fuzzyTerms: correctionTerms,
-          silenceTrimmingEnabled: shouldTrimSilence, isRemoteAllowed: isRemoteAllowed,
-          liveText: liveText, selectedLocalASR: selectedASR, localASRFallback: asrFallback
-        )
-      }
+      defer { try? FileManager.default.removeItem(at: url) }
       do {
+        let liveText = try await liveSession?.finalTranscript()
+        try Task.checkCancellation()
+        guard runs.isCurrent(runID) else { return }
+        let transcriptionWorker = Task<WorkflowTranscriptionResult, Error>.detached(
+          priority: .userInitiated
+        ) {
+          if let injected { return try await injected(url, liveText) }
+          return try await WorkflowTranscriptionProcessor.transcribeAndClean(
+            originalAudioURL: url, mode: mode,
+            backend: transcriptionBackend, vocabularyHints: vocabularyHints,
+            language: requestLanguage, localModelName: selectedLocalModelName,
+            dictionary: dictationDictionary, fuzzyTerms: correctionTerms,
+            silenceTrimmingEnabled: shouldTrimSilence, isRemoteAllowed: isRemoteAllowed,
+            liveText: liveText, selectedLocalASR: selectedASR, localASRFallback: asrFallback
+          )
+        }
         let transcription = try await withTaskCancellationHandler {
           try await transcriptionWorker.value
         } onCancel: {
@@ -229,7 +225,7 @@ final class DampfAblassenWorkflow: Workflow, WorkflowContextReporting {
         // Automatik: one bounded decision. Cancel is terminal; any fallback continues unchanged.
         let routed = await PurposeRoutingStep.run(
           plan: routingPlan, dictatedText: transcription.cleanedText)
-        if routed.isCancelled { return }
+        if routed.isCancelled { throw CancellationError() }
         guard runs.isCurrent(runID) else { return }
         onRoutingNote?(routed.note)
         let routedPurpose = routed.purpose
@@ -255,9 +251,8 @@ final class DampfAblassenWorkflow: Workflow, WorkflowContextReporting {
           result, mode: mode, backend: transcriptionBackend,
           recordingDuration: recordingDuration, totalStartedAt: totalStartedAt)
       } catch {
-        if WorkflowCancellation.isTerminal(error) { return }
         guard runs.isCurrent(runID) else { return }
-        phase = .error(error.localizedDescription)
+        phase = .error(WorkflowCancellation.failureMessage(for: error))
       }
     }
   }

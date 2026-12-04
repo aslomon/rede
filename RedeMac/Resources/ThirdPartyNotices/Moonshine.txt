@@ -1,5 +1,5 @@
-Moonshine Voice 0.1.5
-https://github.com/moonshine-ai/moonshine/releases/tag/v0.1.5
+Moonshine Voice 0.1.6
+https://github.com/moonshine-ai/moonshine/releases/tag/v0.1.6
 German Small Streaming weights: dated model quantized_26_08_24, MIT.
 The following upstream licenses accompany the statically linked runtime.
 
@@ -7,7 +7,7 @@ The following upstream licenses accompany the statically linked runtime.
 
 
 
-Source: https://raw.githubusercontent.com/moonshine-ai/moonshine/v0.1.5/LICENSE
+Source: https://raw.githubusercontent.com/moonshine-ai/moonshine/v0.1.6/LICENSE
 
 The code in this repo (https://github.com/moonshine-ai/moonshine), apart from 
 the source in core/third-party, is licensed under the MIT License. Moonshine 
@@ -243,7 +243,7 @@ sanctions laws and regulations.
 
 --------------------
 
-Source: https://raw.githubusercontent.com/moonshine-ai/moonshine/v0.1.5/docs/license.md
+Source: https://raw.githubusercontent.com/moonshine-ai/moonshine/v0.1.6/docs/license.md
 
 # License
 
@@ -274,7 +274,7 @@ The text to speech and grapheme to phoneme models and data files are licensed un
 
 --------------------
 
-Source: https://raw.githubusercontent.com/moonshine-ai/moonshine/v0.1.5/core/third-party/onnxruntime/LICENSE.txt
+Source: https://raw.githubusercontent.com/moonshine-ai/moonshine/v0.1.6/core/third-party/onnxruntime/LICENSE.txt
 
 MIT License
 
@@ -301,7 +301,7 @@ SOFTWARE.
 
 --------------------
 
-Source: https://raw.githubusercontent.com/moonshine-ai/moonshine/v0.1.5/core/third-party/kaldi-native-fbank/LICENSE
+Source: https://raw.githubusercontent.com/moonshine-ai/moonshine/v0.1.6/core/third-party/kaldi-native-fbank/LICENSE
 
 
                                  Apache License
@@ -509,7 +509,7 @@ Source: https://raw.githubusercontent.com/moonshine-ai/moonshine/v0.1.5/core/thi
 
 --------------------
 
-Source: https://raw.githubusercontent.com/moonshine-ai/moonshine/v0.1.5/core/third-party/nlohmann/LICENSE.MIT
+Source: https://raw.githubusercontent.com/moonshine-ai/moonshine/v0.1.6/core/third-party/nlohmann/LICENSE.MIT
 
 MIT License 
 
@@ -536,7 +536,7 @@ SOFTWARE.
 
 --------------------
 
-Source: https://raw.githubusercontent.com/moonshine-ai/moonshine/v0.1.5/core/third-party/utf-8/LICENSE.txt
+Source: https://raw.githubusercontent.com/moonshine-ai/moonshine/v0.1.6/core/third-party/utf-8/LICENSE.txt
 
 Boost Software License - Version 1.0 - August 17th, 2003
 
@@ -565,7 +565,7 @@ DEALINGS IN THE SOFTWARE.
 
 --------------------
 
-Source: https://raw.githubusercontent.com/moonshine-ai/moonshine/v0.1.5/core/third-party/utf8proc/LICENSE.md
+Source: https://raw.githubusercontent.com/moonshine-ai/moonshine/v0.1.6/core/third-party/utf8proc/LICENSE.md
 
 ## utf8proc license ##
 
@@ -664,7 +664,7 @@ trademarks mentioned herein are the property of their respective owners.
 
 --------------------
 
-Source: https://raw.githubusercontent.com/moonshine-ai/moonshine/v0.1.5/core/cpp-annote/LICENSE
+Source: https://raw.githubusercontent.com/moonshine-ai/moonshine/v0.1.6/core/cpp-annote/LICENSE
 
 MIT License
 
@@ -690,7 +690,7 @@ SOFTWARE.
 
 --------------------
 
-Source: https://raw.githubusercontent.com/moonshine-ai/moonshine/v0.1.5/core/third-party/Eigen/COPYING.MPL2
+Source: https://raw.githubusercontent.com/moonshine-ai/moonshine/v0.1.6/core/third-party/Eigen/COPYING.MPL2
 
 Mozilla Public License Version 2.0
 ==================================
@@ -1069,7 +1069,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 
 --------------------
 
-Source: https://raw.githubusercontent.com/moonshine-ai/moonshine/v0.1.5/core/third-party/kissfft/COPYING
+Source: https://raw.githubusercontent.com/moonshine-ai/moonshine/v0.1.6/core/third-party/kissfft/COPYING
 
 Copyright (c) 2003-2010 Mark Borgerding . All rights reserved.
 

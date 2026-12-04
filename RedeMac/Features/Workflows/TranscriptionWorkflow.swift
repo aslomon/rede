@@ -65,6 +65,7 @@ final class TranscriptionWorkflow: Workflow {
     // Safety cap: if the recording runs past the max duration, stop+transcribe what we have
     // instead of letting it grow unbounded. `stop()` runs the normal transcription path.
     recorder.onMaxDurationReached = { [weak self] in self?.stop() }
+    recorder.onRecordingFailure = { [weak self] message in self?.fail(message) }
     remote.live?.begin(language: language, keywords: customTerms)
     phase = .running("aufnahme läuft …")
   }
@@ -89,10 +90,7 @@ final class TranscriptionWorkflow: Workflow {
       }
       transcribe(totalStartedAt: stopStartedAt)
     } else {
-      transcriptionTask?.cancel()
-      remote.live?.cancel()
-      runs.invalidate()
-      phase = .idle
+      reset()
     }
   }
 
@@ -100,9 +98,6 @@ final class TranscriptionWorkflow: Workflow {
     transcriptionTask?.cancel()
     remote.live?.cancel()
     runs.invalidate()
-    if recorder.isRecording {
-      recorder.stopRecording()
-    }
     recorder.discardRecording()
     phase = .idle
   }
@@ -139,27 +134,29 @@ final class TranscriptionWorkflow: Workflow {
     let runID = runs.begin()
     transcriptionTask = Task(priority: .userInitiated) {
       let requestStart = Date()
-      let liveText: String?
-      do { liveText = try await liveSession?.finalTranscript() } catch { return }
-      let worker = Task<WorkflowTranscriptionResult, Error>.detached(
-        priority: .userInitiated
-      ) {
-        if let injected { return try await injected(url, liveText) }
-        return try await WorkflowTranscriptionProcessor.transcribeAndClean(
-          originalAudioURL: url,
-          mode: mode,
-          backend: transcriptionBackend,
-          vocabularyHints: vocabularyHints,
-          language: requestLanguage,
-          localModelName: selectedLocalModelName,
-          dictionary: dictationDictionary,
-          fuzzyTerms: correctionTerms,
-          silenceTrimmingEnabled: shouldTrimSilence,
-          isRemoteAllowed: isRemoteAllowed,
-          liveText: liveText, selectedLocalASR: selectedASR, localASRFallback: asrFallback
-        )
-      }
+      defer { try? FileManager.default.removeItem(at: url) }
       do {
+        let liveText = try await liveSession?.finalTranscript()
+        try Task.checkCancellation()
+        guard runs.isCurrent(runID) else { return }
+        let worker = Task<WorkflowTranscriptionResult, Error>.detached(
+          priority: .userInitiated
+        ) {
+          if let injected { return try await injected(url, liveText) }
+          return try await WorkflowTranscriptionProcessor.transcribeAndClean(
+            originalAudioURL: url,
+            mode: mode,
+            backend: transcriptionBackend,
+            vocabularyHints: vocabularyHints,
+            language: requestLanguage,
+            localModelName: selectedLocalModelName,
+            dictionary: dictationDictionary,
+            fuzzyTerms: correctionTerms,
+            silenceTrimmingEnabled: shouldTrimSilence,
+            isRemoteAllowed: isRemoteAllowed,
+            liveText: liveText, selectedLocalASR: selectedASR, localASRFallback: asrFallback
+          )
+        }
         let processed = try await withTaskCancellationHandler {
           try await worker.value
         } onCancel: {
@@ -200,12 +197,11 @@ final class TranscriptionWorkflow: Workflow {
           startedAt: totalStartedAt
         )
       } catch {
-        if WorkflowCancellation.isTerminal(error) { return }
         guard runs.isCurrent(runID) else { return }
         transcriptionLogger.error(
           "Transcription failed after \(WorkflowLatencyDiagnostics.milliseconds(since: totalStartedAt), privacy: .public) ms: \(error.localizedDescription, privacy: .private)"
         )
-        phase = .error(error.localizedDescription)
+        phase = .error(WorkflowCancellation.failureMessage(for: error))
       }
     }
   }

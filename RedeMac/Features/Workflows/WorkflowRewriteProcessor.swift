@@ -44,6 +44,7 @@ enum WorkflowRewriteProcessor {
       : EmailSemanticMemoryContext(matches: matches, level: emailMemoryLevel)
 
     let promptStartedAt = Date()
+    var writingExamples: [MemoryWorkAuthorization] = []
     let basePrompt = LLMService.rewriteSystemPrompt(
       rewrite,
       customTerms: rewriteTerms,
@@ -52,11 +53,13 @@ enum WorkflowRewriteProcessor {
       memory: memoryContext,
       userIdentity: userIdentity,
       emailMemory: emailMemoryContext, dictatedText: cleanedRawText,
-      contextBudget: contextBudget, forActualRewrite: true)
+      contextBudget: contextBudget, forActualRewrite: true
+    ) { writingExamples = $0 }
     // Allowlisted purposes append a short overlay after the mode prompt; `.other` changes nothing.
-    let systemPrompt = PurposeOverlay.apply(purpose, to: basePrompt)
+    let systemPrompt = PreparedRewritePrompt(
+      text: PurposeOverlay.apply(purpose, to: basePrompt), writingExamples: writingExamples)
     try SelectionRewriteContext.validateEdit(
-      mode: rewrite.replyContextMode, selection: selection, systemPrompt: systemPrompt,
+      mode: rewrite.replyContextMode, selection: selection, systemPrompt: systemPrompt.text,
       dictatedText: cleanedRawText, budget: contextBudget)
     WorkflowLatencyDiagnostics.logStage(
       .promptConstruction,
@@ -122,6 +125,7 @@ enum WorkflowRewriteProcessor {
       level: rewrite.semanticEmailEnrichmentLevel)
     try Task.checkCancellation()
     let promptStartedAt = Date()
+    var writingExamples: [MemoryWorkAuthorization] = []
     let basePrompt = LLMService.rewriteSystemPrompt(
       rewrite,
       customTerms: rewriteTerms,
@@ -129,8 +133,10 @@ enum WorkflowRewriteProcessor {
       automaticContext: automaticContext,
       memory: memoryContext,
       userIdentity: userIdentity, emailMemory: emailMemory, dictatedText: cleanedRawText,
-      contextBudget: contextBudget, forActualRewrite: true)
-    let systemPrompt = PurposeOverlay.apply(purpose, to: basePrompt)
+      contextBudget: contextBudget, forActualRewrite: true
+    ) { writingExamples = $0 }
+    let systemPrompt = PreparedRewritePrompt(
+      text: PurposeOverlay.apply(purpose, to: basePrompt), writingExamples: writingExamples)
     WorkflowLatencyDiagnostics.logStage(
       .promptConstruction,
       mode: mode, backend: backend,
@@ -188,11 +194,14 @@ enum WorkflowRewriteProcessor {
     // The overlay goes after the whole emoji prompt, so density and tone stay the mode's own.
     var contextRewrite = rewrite
     contextRewrite.systemPrompt = LLMService.emojiSystemPrompt(rewrite, customTerms: rewriteTerms)
+    var writingExamples: [MemoryWorkAuthorization] = []
     let basePrompt = LLMService.rewriteSystemPrompt(
       contextRewrite, customTerms: [], selection: nil, automaticContext: automaticContext,
       memory: memoryContext, emailMemory: emailMemory, dictatedText: cleanedRawText,
-      contextBudget: contextBudget, forActualRewrite: true)
-    let systemPrompt = PurposeOverlay.apply(purpose, to: basePrompt)
+      contextBudget: contextBudget, forActualRewrite: true
+    ) { writingExamples = $0 }
+    let systemPrompt = PreparedRewritePrompt(
+      text: PurposeOverlay.apply(purpose, to: basePrompt), writingExamples: writingExamples)
     WorkflowLatencyDiagnostics.logStage(
       .promptConstruction,
       mode: mode, backend: backend,

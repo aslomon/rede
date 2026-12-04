@@ -115,3 +115,40 @@ enum MemoryPrivacyCopy {
   static let deleteEntryMessage =
     "dieser eintrag wird aus dem verlauf entfernt. das lässt sich nicht rückgängig machen."
 }
+
+/// Effective field-context state for the read-only privacy overview.
+enum FieldTextSummary: Equatable {
+  case off
+  case permissionMissing
+  case enabled(count: Int)
+
+  init(modes: [ModeConfig], accessibilityGranted: Bool) {
+    let count = modes.filter { mode in
+      mode.isEnabled && mode.kind.rewritesText && mode.rewrite.useAutomaticFieldContext
+    }.count
+    if count == 0 {
+      self = .off
+    } else {
+      self = accessibilityGranted ? .enabled(count: count) : .permissionMissing
+    }
+  }
+
+  var label: String {
+    switch self {
+    case .off: return "aus"
+    case .permissionMissing: return "freigabe fehlt"
+    case .enabled(let count): return count == 1 ? "1 modus" : "\(count) modi"
+    }
+  }
+
+  func detail(for path: ProcessingPath) -> String {
+    let instruction = "pro modus einstellbar (tab modi)."
+    switch self {
+    case .off: return instruction
+    case .permissionMissing:
+      return instruction + " dafür fehlt noch die freigabe „bedienungshilfen“ (tab app)."
+    case .enabled:
+      return instruction + " " + MemoryPrivacyCopy.fieldTextFlow(path)
+    }
+  }
+}

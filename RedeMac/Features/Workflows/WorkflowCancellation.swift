@@ -1,11 +1,17 @@
 import Foundation
 
-/// User cancel is terminal for the whole pipeline: no fallback, no retry, no paste, no archive and
-/// no error UI. A timeout is NOT a cancel and keeps its normal fallback.
+/// Cancellation is terminal for the pipeline. User cancellation invalidates the run before the
+/// workflow handles a result. An interrupted provider can also cancel an otherwise current run.
 enum WorkflowCancellation {
-  /// True when `error` (or the surrounding task) means "the user stopped this run".
   static func isTerminal(_ error: Error) -> Bool {
     Task.isCancelled || error is CancellationError || (error as? URLError)?.code == .cancelled
+  }
+
+  static func failureMessage(for error: Error) -> String {
+    if isTerminal(error) {
+      return "Die Verarbeitung wurde unterbrochen. Du kannst erneut aufnehmen."
+    }
+    return error.localizedDescription
   }
 }
 

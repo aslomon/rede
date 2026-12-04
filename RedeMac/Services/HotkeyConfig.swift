@@ -196,17 +196,22 @@ enum HotkeyRegistry {
     configs: [ModeConfig.ID: HotkeyConfig]
   ) -> ModeConfig.ID? {
     let requested = Set(modifiers)
+    let requestedWithoutCapsLock = requested.subtracting([.capsLock])
     let optionalKeyCodes = keyCode.map { [$0] } ?? []
     let requestedKeys = Set(keyCodes + optionalKeyCodes)
     guard !requested.isEmpty || !requestedKeys.isEmpty else { return nil }
+    var matchWithoutCapsLock: ModeConfig.ID?
     for modeID in configs.keys.sorted() {
-      guard let config = configs[modeID], config.isEnabled else { continue }
+      guard let config = configs[modeID], config.isEnabled, config.isConfigured else { continue }
       let configured = Set(config.normalizedModifiers)
       let configuredKeys = Set(config.normalizedKeys.map(\.keyCode))
-      guard configuredKeys == requestedKeys, configured == requested else { continue }
-      return modeID
+      guard configuredKeys == requestedKeys else { continue }
+      if configured == requested { return modeID }
+      if matchWithoutCapsLock == nil, configured == requestedWithoutCapsLock {
+        matchWithoutCapsLock = modeID
+      }
     }
-    return nil
+    return matchWithoutCapsLock
   }
 
   static func hasPotentialMatch(
@@ -215,13 +220,30 @@ enum HotkeyRegistry {
     configs: [ModeConfig.ID: HotkeyConfig]
   ) -> Bool {
     let requestedModifiers = Set(modifiers)
+    let requestedWithoutCapsLock = requestedModifiers.subtracting([.capsLock])
     let requestedKeys = Set(keyCodes)
     guard !requestedKeys.isEmpty else { return false }
     return configs.values.contains { config in
       guard config.isEnabled else { return false }
-      guard Set(config.normalizedModifiers) == requestedModifiers else { return false }
+      let configured = Set(config.normalizedModifiers)
+      guard configured == requestedModifiers
+        || configured == requestedWithoutCapsLock
+      else { return false }
       let configuredKeys = Set(config.normalizedKeys.map(\.keyCode))
       return requestedKeys.isSubset(of: configuredKeys)
+    }
+  }
+
+  static func hasLongerShortcut(than config: HotkeyConfig, in configs: [ModeConfig.ID: HotkeyConfig])
+    -> Bool
+  {
+    let modifiers = Set(config.normalizedModifiers)
+    return configs.values.contains { candidate in
+      guard candidate.isEnabled else { return false }
+      let candidateModifiers = Set(candidate.normalizedModifiers)
+      return modifiers.isSubset(of: candidateModifiers)
+        && (candidateModifiers != modifiers || !candidate.keys.isEmpty)
+        && !candidateModifiers.subtracting(modifiers).contains(.capsLock)
     }
   }
 

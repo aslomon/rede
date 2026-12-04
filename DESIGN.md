@@ -671,9 +671,11 @@ behält den Modus-Akzent zur Modus-Kodierung. Rot nur im Abbruch-Zustand.
 
 ## Dictation continuity
 
-- During recording/processing, the menu keeps its normal mode list and settings navigation. A
-  compact 10.5pt status line uses the existing violet mic/waveform symbol; the floating pill
-  remains the recording control. Opening the menu never forces the workflow page.
+- During a run, the menu keeps its mode list and settings navigation. A compact 10.5pt status line
+  uses the violet mic for recording and waveform for processing. The floating pill controls recording.
+  During processing, the menu also offers `abbrechen` as a separate button. At variant choice the
+  line directs the user to the pill. Finished runs clear the activity line and failures retain the
+  last-error text. Opening the menu never forces the workflow page.
 - Copy-only recovery uses a 340pt rounded glass card, 14pt padding, SF Rounded typography,
   a quiet violet clipboard tile, and a 136pt scrollable text preview on textBackgroundColor.
   State explicitly that the text is already copied, with Cmd+V guidance and the existing
@@ -738,8 +740,13 @@ and the modes, so the core task started lower; it read as a settings dashboard o
 surface; and it said the processing state three times (the selector, the `online bereit` pill, the
 footer `läuft` pill). A fast dictation menu needs the modes directly under the brand.
 
-- **Order**: header → activity line → banners (only when needed) → mode rows → `letzte diktate` →
-  footer. Nothing sits between the brand header and the modes.
+- **Order**: header → activity line → setup action and notices (when needed) →
+  mode rows → `letzte diktate` → footer.
+- **Viewport**: the brand header, activity line and shared footer stay visible. Setup, permission and
+  readiness notices, modes, and recent dictations scroll in the middle when they exceed the
+  available height below the status item on its display. Compact content keeps its natural height.
+  Settings use up to 600 pt and retain per-tab scrolling. The footer keeps `beenden` available
+  by pointer and ⌘Q.
 - **Header** (`MainPageView.headerBand`): brand lockup left; right, the compact `verarbeitung`
   selector (`ProcessingPathPicker(style: .compact)`) and the gear. Short labels `online` / `lokal`,
   intrinsic width, native segmented control at small size (root violet tint). Its help text is the
@@ -796,6 +803,8 @@ footer `läuft` pill). A fast dictation menu needs the modes directly under the 
   the hub, the quick tab and the wizard store identical settings.
 - **Facts, not blurbs.** A row shows `family · generation · params · quant · size · license` plus the
   catalog date. The marketing `blurb` is not rendered and no quality adjective appears.
+- Download source, network requirements, and runtime belong to the relevant engine or model card.
+  The hub has no shared download or runtime footer across Apple Speech, Moonshine, Whisper and GGUF.
 - **Dates mean what they say.** Only the catalog metadata date is shown (`katalogstand`): 2026-10-22
   for the two entries added in the October refresh, 2026-10-19 for the earlier current entries and
   `unbekannt` for legacy rows. It is not an „added on“ or release date.
@@ -836,6 +845,13 @@ footer `läuft` pill). A fast dictation menu needs the modes directly under the 
   `MailConnectorSettingsController.userSet` stays the only writer), the learning switch and the
   embedding model. `protokolle` renders `PasteContextSection` and `ImprovementSection`, both with their
   clear action and scope copy.
+- The Apple Mail status pill uses the same connector and permission state in the popover and the
+  overview. Only granted automation with the connector enabled shows green `verbunden`. The
+  `verlauf an` suffix reflects the independent history switch. When only history is enabled,
+  `Mail aus · verlauf an` is an orange status.
+- The field-text status counts enabled rewrite modes that opt into field context. No eligible mode
+  shows muted `aus`. With eligible modes and no Accessibility grant, show orange `freigabe fehlt`
+  and its settings hint. With the grant, show green `1 modus` or `N modi` and the active data path.
 - **Dependencies are visible at the switch.** The archive switch carries the permanent line
   `aus pausiert: lernen, gedächtnis-vorschläge`; the learning switch shows `braucht verlauf` when it is
   inert; the memory master caption itemises what it covers (verlauf 90 tage nur text, wörter lernen,
@@ -873,7 +889,8 @@ footer `läuft` pill). A fast dictation menu needs the modes directly under the 
 - **Status.** The footer pill is `läuft` only when readiness has no issues, otherwise `.warning
   „eingeschränkt“`; the gear dot shows orange (rights) before blue (update) and its help names both.
   `eigene anweisung` is a `.muted` pill, not a warning. One copy-only phrase everywhere:
-  `liegt in der zwischenablage`. The pill posts a VoiceOver announcement on error, copy-only and
+  `bereit zum kopieren`. The copy action restores the output even after another app changed the
+  clipboard. The pill posts a VoiceOver announcement on error, copy-only and
   variant appearance and keeps the last error as one 10.5pt line in the activity status.
 - **Primary action colour (E3).** Primary actions, `.tint`, switches and segmented values use
   `RedeBrand.violet` in the popover, hubs and wizard; mode accents and status colours are unchanged.

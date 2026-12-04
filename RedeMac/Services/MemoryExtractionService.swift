@@ -50,7 +50,7 @@ struct MemoryExtractionService: Sendable {
   /// NaturalLanguage tokenization stays off the main actor; only the spell-check batch hops to MainActor.
   func extract(from rawTranscript: String) async -> [ExtractedTerm] {
     let text = rawTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard text.count >= minimumTokenLength else { return [] }
+    guard !Task.isCancelled, text.count >= minimumTokenLength else { return [] }
 
     let documentLanguage = dominantLanguage(of: text) ?? .german
     let documentLangCode = languageCode(for: documentLanguage)
@@ -70,6 +70,7 @@ struct MemoryExtractionService: Sendable {
     tagger.enumerateTags(
       in: range, unit: .word, scheme: .lexicalClass, options: options
     ) { tag, tokenRange in
+      guard !Task.isCancelled else { return false }
       let surface = String(text[tokenRange]).trimmingCharacters(in: .whitespacesAndNewlines)
       guard surface.count >= minimumTokenLength else { return true }
       guard surface.rangeOfCharacter(from: .letters) != nil else { return true }
@@ -91,11 +92,13 @@ struct MemoryExtractionService: Sendable {
     }
 
     // Pass 2 (MainActor): NSSpellChecker.shared is main-actor-isolated — resolve all OOV queries in one hop.
+    guard !Task.isCancelled else { return [] }
     let queries = oovQueries
     let oov: [String: Bool] = await MainActor.run {
       let spellChecker = NSSpellChecker.shared
       var resolved: [String: Bool] = [:]
       for (key, q) in queries {
+        guard !Task.isCancelled else { return [:] }
         resolved[key] = Self.isOutOfDictionary(
           q.word, languageCode: q.lang, spellChecker: spellChecker)
       }
@@ -105,6 +108,7 @@ struct MemoryExtractionService: Sendable {
     // Pass 3 (off-main): classify using the precomputed OOV map (pure, no AppKit).
     var results: [String: ExtractedTerm] = [:]
     for token in tokens {
+      guard !Task.isCancelled else { return [] }
       guard
         let term = classify(
           surface: token.surface, lemma: token.lemma, lexicalClass: token.lexicalClass,

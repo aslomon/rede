@@ -48,37 +48,30 @@ struct Wordmark: View {
 struct MenuBarView: View {
   @Bindable var appState: AppState
 
-  @State private var visiblePage: PopoverPage = .main
+  let presentation: PopoverPresentation
 
   private static let pageAnimation = Animation.easeInOut(duration: 0.16)
 
   var body: some View {
-    ZStack(alignment: .top) {
-      pageContent(for: visiblePage)
-        .id(visiblePage)
-        .frame(maxWidth: .infinity, alignment: .top)
-        .redeTransition(.opacity)
+    PopoverViewport(
+      availableHeight: presentation.heightLimit,
+      preferredHeight: appState.page == .settings ? PopoverPresentation.settingsHeight : nil
+    ) {
+      ZStack(alignment: .top) {
+        pageContent(for: appState.page)
+          .id(appState.page)
+          .redeTransition(.opacity)
+      }
+      .id(presentation.openingCount)
+      .clipped()
+      .redeAnimation(Self.pageAnimation, value: appState.page)
+    } footer: {
+      AppFooter(appState: appState)
     }
-    .clipped()
-    // The SwiftUI root width IS the popover width (it overrides NSPopover.contentSize). Width stays
-    // at the compact 410; the dense settings page just gets more HEIGHT so more fits before scrolling.
-    .frame(width: 410)
-    .frame(minHeight: visiblePage == .settings ? 600 : 0, alignment: .top)
-    // Popover surface: the native `.popover` material so the body matches the NSPopover-drawn
-    // arrow ("Spitze") exactly — `.glassEffect` only covered the body, leaving the arrow a
-    // different shade. See PopoverBackdrop.
+    // The native material matches the NSPopover-drawn arrow. See PopoverBackdrop.
     .popoverSurface()
-    // rede voice: SF Rounded across the popover for a young, friendly tone. Monospaced runs
-    // (hotkeys, paths) opt out explicitly with .monospaced, so they are unaffected.
     .fontDesign(.rounded)
     .tint(RedeBrand.violet)
-    .onAppear { visiblePage = appState.page }
-    .onChange(of: appState.page) { _, newPage in
-      guard newPage != visiblePage else { return }
-      withRedeAnimation(Self.pageAnimation) {
-        visiblePage = newPage
-      }
-    }
   }
 
   @ViewBuilder
@@ -93,278 +86,6 @@ struct MenuBarView: View {
     }
   }
 
-}
-
-// MARK: - Main Page
-
-private struct MainPageView: View {
-  @Bindable var appState: AppState
-  @Environment(\.colorScheme) private var colorScheme
-
-  // MARK: Namespace for workflow row glass morphing (spec change #6)
-  @Namespace private var rowNamespace
-
-  var body: some View {
-    VStack(spacing: 0) {
-      headerBand
-      WorkflowActivityStatus(
-        appState: appState,
-        lockNote: ProcessingPath.selectorIsLocked(during: appState.currentPhase)
-          ? ProcessingPath.selectorLockedHint : nil,
-        inset: MenuBarTokens.pageGutter)
-
-      if RedeInstallLocationService.shouldOfferMoveToApplications {
-        installHintBanner
-          .padding(.horizontal, 16)
-          .padding(.top, 12)
-          .padding(.bottom, 6)
-      }
-
-      if !appState.accessibilityPermissionGranted {
-        accessibilityHintBanner
-          .padding(.horizontal, 16)
-          .padding(.top, 12)
-          .padding(.bottom, 6)
-      }
-
-      if !appState.mainPageReadinessIssues.isEmpty {
-        readinessHintBanner
-          .padding(.horizontal, 16)
-          .padding(.top, 12)
-          .padding(.bottom, 6)
-      }
-
-      workflowList
-        .padding(.vertical, 2)
-
-      // Recent dictations live between the workflow rows and the footer. Renders nothing when
-      // there is no data, so the popover stays pixel-identical for users without history.
-      RecentDictationsSection(appState: appState)
-
-      // Model management lives in the models hub (gear → modelle → öffnen); the start page carries
-      // only the compact provider selector in its header.
-      AppFooter(appState: appState)
-    }
-  }
-
-  // MARK: Header
-
-  /// Brand on the left, the one global provider choice and the settings gear on the right. The
-  /// brand mark and the gear sit on the same column as the mode tiles and keycaps below, so header
-  /// and modes read as one surface; nothing between header and modes competes with them.
-  private var headerBand: some View {
-    VStack(spacing: 0) {
-      HStack(spacing: 7) {
-        BrandMark()
-        Wordmark(size: 16)
-
-        Spacer(minLength: 8)
-
-        // Same binding and lock as the models hub; a locked workflow explains itself in the
-        // activity line below.
-        ProcessingPathPicker(appState: appState, style: .compact)
-
-        Button {
-          appState.openSettings()
-        } label: {
-          ZStack(alignment: .topTrailing) {
-            // gearshape (not "gear") — one symbol per concept, matches the system tab icon.
-            Image(systemName: "gearshape")
-              .accessibilityHidden(true)
-
-            if !appState.accessibilityPermissionGranted {
-              Circle()
-                .fill(Color.orange)
-                .frame(width: 6, height: 6)
-                .offset(x: -4, y: 4)
-            } else if appState.updateService.availableUpdateVersion != nil {
-              // Quiet update cue on the gear (blue = download, per design tokens).
-              Circle()
-                .fill(Color.blue)
-                .frame(width: 6, height: 6)
-                .offset(x: -4, y: 4)
-            }
-          }
-        }
-        .buttonStyle(PopoverIconButtonStyle(.quiet))
-        .help(gearHelp)
-        .accessibilityLabel(gearHelp)
-      }
-      .padding(.horizontal, MenuBarTokens.pageGutter)
-      .padding(.top, 12)
-      .padding(.bottom, appState.isConfigured ? 12 : 8)
-
-      // Setup CTA only in the unconfigured state; the configured "Bereit" pill now sits inline above.
-      if !appState.isConfigured {
-        unconfiguredStatusLine
-          .padding(.bottom, 12)
-      }
-    }
-    .background(MenuBarTokens.headerBand(colorScheme: colorScheme))
-  }
-
-  /// Names every cue the gear dot can carry — the dot itself shows only the most urgent one
-  /// (rights, orange, before an update, blue).
-  private var gearHelp: String {
-    var parts = ["einstellungen"]
-    if !appState.accessibilityPermissionGranted { parts.append("bedienungshilfen fehlen") }
-    if appState.updateService.availableUpdateVersion != nil { parts.append("update verfügbar") }
-    return parts.joined(separator: " — ")
-  }
-
-  // MARK: Status lines
-
-  // Spec change #5: Remove the three-line body Text paragraph; keep icon circle, headline, button
-  private var unconfiguredStatusLine: some View {
-    VStack(spacing: 10) {
-      ZStack {
-        Circle()
-          .fill(MenuBarTokens.tintFill(.orange, colorScheme: colorScheme))
-          .frame(width: 40, height: 40)
-        Image(systemName: "key.fill")
-          .font(.system(size: 16, weight: .medium))
-          .foregroundStyle(.orange)
-          .accessibilityHidden(true)
-      }
-
-      Text("einrichtung nötig")
-        .font(.system(size: 14, weight: .semibold))
-        .foregroundStyle(.primary)
-
-      Button {
-        NotificationCenter.default.post(name: .openOnboardingWindow, object: nil)
-      } label: {
-        Label("einrichten", systemImage: "sparkles")
-      }
-      .buttonStyle(PopoverActionButtonStyle(.primary))
-    }
-  }
-
-  // MARK: Banners
-
-  // Spec change #3: .liquidGlassInfoBanner(accent: .orange) replaces manual tintFill + strokeBorder
-  private var accessibilityHintBanner: some View {
-    HStack(alignment: .top, spacing: 10) {
-      Image(systemName: "hand.raised.fill")
-        .font(.system(size: 12, weight: .semibold))
-        .foregroundStyle(.orange)
-        .frame(width: 18, height: 18)
-        .accessibilityHidden(true)
-
-      VStack(alignment: .leading, spacing: 3) {
-        Text("einfügen braucht bedienungshilfen.")
-          .font(.system(size: 11.5, weight: .semibold))
-          .foregroundStyle(.primary)
-
-        Text("nach updates kann macOS die freigabe neu verlangen.")
-          .font(.system(size: 10.5))
-          .foregroundStyle(.secondary)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-
-      Spacer(minLength: 0)
-
-      Button("öffnen") {
-        appState.requestAccessibilityPermission()
-      }
-      .buttonStyle(PopoverActionButtonStyle(.warning))
-    }
-    .padding(10)
-    .liquidGlassInfoBanner(accent: .orange)
-  }
-
-  // Spec change #3: same treatment for installHintBanner
-  private var installHintBanner: some View {
-    HStack(alignment: .top, spacing: 10) {
-      Image(systemName: "externaldrive.badge.plus")
-        .font(.system(size: 12, weight: .semibold))
-        .foregroundStyle(.orange)
-        .frame(width: 18, height: 18)
-        .accessibilityHidden(true)
-
-      VStack(alignment: .leading, spacing: 3) {
-        Text("für sauberen anmeldestart nach /Applications verschieben.")
-          .font(.system(size: 11.5, weight: .semibold))
-          .foregroundStyle(.primary)
-
-        Text("sonst entstehen leichter doppelte login-items oder uneinheitliche updates.")
-          .font(.system(size: 10.5))
-          .foregroundStyle(.secondary)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-
-      Spacer(minLength: 0)
-
-      Button("prüfen") {
-        appState.openSettings(tab: 4)
-      }
-      .buttonStyle(PopoverActionButtonStyle(.warning))
-    }
-    .padding(10)
-    .liquidGlassInfoBanner(accent: .orange)
-  }
-
-  private var readinessHintBanner: some View {
-    let issues = appState.mainPageReadinessIssues
-    return HStack(alignment: .top, spacing: 10) {
-      Image(systemName: "exclamationmark.triangle.fill")
-        .font(.system(size: 12, weight: .semibold))
-        .foregroundStyle(.orange)
-        .frame(width: 18, height: 18)
-        .accessibilityHidden(true)
-
-      VStack(alignment: .leading, spacing: 4) {
-        Text("modell oder zugang fehlt.")
-          .font(.system(size: 11.5, weight: .semibold))
-          .foregroundStyle(.primary)
-
-        ForEach(issues.prefix(2)) { issue in
-          Text(issue.message)
-            .font(.system(size: 10.5))
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-
-        if issues.count > 2 {
-          Text("+ \(issues.count - 2) weitere hinweise")
-            .font(.system(size: 10.5))
-            .foregroundStyle(.secondary)
-        }
-      }
-
-      Spacer(minLength: 0)
-
-      Button("modelle") {
-        appState.openSettings(tab: 1)
-      }
-      .buttonStyle(PopoverActionButtonStyle(.warning))
-    }
-    .padding(10)
-    .liquidGlassInfoBanner(accent: .orange)
-  }
-
-  // MARK: Workflow list (spec change #6)
-  //
-  // ForEach wrapped in GlassEffectContainerView for adjacent-row morphing on macOS 26.
-  // rowNamespace is passed down so .glassEffectID works across all rows.
-
-  private var workflowList: some View {
-    GlassEffectContainerView(spacing: 0, axis: .vertical) {
-      ForEach(appState.mainMenuModeConfigs) { config in
-        let enabled = appState.isWorkflowAvailable(config)
-        WorkflowRowView(
-          type: config.slot,
-          enabled: enabled,
-          customName: appState.displayName(for: config),
-          subtitle: appState.workflowSubtitle(for: config),
-          hotkeyLabel: appState.hotkeyLabel(for: config.id),
-          namespace: rowNamespace
-        ) {
-          appState.startModeFromPopover(config.id)
-        }
-      }
-    }
-  }
 }
 
 // MARK: - Settings Page
@@ -400,10 +121,6 @@ private struct SettingsPageView: View {
 
       WorkflowActivityStatus(appState: appState)
       SettingsContentView(appState: appState)
-
-      Spacer(minLength: 0)
-
-      AppFooter(appState: appState)
     }
   }
 
@@ -434,41 +151,41 @@ private struct WorkflowPageView: View {
       if let workflow = appState.activeWorkflow {
         workflowHeader(workflow: workflow)
 
-        switch workflow.type {
-        case .transcription, .localTranscription:
-          if let w = workflow as? TranscriptionWorkflow {
-            TranscriptionActiveView(workflow: w, copyOnly: appState.lastRunWasCopyOnly)
-          }
-        case .textImprover:
-          if let w = workflow as? TextImprovementWorkflow {
-            TextImproverActiveView(
-              workflow: w, copyOnly: appState.lastRunWasCopyOnly,
-              fallbackNote: appState.lastRewriteFallbackNote,
-              routingNote: appState.lastRoutingNote)
-          }
-        case .dampfAblassen:
-          if let w = workflow as? DampfAblassenWorkflow {
-            DampfAblassenActiveView(
-              workflow: w, copyOnly: appState.lastRunWasCopyOnly,
-              fallbackNote: appState.lastRewriteFallbackNote,
-              routingNote: appState.lastRoutingNote)
-          }
-        case .emojiText:
-          if let w = workflow as? EmojiTextWorkflow {
-            EmojiTextActiveView(
-              workflow: w, copyOnly: appState.lastRunWasCopyOnly,
-              fallbackNote: appState.lastRewriteFallbackNote,
-              routingNote: appState.lastRoutingNote)
+        ScrollView {
+          VStack(spacing: 0) {
+            switch workflow.type {
+            case .transcription, .localTranscription:
+              if let w = workflow as? TranscriptionWorkflow {
+                TranscriptionActiveView(workflow: w, copyOnly: appState.lastRunWasCopyOnly)
+              }
+            case .textImprover:
+              if let w = workflow as? TextImprovementWorkflow {
+                TextImproverActiveView(
+                  workflow: w, copyOnly: appState.lastRunWasCopyOnly,
+                  fallbackNote: appState.lastRewriteFallbackNote,
+                  routingNote: appState.lastRoutingNote)
+              }
+            case .dampfAblassen:
+              if let w = workflow as? DampfAblassenWorkflow {
+                DampfAblassenActiveView(
+                  workflow: w, copyOnly: appState.lastRunWasCopyOnly,
+                  fallbackNote: appState.lastRewriteFallbackNote,
+                  routingNote: appState.lastRoutingNote)
+              }
+            case .emojiText:
+              if let w = workflow as? EmojiTextWorkflow {
+                EmojiTextActiveView(
+                  workflow: w, copyOnly: appState.lastRunWasCopyOnly,
+                  fallbackNote: appState.lastRewriteFallbackNote,
+                  routingNote: appState.lastRoutingNote)
+              }
+            }
+
+            if case .done = workflow.phase, workflow.didTruncateAtMaxDuration {
+              truncationBanner
+            }
           }
         }
-
-        if case .done = workflow.phase, workflow.didTruncateAtMaxDuration {
-          truncationBanner
-        }
-
-        Spacer(minLength: 0)
-
-        AppFooter(appState: appState)
       }
     }
   }
@@ -495,6 +212,10 @@ private struct WorkflowPageView: View {
           // Spec change #10: .semibold weight, size 13
           .font(.system(size: 13, weight: .semibold))
           .foregroundStyle(.primary)
+      }
+
+      if WorkflowActivity(phase: workflow.phase, isRecording: workflow.isRecording) == .processing {
+        WorkflowAbortButton(appState: appState)
       }
     }
     .padding(.horizontal, 16)
@@ -568,10 +289,17 @@ private struct AppFooter: View {
         .help(hint.help)
       }
 
-      Button("beenden") {
+      Button {
         NSApplication.shared.terminate(nil)
+      } label: {
+        Text("beenden")
+          .frame(minWidth: 24, minHeight: 24)
       }
       .buttonStyle(FooterTextButtonStyle())
+      .fixedSize()
+      .layoutPriority(1)
+      .accessibilityLabel("rede beenden")
+      .keyboardShortcut("q", modifiers: .command)
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 8)
@@ -894,7 +622,7 @@ private struct _AutoPasteView: View {
         .foregroundStyle(.primary)
 
       if copyOnly {
-        Text("einfach mit ⌘V einfügen.")
+        Text(CopyOnlyCopy.pasteHint)
           .font(.system(size: 11))
           .foregroundStyle(.secondary)
       }

@@ -9,6 +9,12 @@ struct MemoryOverviewFacet: View {
 
   private var path: ProcessingPath { ProcessingPath(settings: appState.appSettings) }
 
+  private var fieldText: FieldTextSummary {
+    FieldTextSummary(
+      modes: appState.mainMenuModeConfigs,
+      accessibilityGranted: appState.accessibilityPermissionGranted)
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       Text(
@@ -40,16 +46,11 @@ struct MemoryOverviewFacet: View {
           icon: "envelope", title: "Apple Mail",
           detail: MemoryPrivacyCopy.mailFlow(path),
           jump: (label: "öffnen", perform: { navigation.facet = .memory })
-        ) { mailPill }
-
-        QuickStatusRow(
-          icon: "text.cursor", title: "feldtext",
-          detail: fieldTextDetail
         ) {
-          RedeStatusPill(
-            state: fieldTextModeCount > 0 ? .online : .muted,
-            label: fieldTextModeCount > 0 ? "\(fieldTextModeCount) modi" : "aus")
+          RedeStatusPill(appState.mailMemorySummaryPill)
         }
+
+        fieldTextRow
 
         QuickStatusRow(
           icon: "list.bullet.rectangle", title: "protokolle",
@@ -71,32 +72,29 @@ struct MemoryOverviewFacet: View {
       state: .ready, label: count == 0 ? "an" : (count == 1 ? "1 eintrag" : "\(count) einträge"))
   }
 
-  private var mailPill: RedeStatusPill {
-    let connector = appState.appSettings.appleMailConnectorEnabled
-    let history = appState.appSettings.mailThreadMemoryEnabled
-    if connector || history {
-      return RedeStatusPill(state: .ready, label: history ? "verbunden · verlauf an" : "verbunden")
+  private var fieldTextRow: some View {
+    let summary = fieldText
+    return QuickStatusRow(
+      icon: "text.cursor", title: "feldtext",
+      detail: summary.detail(for: path)
+    ) {
+      RedeStatusPill(state: summary.pillState, label: summary.label)
     }
-    return RedeStatusPill(state: .muted, label: "aus")
-  }
-
-  /// Rewrite modes that read the focused field's text (`feldtext einbeziehen`).
-  private var fieldTextModeCount: Int {
-    appState.mainMenuModeConfigs.filter {
-      $0.kind.rewritesText && $0.rewrite.useAutomaticFieldContext
-    }.count
-  }
-
-  private var fieldTextDetail: String {
-    let flow = MemoryPrivacyCopy.fieldTextFlow(path)
-    let needsAccess = appState.accessibilityPermissionGranted
-      ? "" : " dafür fehlt noch die freigabe „bedienungshilfen“ (tab app)."
-    return "pro modus einstellbar (tab modi). " + flow + needsAccess
   }
 
   private var logsLabel: String {
     let app = appState.pasteContexts.count
     let learn = appState.improvementObservations.count
     return "\(app) · \(learn)"
+  }
+}
+
+private extension FieldTextSummary {
+  var pillState: RedeStatusPill.State {
+    switch self {
+    case .off: return .muted
+    case .permissionMissing: return .warning
+    case .enabled: return .ready
+    }
   }
 }

@@ -7,13 +7,23 @@ import XCTest
 private actor HeldWorker {
   private var waiting: CheckedContinuation<WorkflowTranscriptionResult, Error>?
   private var early: Result<WorkflowTranscriptionResult, Error>?
+  private var onStart: CheckedContinuation<Void, Never>?
+  private var didStart = false
 
   func wait() async throws -> WorkflowTranscriptionResult {
+    didStart = true
+    onStart?.resume()
+    onStart = nil
     if let early {
       self.early = nil
       return try early.get()
     }
     return try await withCheckedThrowingContinuation { waiting = $0 }
+  }
+
+  func waitForStart() async {
+    guard !didStart else { return }
+    await withCheckedContinuation { onStart = $0 }
   }
 
   func release(_ result: Result<WorkflowTranscriptionResult, Error>) {
@@ -157,6 +167,7 @@ final class StaleWorkflowRunTests: XCTestCase {
         let rig = Rig(kind)
         rig.process(rig.oldURL)
         let oldTask = rig.currentTask
+        await rig.oldWorker.waitForStart()
 
         rig.workflow.reset()
         let afterReset = rig.events.log
@@ -175,6 +186,7 @@ final class StaleWorkflowRunTests: XCTestCase {
         let rig = Rig(kind)
         rig.process(rig.oldURL)
         let oldTask = rig.currentTask
+        await rig.oldWorker.waitForStart()
         rig.process(rig.newURL)
         let newTask = rig.currentTask
         let runningPhase = rig.workflow.phase
@@ -208,6 +220,49 @@ final class StaleWorkflowRunTests: XCTestCase {
         await task?.value
 
         XCTAssertEqual(rig.workflow.phase, phase, "\(kind) \(late)")
+      }
+    }
+  }
+
+  func testRepeatedDictationsRecoverAfterInterruptedRequestsWithoutRelaunch() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let workflow = TranscriptionWorkflow(transcriptionOverride: { file, _ in
+      if file.lastPathComponent == "interrupted" { throw URLError(.cancelled) }
+      return WorkflowTranscriptionResult(cleanedText: "Nächste Aufnahme.", transcriptionCompletedAt: Date())
+    })
+    var outputs: [String] = []
+    workflow.onOutput = { outputs.append($0) }
+
+    for index in 0..<100 {
+      let interrupted = index.isMultiple(of: 2)
+      let file = directory.appendingPathComponent(interrupted ? "interrupted" : "completed")
+      try Data([0]).write(to: file)
+      workflow.processForTesting(audioURL: file, recordingDuration: 2)
+      await workflow.processingTaskForTesting?.value
+      XCTAssertFalse(workflow.phase.blocksNewWorkflowStart)
+      XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+      if !interrupted { XCTAssertEqual(workflow.phase, .done("Nächste Aufnahme.")) }
+    }
+    XCTAssertEqual(outputs, Array(repeating: "Nächste Aufnahme.", count: 50))
+  }
+
+  func testUnexpectedWorkerCancellationEndsTheCurrentRun() async {
+    for kind in Kind.allCases {
+      for error in [CancellationError() as Error, URLError(.cancelled)] {
+        let rig = Rig(kind)
+        rig.process(rig.oldURL)
+        let task = rig.currentTask
+
+        await rig.oldWorker.release(.failure(error))
+        await task?.value
+
+        guard case .error = rig.workflow.phase else {
+          XCTFail("Unexpected cancellation stranded \(kind) in \(rig.workflow.phase)")
+          continue
+        }
+        XCTAssertFalse(rig.events.log.contains("run"))
       }
     }
   }

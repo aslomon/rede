@@ -25,7 +25,7 @@ private struct StatusCase {
 final class RefreshRenderTests: XCTestCase {
   private var directory: URL!
 
-  override func setUpWithError() throws {
+  override func setUp() async throws {
     guard let path = ProcessInfo.processInfo.environment["REDE_RENDER_DIR"], !path.isEmpty else {
       throw XCTSkip("set REDE_RENDER_DIR to render the refresh states")
     }

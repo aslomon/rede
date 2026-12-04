@@ -98,6 +98,24 @@ final class SelectionWindowTests: XCTestCase {
     XCTAssertTrue(text.hasPrefix(window))
   }
 
+  func testExtremeSelectionLengthCannotOverflowOrCopyTheEntireSelection() {
+    let text = corpus(100_000)
+    let window = SelectionContextService.surroundingWindow(
+      fullText: text, selectedRange: NSRange(location: 12, length: Int.max), maxChars: maxChars)
+    XCTAssertEqual(window, String(text.dropFirst(12).prefix(maxChars)))
+  }
+
+  func testUTF16OffsetsFindSelectionBeyondSupplementaryCharacters() {
+    let text = String(repeating: "😀", count: 10_000) + "selection" + String(repeating: "b", count: 200)
+    let range = NSRange(location: 20_000, length: 9)
+
+    let window = SelectionContextService.surroundingWindow(
+      fullText: text, selectedRange: range, maxChars: 50)
+
+    XCTAssertTrue(window.contains("selection"))
+    XCTAssertEqual(window.utf16.count, 50)
+  }
+
   func testRangeLengthRunningPastEndIsClampedNoCrash() {
     let text = corpus(700)
     // Valid start, but length runs past the end — must clamp, not crash.

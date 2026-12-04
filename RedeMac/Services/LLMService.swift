@@ -44,7 +44,8 @@ enum LLMService {
     emailMemory: EmailSemanticMemoryContext? = nil,
     dictatedText: String = "",
     contextBudget: RewriteContextBudget = .cloud(),
-    forActualRewrite: Bool = false
+    forActualRewrite: Bool = false,
+    onWritingExamples: ([MemoryWorkAuthorization]) -> Void = { _ in }
   ) -> String {
     var prompt: String
 
@@ -76,7 +77,8 @@ enum LLMService {
     prompt = RewritePromptContext.append(
       to: prompt, input: .init(
         rewrite: rewrite, selection: selection, automaticContext: automaticContext,
-        emailMemory: emailMemory, dictatedText: dictatedText, budget: contextBudget))
+        emailMemory: emailMemory, dictatedText: dictatedText, budget: contextBudget),
+      onExamples: onWritingExamples)
 
     return prompt
   }

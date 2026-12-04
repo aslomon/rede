@@ -25,6 +25,7 @@ final class WorkflowLiveSupport {
   private let makeSession: @MainActor () -> any LiveSessionControlling
   private var session: (any LiveSessionControlling)?
   private let finalTextTrusted: Bool
+  private var userCancelled = false
 
   init(finalTextTrusted: Bool = true, makeSession: @escaping @MainActor () -> any LiveSessionControlling) {
     self.finalTextTrusted = finalTextTrusted
@@ -41,6 +42,7 @@ final class WorkflowLiveSupport {
   /// controller's phase and surface later as an unusable outcome.
   func begin(language: String, keywords: [String]) {
     session?.cancel()
+    userCancelled = false
     let session = makeSession()
     self.session = session
     var configuration = LiveConfiguration()
@@ -52,10 +54,22 @@ final class WorkflowLiveSupport {
   /// The final live text, or nil when the file transcription must run. Throws
   /// `CancellationError` when the session was cancelled: that is terminal for the whole run.
   func finalTranscript() async throws -> String? {
+    try Task.checkCancellation()
+    if userCancelled { throw CancellationError() }
     guard let session else { return nil }
-    switch await session.finish() {
+    if session.phase == .cancelled { throw CancellationError() }
+    guard finalTextTrusted else {
+      // The preview has already served its purpose. Drop it before closing so a repeated
+      // request for final text still proceeds to the saved recording.
+      self.session = nil
+      session.cancel()
+      return nil
+    }
+    let outcome = await session.finish()
+    try Task.checkCancellation()
+    if userCancelled { throw CancellationError() }
+    switch outcome {
     case .transcript(let text, _):
-      guard finalTextTrusted else { return nil }
       let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
       return trimmed.isEmpty ? nil : trimmed
     case .unusable:
@@ -67,6 +81,7 @@ final class WorkflowLiveSupport {
 
   /// Idempotent. Closes the socket and drops buffers immediately.
   func cancel() {
+    userCancelled = true
     session?.cancel()
   }
 }

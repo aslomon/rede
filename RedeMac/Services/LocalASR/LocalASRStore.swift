@@ -10,6 +10,15 @@ struct LocalASRStore: Sendable {
     }
 
     let root: URL
+    private let sha256: @Sendable (URL) throws -> String
+
+    init(root: URL, sha256: @escaping @Sendable (URL) throws -> String = {
+        try LlamaCppDownloadService.sha256Hex(for: $0)
+    }) {
+        self.root = root
+        self.sha256 = sha256
+    }
+
     static var `default`: Self {
         .init(root: AppSupportPaths.localModelsDirectoryURL.appendingPathComponent("asr", isDirectory: true))
     }
@@ -47,13 +56,42 @@ struct LocalASRStore: Sendable {
     }
 
     func verification(for model: LocalASRModelDescriptor, build: String) throws -> Verification? {
+        do {
+            return try validatedInstallation(for: model, build: build).verification
+        } catch LocalASRFailure.assetsMissing {
+            return nil
+        }
+    }
+
+    func validatedInstallation(for model: LocalASRModelDescriptor, build: String) throws
+        -> (directory: URL, verification: Verification?) {
         let directory = try modelDirectory(for: model)
+        guard FileManager.default.fileExists(atPath: directory.path) else { throw LocalASRFailure.assetsMissing }
+        do {
+            try verifyFiles(model, in: directory)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw LocalASRFailure.assetsMissing
+        }
+        return (directory, readVerification(for: model, build: build, in: directory))
+    }
+
+    func verifiedModelDirectory(for model: LocalASRModelDescriptor, build: String) throws -> URL {
+        let installation = try validatedInstallation(for: model, build: build)
+        guard installation.verification != nil else { throw LocalASRFailure.notVerified }
+        return installation.directory
+    }
+
+    private func readVerification(for model: LocalASRModelDescriptor, build: String, in directory: URL)
+        -> Verification? {
         let url = directory.appendingPathComponent("verification.json")
-        try requireOwned(url)
-        guard let data = try? Data(contentsOf: url),
+        guard (try? requireOwned(url)) != nil,
+              (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true,
+              let data = try? Data(contentsOf: url),
               let record = try? JSONDecoder().decode(Verification.self, from: data),
               record.selection == model.selection, record.build == build,
-              record.artifact == artifactIdentity(model), try isInstalled(model) else { return nil }
+              record.artifact == artifactIdentity(model) else { return nil }
         return record
     }
 
@@ -67,7 +105,9 @@ struct LocalASRStore: Sendable {
         let record = Verification(selection: model.selection, build: build, testedAt: Date(),
                                   artifact: artifactIdentity(model), finalTextTrusted: finalTextTrusted)
         let data = try JSONEncoder().encode(record)
-        try SecureFileWriter.write(data, to: directory.appendingPathComponent("verification.json"))
+        let url = directory.appendingPathComponent("verification.json")
+        try requireOwned(url)
+        try SecureFileWriter.write(data, to: url)
     }
 
     func discardPartial(_ directory: URL) throws {
@@ -93,10 +133,11 @@ struct LocalASRStore: Sendable {
             let values = try url.resourceValues(forKeys: [.isSymbolicLinkKey, .fileSizeKey, .isRegularFileKey])
             guard values.isSymbolicLink != true, values.isRegularFile == true,
                   values.fileSize == Int(file.bytes),
-                  try LlamaCppDownloadService.sha256Hex(for: url) == file.sha256 else {
+                  try sha256(url) == file.sha256 else {
                 throw LocalASRFailure.integrity
             }
         }
+        try Task.checkCancellation()
     }
 
     private func artifactIdentity(_ model: LocalASRModelDescriptor) -> String {

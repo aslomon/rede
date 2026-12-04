@@ -142,7 +142,9 @@ struct LlamaCppServerClient: Sendable {
     let startedAt = Date()
     let (data, response): (Data, URLResponse)
     do {
+      try RewriteRequestAuthorization.check()
       (data, response) = try await session.data(for: request)
+      try RewriteRequestAuthorization.check()
     } catch let urlError as URLError {
       switch urlError.code {
       case .cannotConnectToHost, .cannotFindHost, .notConnectedToInternet, .timedOut,

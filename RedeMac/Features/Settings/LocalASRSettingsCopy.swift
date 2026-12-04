@@ -150,7 +150,7 @@ extension LocalASRSettingsModel {
     var parts = [LocalASRSettingsCopy.megabytes(model.downloadBytes), model.license]
     if model.selection == .moonshineGermanSmall {
       parts.insert("klein", at: 0)
-      parts.append("v0.1.5")
+      parts.append("v\(LocalASRCatalog.moonshineSDKVersion)")
     }
     return parts.joined(separator: " · ")
   }

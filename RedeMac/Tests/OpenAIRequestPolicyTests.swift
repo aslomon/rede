@@ -65,23 +65,37 @@ final class OpenAIRequestPolicyTests: XCTestCase {
     XCTAssertEqual(sends.value, 0)
   }
 
-  func testCancellationAtTranscriptionRequestBoundaryPreventsCredentialLookup() async throws {
-    let keys = Counts(), gateCalls = Counts(), sends = Counts()
+  func testCancellationAtTranscriptionRequestBoundariesPreventsSend() async throws {
+    for cancelAt in 1...4 {
+      let keys = Counts(), gateCalls = Counts(), sends = Counts()
+      let url = FileManager.default.temporaryDirectory.appendingPathComponent("rede-policy-\(UUID()).m4a")
+      try Data([1]).write(to: url)
+      let task = Task {
+        try await TranscriptionService.transcribe(audioURL: url,
+          apiKeyProvider: { _ = keys.next(); return "fixture" },
+          isRemoteAllowed: {
+            if gateCalls.next() == cancelAt { withUnsafeCurrentTask { $0?.cancel() } }
+            return true
+          }, transport: { _ in _ = sends.next(); throw URLError(.unknown) })
+      }
+      do { _ = try await task.value; XCTFail("Expected cancellation") } catch is CancellationError { }
+      XCTAssertEqual(gateCalls.value, cancelAt)
+      XCTAssertEqual(keys.value, cancelAt == 4 ? 1 : 0)
+      XCTAssertEqual(sends.value, 0)
+      XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+    }
+  }
+
+  func testCancellationDuringMissingTranscriptionCredentialRemainsCancellation() async throws {
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("rede-policy-\(UUID()).m4a")
     try Data([1]).write(to: url)
     let task = Task {
-      try await TranscriptionService.transcribe(audioURL: url,
-        apiKeyProvider: { _ = keys.next(); return "fixture" },
-        isRemoteAllowed: {
-          if gateCalls.next() == 2 { withUnsafeCurrentTask { $0?.cancel() } }
-          return true
-        }, transport: { _ in _ = sends.next(); throw URLError(.unknown) })
+      try await TranscriptionService.transcribe(audioURL: url, apiKeyProvider: {
+        withUnsafeCurrentTask { $0?.cancel() }
+        return nil
+      }, transport: { _ in XCTFail("Unexpected request"); throw URLError(.unknown) })
     }
     do { _ = try await task.value; XCTFail("Expected cancellation") } catch is CancellationError { }
-    XCTAssertEqual(gateCalls.value, 2)
-    XCTAssertEqual(keys.value, 0)
-    XCTAssertEqual(sends.value, 0)
     XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
   }
-
 }

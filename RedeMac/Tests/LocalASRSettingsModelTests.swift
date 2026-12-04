@@ -183,10 +183,11 @@ final class LocalASRSettingsModelTests: XCTestCase {
     XCTAssertEqual(moonshine.downloadBytes, 121_800_823)
     XCTAssertEqual(LocalASRSettingsCopy.megabytes(moonshine.downloadBytes), "122 MB")
     XCTAssertTrue(
-      moonshine.attribution.contains("0.1.5"), "copy says v0.1.5; update it with the catalog")
+      moonshine.attribution.contains(LocalASRCatalog.moonshineSDKVersion))
     let subtitle = model().subtitle(for: moonshine)
     XCTAssertTrue(
-      subtitle.contains("122 MB") && subtitle.contains("MIT") && subtitle.contains("v0.1.5"))
+      subtitle.contains("122 MB") && subtitle.contains("MIT")
+        && subtitle.contains("v\(LocalASRCatalog.moonshineSDKVersion)"))
     XCTAssertTrue(model().subtitle(for: apple).contains("von macOS verwaltet"))
   }
 

@@ -11,10 +11,30 @@ final class LocalASRPolicyTests: XCTestCase {
         let final = try await live.finalTranscript()
         XCTAssertEqual(final, "Authoritative final")
         XCTAssertEqual(session.finishes, 1)
-        let preview = WorkflowLiveSupport(finalTextTrusted: false) { LocalFinalDouble() }
+    }
+
+    func testPreviewOnlyFinalStopsImmediatelyAndUsesFile() async throws {
+        let session = LocalFinalDouble()
+        let preview = WorkflowLiveSupport(finalTextTrusted: false) { session }
         preview.begin(language: "de", keywords: [])
         let previewFinal = try await preview.finalTranscript()
         XCTAssertNil(previewFinal)
+        XCTAssertEqual(session.finishes, 0)
+        XCTAssertEqual(session.cancels, 1)
+        let repeated = try await preview.finalTranscript()
+        XCTAssertNil(repeated)
+    }
+
+    func testPreviewOnlyDoesNotTurnUserCancellationIntoFileFallback() async throws {
+        let session = LocalFinalDouble()
+        let preview = WorkflowLiveSupport(finalTextTrusted: false) { session }
+        preview.begin(language: "de", keywords: [])
+        preview.cancel()
+        do {
+            _ = try await preview.finalTranscript()
+            XCTFail("Expected terminal cancellation")
+        } catch is CancellationError { }
+        XCTAssertEqual(session.finishes, 0)
     }
 
     func testCapabilitiesDoNotPromiseUnverifiedNativeVocabularyConditioning() throws {
@@ -41,8 +61,8 @@ final class LocalASRPolicyTests: XCTestCase {
 private final class LocalFinalDouble: LiveSessionControlling {
     var snapshot = LiveTranscriptSnapshot()
     var phase = LiveTranscriptionController.Phase.idle
-    var finishes = 0
+    var finishes = 0, cancels = 0
     func begin(_ configuration: LiveConfiguration) { phase = .streaming }
     func finish() async -> LiveOutcome { finishes += 1; return .transcript("Authoritative final", .init()) }
-    func cancel() { phase = .cancelled }
+    func cancel() { cancels += 1; phase = .cancelled }
 }

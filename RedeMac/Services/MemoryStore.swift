@@ -92,17 +92,20 @@ struct MemorySnapshot: Codable, Sendable {
   var confirmed: [MemoryConfirmedTerm]
   var denylist: [String]
   var lastProcessed: MemoryWatermark?
+  var ignoredArchiveEntryIDs: [ArchiveEntry.ID]?
 
   init(
     candidates: [MemoryCandidate] = [],
     confirmed: [MemoryConfirmedTerm] = [],
     denylist: [String] = [],
-    lastProcessed: MemoryWatermark? = nil
+    lastProcessed: MemoryWatermark? = nil,
+    ignoredArchiveEntryIDs: [ArchiveEntry.ID]? = nil
   ) {
     self.candidates = candidates
     self.confirmed = confirmed
     self.denylist = denylist
     self.lastProcessed = lastProcessed
+    self.ignoredArchiveEntryIDs = ignoredArchiveEntryIDs
   }
 }
 
@@ -149,6 +152,7 @@ final class MemoryStore {
   nonisolated static let commonTermDenylist: Set<String> = MemoryCommonWords.all
 
   private(set) var snapshot: MemorySnapshot
+  @ObservationIgnored private(set) var authorization = MemoryWorkAuthorization()
 
   private let fileURL: URL
   private let encoder: JSONEncoder
@@ -283,10 +287,20 @@ final class MemoryStore {
     deny(term: candidate.lemma)
   }
 
-  /// Wipes every persisted memory artifact (privacy: "Memory löschen").
-  func clear() {
-    snapshot = MemorySnapshot()
-    try? FileManager.default.removeItem(at: fileURL)
+  func revokeWork() {
+    authorization.revoke()
+    authorization = MemoryWorkAuthorization()
+  }
+
+  /// Clears learned content and retains only an exclusion list for automatic archive catch-up.
+  func clear(ignoringArchiveEntries entries: [ArchiveEntry.ID] = []) {
+    revokeWork()
+    snapshot = MemorySnapshot(ignoredArchiveEntryIDs: entries.isEmpty ? nil : entries)
+    if entries.isEmpty {
+      try? FileManager.default.removeItem(at: fileURL)
+    } else {
+      persist()
+    }
   }
 
   // MARK: - Candidate computation (NEVER auto-promotes to injection)
@@ -387,7 +401,10 @@ final class MemoryStore {
 
   // MARK: - Watermark
 
-  func updateWatermark(contentHash: String, date: Date = Date()) {
+  func updateWatermark(
+    contentHash: String, date: Date = Date(), resetArchiveExclusions: Bool = false
+  ) {
+    if resetArchiveExclusions { snapshot.ignoredArchiveEntryIDs = nil }
     snapshot.lastProcessed = MemoryWatermark(contentHash: contentHash, date: date)
     persist()
   }

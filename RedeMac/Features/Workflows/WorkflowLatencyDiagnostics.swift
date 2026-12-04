@@ -2,7 +2,14 @@ import Foundation
 import OSLog
 
 enum WorkflowLatencyDiagnostics {
+  enum PasteOutcome: String {
+    case pasteSent = "paste_sent"
+    case clipboardAvailable = "clipboard_available"
+    case manualCopy = "manual_copy"
+  }
+
   enum Stage: String {
+    case recordingStart = "start_request_to_recording"
     case recordingStop = "recording_stop_file_finalization"
     case silenceTrimming = "silence_trimming"
     case transcription = "transcription"
@@ -40,6 +47,28 @@ enum WorkflowLatencyDiagnostics {
     logger.info(
       "event=\(name, privacy: .public) mode=\(mode.rawValue, privacy: .public) backend=\(backendLabel, privacy: .public)"
     )
+  }
+
+  static func logPasteDelivery(
+    _ outcome: PasteOutcome, mode: WorkflowType, backend: TranscriptionBackend,
+    startedAt start: ContinuousClock.Instant, stopRequestedAt stop: ContinuousClock.Instant?
+  ) {
+    let end = ContinuousClock.now
+    let elapsed = milliseconds(start.duration(to: end))
+    logger.info(
+      "stage=paste_copy_handoff outcome=\(outcome.rawValue, privacy: .public) mode=\(mode.rawValue, privacy: .public) backend=\(backend.rawValue, privacy: .public) elapsed_ms=\(elapsed, privacy: .public)"
+    )
+    if let stop {
+      let total = milliseconds(stop.duration(to: end))
+      logger.info(
+        "stage=stop_request_to_delivery outcome=\(outcome.rawValue, privacy: .public) mode=\(mode.rawValue, privacy: .public) backend=\(backend.rawValue, privacy: .public) elapsed_ms=\(total, privacy: .public)"
+      )
+    }
+  }
+
+  private static func milliseconds(_ duration: Duration) -> Int64 {
+    let components = duration.components
+    return components.seconds * 1_000 + components.attoseconds / 1_000_000_000_000_000
   }
 }
 

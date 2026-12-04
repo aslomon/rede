@@ -68,6 +68,8 @@ final class ArchiveStore {
 
   /// Newest entries first.
   private(set) var entries: [ArchiveEntry] = []
+  @ObservationIgnored private(set) var authorization = MemoryWorkAuthorization()
+  @ObservationIgnored var onDeletion: (() -> Void)?
 
   private let fileURL: URL
   private let encoder: JSONEncoder
@@ -96,14 +98,23 @@ final class ArchiveStore {
   }
 
   func delete(_ id: ArchiveEntry.ID) {
+    guard entries.contains(where: { $0.id == id }) else { return }
+    revokeWork()
     entries.removeAll { $0.id == id }
     persist()
   }
 
   /// Removes everything and deletes the backing file (privacy "Archiv löschen").
   func clear() {
+    revokeWork()
     entries = []
     try? FileManager.default.removeItem(at: fileURL)
+  }
+
+  private func revokeWork() {
+    authorization.revoke()
+    authorization = MemoryWorkAuthorization()
+    onDeletion?()
   }
 
   /// Entries grouped by calendar day (newest day first), for a day-list UI.

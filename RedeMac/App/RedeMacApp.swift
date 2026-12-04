@@ -15,12 +15,13 @@ struct RedeMacApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
   private var statusItem: NSStatusItem!
   private var popover: NSPopover!
+  private let popoverPresentation = PopoverPresentation()
   private let menuBarStatusController = MenuBarStatusController()
   private var recordingPillController: RecordingPillController!
   private var localModelsWindowController: LocalModelsWindowController!
   private var archiveWindowController: ArchiveWindowController!
   private var onboardingWindowController: OnboardingWindowController!
-  lazy var appState = AppState()
+  lazy var appState = AppState.shared
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     guard !Self.isRunningUnitTests else { return }
@@ -34,11 +35,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     popover = NSPopover()
-    // Wider popover (was 340) so the 5 settings tabs + denser content read clearly.
-    popover.contentSize = NSSize(width: 410, height: 500)
     popover.behavior = .transient
     popover.delegate = self
-    popover.contentViewController = NSHostingController(rootView: MenuBarView(appState: appState))
+    let hostingController = NSHostingController(
+      rootView: MenuBarView(appState: appState, presentation: popoverPresentation)
+    )
+    hostingController.sizingOptions = [.preferredContentSize, .intrinsicContentSize]
+    popover.contentViewController = hostingController
 
     NSApp.setActivationPolicy(.accessory)
 
@@ -48,7 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
     // Escape only aborts (and is consumed) while a run is actually active.
     appState.hotkeyService.isAbortable = { [weak appState] in
-      appState?.activeWorkflow?.phase.isActive ?? false
+      appState?.currentPhase.blocksNewWorkflowStart ?? false
     }
     recordingPillController = RecordingPillController(appState: appState)
     localModelsWindowController = LocalModelsWindowController(
@@ -159,8 +162,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
   }
 
   private func handleHotkeyDown(_ modeID: ModeConfig.ID) {
-    guard appState.isConfigured else { return }
-
     let mode = appState.appSettings.hotkeyMode
 
     switch mode {
@@ -181,15 +182,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     guard mode == .hold else { return }
 
-    // Hold mode: stop recording on key release
-    if let active = appState.activeWorkflow,
-      appState.currentActiveModeID == modeID
-    {
-      // Only stop if currently recording (running phase)
-      if case .running = active.phase {
-        active.stop()
-      }
-    }
+    // A delayed release must not cancel processing after the recorder already stopped.
+    _ = appState.stopActiveRecordingIfCurrentMode(modeID)
   }
 
   private func handleHotkeyCancel() {
@@ -212,8 +206,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     onboardingWindowController.show()
   }
 
+  func applicationDidChangeScreenParameters(_ notification: Notification) {
+    guard popover?.isShown == true, let button = statusItem.button else { return }
+    updatePopoverHeight(for: button)
+  }
+
+  private func updatePopoverHeight(for button: NSStatusBarButton) {
+    guard let window = button.window, let screen = window.screen else { return }
+    let anchor = window.convertToScreen(button.convert(button.bounds, to: nil))
+    popoverPresentation.heightLimit = PopoverPresentation.availableHeight(
+      visibleFrame: screen.visibleFrame, anchor: anchor)
+  }
+
   private func showPopover() {
     guard let button = statusItem.button else { return }
+    updatePopoverHeight(for: button)
+    if !popover.isShown {
+      popoverPresentation.openingCount += 1
+      if let contentView = popover.contentViewController?.view {
+        popover.contentSize = contentView.fittingSize
+      }
+    }
     popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     appState.isPopoverShown = true
     // Activate the app AND make the popover window key. Without makeKey(), an accessory
@@ -226,6 +239,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
   nonisolated func popoverDidClose(_ notification: Notification) {
     Task { @MainActor in
+      guard !popover.isShown else { return }
       appState.isPopoverShown = false
       switch appState.currentPhase {
       case .done, .error:

@@ -24,256 +24,266 @@ enum HotkeyMode: String, Codable, Sendable, CaseIterable, Identifiable {
   }
 }
 
-enum HotkeyEvent {
-  case down(ModeConfig.ID)  // Keys pressed
-  case up(ModeConfig.ID)  // Keys released (for hold mode)
-  case cancel  // Escape pressed
-}
-
 @Observable
 @MainActor
 final class HotkeyService {
-  private var globalMonitor: Any?
-  private var localMonitor: Any?
-  private var escTap: CFMachPort?
-  private var escTapSource: CFRunLoopSource?
-  private var keyFallbackMonitor: Any?
-  private var keyUpFallbackMonitor: Any?
-  private var activeCombo: ModeConfig.ID?  // Which combo is currently held
-  private var pressedKeyCodes = Set<UInt16>()
-  private var hotkeyConfigs: [ModeConfig.ID: HotkeyConfig] = [:]
+  private var globalFallbackMonitor: Any?
+  private var localFallbackMonitor: Any?
+  private var eventTap: CFMachPort?
+  private var eventTapSource: CFRunLoopSource?
+  private var wakeObserver: NSObjectProtocol?
+  private var sleepObserver: NSObjectProtocol?
+  private var resignActiveObserver: NSObjectProtocol?
+  private var chordActivation: DispatchWorkItem?
+  private var input = HotkeyInputState()
+  private var queuedEvents: [HotkeyEvent] = []
+  private var deliveryScheduled = false
 
   var isSuspended = false {
     didSet {
-      guard isSuspended else { return }
-      activeCombo = nil
-      pressedKeyCodes.removeAll()
+      guard isSuspended != oldValue else { return }
+      resetInput()
     }
   }
   var onHotkeyEvent: ((HotkeyEvent) -> Void)?
-  /// Set by the app: true while a run is active (so Escape should abort + be consumed). When false,
-  /// Escape passes through untouched so it keeps working everywhere else.
+  /// Escape is consumed only while the current run can be aborted.
   var isAbortable: (() -> Bool)?
 
   func reload(configs: [ModeConfig.ID: HotkeyConfig]) {
-    hotkeyConfigs = configs
+    guard configs != input.configs else { return }
+    resetInput()
+    input.configs = configs
   }
 
   func start() {
-    globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) {
-      [weak self] event in
-      Task { @MainActor in
-        self?.handleFlags(event)
+    guard wakeObserver == nil else { return }
+    let notifications = NSWorkspace.shared.notificationCenter
+    sleepObserver = notifications.addObserver(
+      forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated { self?.resetInput() }
+    }
+    wakeObserver = notifications.addObserver(
+      forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated {
+        self?.resetInput()
+        self?.refreshRegistration()
       }
     }
-    localMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
-      Task { @MainActor in
-        self?.handleFlags(event)
+    resignActiveObserver = NotificationCenter.default.addObserver(
+      forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated {
+        guard let self, self.eventTap == nil else { return }
+        // The local fallback will not see key-up events after focus leaves rede.
+        self.resetInput()
       }
-      return event
     }
-    startKeyTap()
+    refreshRegistration()
   }
 
-  /// Escape-to-abort via a `CGEventTap`. Unlike `NSEvent.addGlobalMonitorForEvents(.keyDown)` (which
-  /// needs the separate "Input Monitoring" right), a session event tap keys off the SAME Accessibility
-  /// trust that paste already uses — so it works as soon as Accessibility is granted, no extra grant.
-  /// It also CONSUMES Escape while a run is abortable, so the frontmost app doesn't act on it too.
-  private func startKeyTap() {
+  func refreshRegistration() {
+    guard wakeObserver != nil else { return }
+    if let eventTap, CFMachPortIsValid(eventTap) {
+      CGEvent.tapEnable(tap: eventTap, enable: true)
+      return
+    }
+
+    removeEventTap()
+    if startEventTap() {
+      removeFallbackMonitors()
+      resetInput()
+    } else {
+      startFallbackMonitors()
+    }
+  }
+
+  private func startEventTap() -> Bool {
+    // One tap preserves ordering between modifier changes and ordinary key events.
     let mask =
-      CGEventMask(1 << CGEventType.keyDown.rawValue)
+      CGEventMask(1 << CGEventType.flagsChanged.rawValue)
+      | CGEventMask(1 << CGEventType.keyDown.rawValue)
       | CGEventMask(1 << CGEventType.keyUp.rawValue)
     let callback: CGEventTapCallBack = { _, type, event, refcon in
       guard let refcon else { return Unmanaged.passUnretained(event) }
       let service = Unmanaged<HotkeyService>.fromOpaque(refcon).takeUnretainedValue()
-      return service.handleKeyTap(type: type, event: event)
+      return MainActor.assumeIsolated {
+        service.handleEventTap(type: type, event: event) ? nil : Unmanaged.passUnretained(event)
+      }
+    }
+    guard let tap = CGEvent.tapCreate(
+      tap: .cgSessionEventTap,
+      place: .headInsertEventTap,
+      options: .defaultTap,
+      eventsOfInterest: mask,
+      callback: callback,
+      userInfo: Unmanaged.passUnretained(self).toOpaque()
+    ), let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0) else {
+      return false
     }
 
-    guard
-      let tap = CGEvent.tapCreate(
-        tap: .cgSessionEventTap,
-        place: .headInsertEventTap,
-        options: .defaultTap,
-        eventsOfInterest: mask,
-        callback: callback,
-        userInfo: Unmanaged.passUnretained(self).toOpaque()
-      )
-    else {
-      // No Accessibility trust yet → fall back to a LOCAL keyDown monitor (covers only the case where
-      // a rede window is key). Once Accessibility is granted + the app relaunched, the tap is used.
-      keyFallbackMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) {
-        [weak self] event in
-        Task { @MainActor in
-          if self?.isSuspended == true {
-            return
-          } else if event.keyCode == 53, self?.isAbortable?() ?? false {
-            self?.handleEscape()
-          } else { _ = self?.handleKeyDown(event) }
-        }
-        return event
-      }
-      keyUpFallbackMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyUp) {
-        [weak self] event in
-        Task { @MainActor in _ = self?.handleKeyUp(event.keyCode) }
-        return event
-      }
-      return
-    }
-
-    escTap = tap
-    let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
-    escTapSource = source
+    eventTap = tap
+    eventTapSource = source
     CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
     CGEvent.tapEnable(tap: tap, enable: true)
+    return true
   }
 
-  /// Tap callback body. Runs on the MAIN run loop (the source is added there), so MainActor state is
-  /// reachable via `assumeIsolated`. Returns nil to CONSUME the event, or the event to pass it on.
-  nonisolated private func handleKeyTap(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
+  private func handleEventTap(type: CGEventType, event: CGEvent) -> Bool {
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-      MainActor.assumeIsolated {
-        if let tap = self.escTap { CGEvent.tapEnable(tap: tap, enable: true) }
-      }
-      return Unmanaged.passUnretained(event)
+      resetInput()
+      refreshRegistration()
+      return false
     }
-    guard type == .keyDown || type == .keyUp else {
-      return Unmanaged.passUnretained(event)
+
+    return handleInput(
+      type: type,
+      keyCode: UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode)),
+      modifiers: event.flags.hotkeyModifiers,
+      isRepeat: type == .keyDown && event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+    )
+  }
+
+  private func startFallbackMonitors() {
+    if globalFallbackMonitor == nil {
+      globalFallbackMonitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) {
+        [weak self] event in
+        MainActor.assumeIsolated { _ = self?.handleFallbackEvent(event) }
+      }
     }
-    let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
-    return MainActor.assumeIsolated {
-      if self.isSuspended {
-        return Unmanaged.passUnretained(event)
+    if localFallbackMonitor == nil {
+      localFallbackMonitor = NSEvent.addLocalMonitorForEvents(
+        matching: [.flagsChanged, .keyDown, .keyUp]
+      ) { [weak self] event in
+        let consumed = MainActor.assumeIsolated { self?.handleFallbackEvent(event) == true }
+        return consumed ? nil : event
       }
-      if type == .keyDown {
-        if keyCode == 53, self.isAbortable?() ?? false {
-          self.handleEscape()
-          return nil
-        }
-        return self.handleKeyDown(keyCode: keyCode, modifiers: event.flags.hotkeyModifiers)
-          ? nil
-          : Unmanaged.passUnretained(event)
+    }
+  }
+
+  private func handleFallbackEvent(_ event: NSEvent) -> Bool {
+    let type: CGEventType
+    switch event.type {
+    case .flagsChanged: type = .flagsChanged
+    case .keyDown: type = .keyDown
+    case .keyUp: type = .keyUp
+    default: return false
+    }
+    return handleInput(
+      type: type, keyCode: event.keyCode, modifiers: event.modifierFlags.hotkeyModifiers,
+      isRepeat: event.type == .keyDown && event.isARepeat
+    )
+  }
+
+  func handleInput(
+    type: CGEventType, keyCode: UInt16, modifiers: [HotkeyModifier], isRepeat: Bool
+  ) -> Bool {
+    guard !isSuspended else { return false }
+    let previousPending = input.pendingModeID
+    let events: [HotkeyEvent]
+    let consume: Bool
+    switch type {
+    case .flagsChanged:
+      events = input.flagsChanged(modifiers, keyCode: keyCode)
+      consume = false
+    case .keyDown:
+      if keyCode == 53, !isRepeat, abortOnEscape(keyCode, modifiers: modifiers) {
+        return true
       }
-      return self.handleKeyUp(keyCode) ? nil : Unmanaged.passUnretained(event)
+      (events, consume) = input.keyDown(keyCode, modifiers: modifiers, isRepeat: isRepeat)
+    case .keyUp:
+      (events, consume) = input.keyUp(keyCode)
+    default:
+      return false
+    }
+    if previousPending != input.pendingModeID { schedulePendingShortcut() }
+    deliver(events)
+    return consume
+  }
+
+  private func schedulePendingShortcut() {
+    chordActivation?.cancel()
+    guard input.pendingModeID != nil else {
+      chordActivation = nil
+      return
+    }
+    let activation = DispatchWorkItem { [weak self] in
+      guard let self else { return }
+      self.chordActivation = nil
+      self.deliver(self.input.activatePendingShortcut())
+    }
+    chordActivation = activation
+    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(120), execute: activation)
+  }
+
+  private func abortOnEscape(_ keyCode: UInt16, modifiers: [HotkeyModifier]) -> Bool {
+    let activeRun = isAbortable?() == true
+    let queuedStart = queuedEvents.contains { event in
+      if case .down = event { return true }
+      return false
+    }
+    guard activeRun || queuedStart else { return false }
+
+    input.cancel(with: keyCode, modifiers: modifiers)
+    schedulePendingShortcut()
+    // Drop queued starts, but retain an abort that is already waiting to be delivered.
+    queuedEvents.removeAll { $0 != .cancel }
+    if activeRun, queuedEvents.isEmpty { deliver([.cancel]) }
+    return true
+  }
+
+  private func resetInput() {
+    let events = input.reset(modifiers: currentModifiers())
+    schedulePendingShortcut()
+    deliver(events)
+  }
+
+  private func currentModifiers() -> [HotkeyModifier] {
+    CGEventSource.flagsState(.combinedSessionState).hotkeyModifiers
+  }
+
+  private func deliver(_ events: [HotkeyEvent]) {
+    guard !events.isEmpty else { return }
+    queuedEvents.append(contentsOf: events)
+    guard !deliveryScheduled else { return }
+
+    // Keep application work outside the event tap callback.
+    deliveryScheduled = true
+    DispatchQueue.main.async { [weak self] in
+      guard let self else { return }
+      self.deliveryScheduled = false
+      let events = self.queuedEvents
+      self.queuedEvents.removeAll()
+      for event in events { self.onHotkeyEvent?(event) }
     }
   }
 
   func stop() {
-    if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
-    if let localMonitor { NSEvent.removeMonitor(localMonitor) }
-    if let keyFallbackMonitor { NSEvent.removeMonitor(keyFallbackMonitor) }
-    if let keyUpFallbackMonitor { NSEvent.removeMonitor(keyUpFallbackMonitor) }
-    if let escTap, let escTapSource {
-      CGEvent.tapEnable(tap: escTap, enable: false)
-      CFRunLoopRemoveSource(CFRunLoopGetMain(), escTapSource, .commonModes)
-    }
-    globalMonitor = nil
-    localMonitor = nil
-    keyFallbackMonitor = nil
-    keyUpFallbackMonitor = nil
-    escTap = nil
-    escTapSource = nil
+    if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
+    if let sleepObserver { NSWorkspace.shared.notificationCenter.removeObserver(sleepObserver) }
+    if let resignActiveObserver { NotificationCenter.default.removeObserver(resignActiveObserver) }
+    wakeObserver = nil
+    sleepObserver = nil
+    resignActiveObserver = nil
+    removeEventTap()
+    removeFallbackMonitors()
+    resetInput()
   }
 
-  private func handleFlags(_ event: NSEvent) {
-    guard !isSuspended else { return }
-    let modifiers = event.modifierFlags.hotkeyModifiers
-    if let combo = activeCombo, !activeComboMatchesCurrentModifiers(combo, modifiers: modifiers) {
-      activeCombo = nil
-      onHotkeyEvent?(.up(combo))
+  private func removeEventTap() {
+    if let eventTapSource {
+      CFRunLoopRemoveSource(CFRunLoopGetMain(), eventTapSource, .commonModes)
     }
-
-    if !pressedKeyCodes.isEmpty {
-      startMatchingComboIfNeeded(modifiers: modifiers)
-      return
-    }
-
-    if let modeID = HotkeyRegistry.matchingModeID(
-      modifiers: modifiers,
-      keyCode: nil,
-      keyCodes: [],
-      configs: hotkeyConfigs
-    ) {
-      if activeCombo == nil {
-        activeCombo = modeID
-        onHotkeyEvent?(.down(modeID))
-      }
-      return
-    }
-
-    // Keys released -- fire up event
-    if let combo = activeCombo {
-      activeCombo = nil
-      onHotkeyEvent?(.up(combo))
-    }
+    if let eventTap { CFMachPortInvalidate(eventTap) }
+    eventTap = nil
+    eventTapSource = nil
   }
 
-  @discardableResult
-  private func handleKeyDown(_ event: NSEvent) -> Bool {
-    handleKeyDown(keyCode: event.keyCode, modifiers: event.modifierFlags.hotkeyModifiers)
-  }
-
-  @discardableResult
-  private func handleKeyDown(keyCode: UInt16, modifiers: [HotkeyModifier]) -> Bool {
-    guard !isSuspended else { return false }
-    pressedKeyCodes.insert(keyCode)
-
-    if startMatchingComboIfNeeded(modifiers: modifiers) {
-      return true
-    }
-
-    return HotkeyRegistry.hasPotentialMatch(
-      modifiers: modifiers,
-      keyCodes: Array(pressedKeyCodes),
-      configs: hotkeyConfigs
-    )
-  }
-
-  @discardableResult
-  private func handleKeyUp(_ keyCode: UInt16) -> Bool {
-    guard !isSuspended else { return false }
-    pressedKeyCodes.remove(keyCode)
-    guard
-      let combo = activeCombo,
-      hotkeyConfigs[combo]?.normalizedKeys.contains(where: { $0.keyCode == keyCode }) ?? false
-    else {
-      return false
-    }
-    activeCombo = nil
-    onHotkeyEvent?(.up(combo))
-    return true
-  }
-
-  private func handleEscape() {
-    guard !isSuspended else { return }
-    activeCombo = nil
-    pressedKeyCodes.removeAll()
-    onHotkeyEvent?(.cancel)
-  }
-
-  @discardableResult
-  private func startMatchingComboIfNeeded(modifiers: [HotkeyModifier]) -> Bool {
-    guard
-      let modeID = HotkeyRegistry.matchingModeID(
-        modifiers: modifiers,
-        keyCodes: Array(pressedKeyCodes),
-        configs: hotkeyConfigs
-      )
-    else {
-      return false
-    }
-
-    if activeCombo == nil {
-      activeCombo = modeID
-      onHotkeyEvent?(.down(modeID))
-    }
-    return true
-  }
-
-  private func activeComboMatchesCurrentModifiers(
-    _ modeID: ModeConfig.ID,
-    modifiers: [HotkeyModifier]
-  ) -> Bool {
-    guard let config = hotkeyConfigs[modeID] else { return false }
-    return Set(config.normalizedModifiers) == Set(modifiers)
+  private func removeFallbackMonitors() {
+    if let globalFallbackMonitor { NSEvent.removeMonitor(globalFallbackMonitor) }
+    if let localFallbackMonitor { NSEvent.removeMonitor(localFallbackMonitor) }
+    globalFallbackMonitor = nil
+    localFallbackMonitor = nil
   }
 }

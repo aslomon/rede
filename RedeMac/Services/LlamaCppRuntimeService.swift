@@ -231,12 +231,17 @@ actor LlamaCppRuntimeService {
     )
   }
 
-  /// Stops both servers (rewrite + embedding) — e.g. on app teardown.
-  func stop() async throws {
+  /// Clears the embedding slot and any in-flight cold start without interrupting rewrite.
+  func stopEmbedding() async {
     embeddingGeneration = UUID()
     await embeddingStarts.cancel()
+    try? await stopSlot(embedding: true)
+  }
+
+  /// Stops both servers (rewrite + embedding) — e.g. on app teardown.
+  func stop() async throws {
+    await stopEmbedding()
     try await stopSlot(embedding: false)
-    try await stopSlot(embedding: true)
   }
 
   private func stopSlot(embedding: Bool) async throws {

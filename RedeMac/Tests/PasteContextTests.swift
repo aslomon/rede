@@ -216,6 +216,13 @@ final class PasteContextTests: XCTestCase {
     XCTAssertFalse(PasteContextAXReader.isSecureFieldRole(role: nil, subrole: nil))
   }
 
+  func testUnavailableFieldMetadataIsSensitiveWhenAccessibilityIsGranted() {
+    XCTAssertTrue(PasteContextAXReader.isSensitiveTarget(verifiedSecureField: nil, accessibilityTrusted: true))
+    XCTAssertFalse(PasteContextAXReader.isSensitiveTarget(verifiedSecureField: nil, accessibilityTrusted: false))
+    XCTAssertTrue(PasteContextAXReader.isSensitiveTarget(verifiedSecureField: true, accessibilityTrusted: true))
+    XCTAssertFalse(PasteContextAXReader.isSensitiveTarget(verifiedSecureField: false, accessibilityTrusted: true))
+  }
+
   // MARK: - Retention (age-based pruning)
 
   @MainActor

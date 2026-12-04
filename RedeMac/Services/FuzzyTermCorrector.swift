@@ -32,10 +32,11 @@ enum FuzzyTermCorrector {
 
     var output = String()
     output.reserveCapacity(text.count)
+    var matches = MatchIndex(terms: canonical)
     var index = 0
     while index < tokens.count {
       let advanced = appendCorrection(
-        from: tokens, at: index, canonical: canonical, into: &output)
+        from: tokens, at: index, matches: &matches, into: &output)
       index += advanced
     }
     return output
@@ -43,20 +44,24 @@ enum FuzzyTermCorrector {
 
   // MARK: - Canonical terms
 
-  /// Trim, drop empties and anything shorter than `minimumTermLength`, de-dupe case-insensitively
-  /// (first spelling wins, so the user's preferred casing is what gets applied).
-  private static func canonicalTerms(from terms: [String]) -> [String] {
+  private struct Term {
+    let spelling: String
+    let letters: [Character]
+  }
+
+  /// Normalize the vocabulary once per transcript. Only nearby lengths can match.
+  private static func canonicalTerms(from terms: [String]) -> [Int: [Term]] {
     var seen = Set<String>()
-    var result: [String] = []
+    var buckets: [Int: [Term]] = [:]
     for term in terms {
       let trimmed = term.trimmingCharacters(in: .whitespacesAndNewlines)
       guard trimmed.count >= minimumTermLength else { continue }
       let key = trimmed.lowercased()
-      guard !seen.contains(key) else { continue }
-      seen.insert(key)
-      result.append(trimmed)
+      guard seen.insert(key).inserted else { continue }
+      let letters = Array(key)
+      buckets[letters.count, default: []].append(Term(spelling: trimmed, letters: letters))
     }
-    return result
+    return buckets
   }
 
   // MARK: - Tokenization
@@ -122,7 +127,7 @@ enum FuzzyTermCorrector {
   /// Emits the canonical term in place of the matched core(s) and returns how many tokens were
   /// consumed; on no match emits the token verbatim and consumes one.
   private static func appendCorrection(
-    from tokens: [Token], at index: Int, canonical: [String], into output: inout String
+    from tokens: [Token], at index: Int, matches: inout MatchIndex, into output: inout String
   ) -> Int {
     let token = tokens[index]
     guard !token.isWhitespace, !token.core.isEmpty else {
@@ -130,14 +135,14 @@ enum FuzzyTermCorrector {
       return 1
     }
 
-    if let (span, replacement) = twoWordMatch(tokens, at: index, canonical: canonical) {
+    if let (span, replacement) = twoWordMatch(tokens, at: index, matches: &matches) {
       output.append(token.prefix)
       output.append(replacement)
       output.append(tokens[index + span - 1].suffix)
       return span
     }
 
-    if let replacement = uniqueMatch(for: token.core, in: canonical) {
+    if let replacement = matches.replacement(for: token.core) {
       output.append(token.prefix)
       output.append(replacement)
       output.append(token.suffix)
@@ -151,7 +156,7 @@ enum FuzzyTermCorrector {
   /// A 2-word span = this word's core + the next word's core joined with a space. Returns the span
   /// length (always 2) and the canonical replacement when that joined form uniquely matches a term.
   private static func twoWordMatch(
-    _ tokens: [Token], at index: Int, canonical: [String]
+    _ tokens: [Token], at index: Int, matches: inout MatchIndex
   ) -> (span: Int, replacement: String)? {
     guard index + 2 < tokens.count else { return nil }
     let gap = tokens[index + 1]
@@ -161,35 +166,44 @@ enum FuzzyTermCorrector {
     // a real boundary like "Rinert, und" → the gap must be plain and the first core suffix-free.
     guard tokens[index].suffix.isEmpty, next.prefix.isEmpty else { return nil }
     let joined = tokens[index].core + " " + next.core
-    guard let replacement = uniqueMatch(for: joined, in: canonical) else { return nil }
+    guard let replacement = matches.replacement(for: joined) else { return nil }
     return (3, replacement)
+  }
+
+  private struct MatchIndex {
+    let terms: [Int: [Term]]
+    // A cached nil means this spelling has no unambiguous correction.
+    private var results: [String: String?] = [:]
+
+    init(terms: [Int: [Term]]) { self.terms = terms }
+
+    mutating func replacement(for word: String) -> String? {
+      let normalized = word.lowercased()
+      if let cached = results[normalized] { return cached }
+      let match = uniqueMatch(for: normalized, in: terms)
+      results.updateValue(match, forKey: normalized)
+      return match
+    }
   }
 
   /// Returns the canonical term iff `word` is a CLEAR near-miss of EXACTLY ONE term. An exact
   /// (case-insensitive) match is a no-op (returns nil → the word is emitted verbatim). Two or more
   /// equally-or-otherwise qualifying terms = ambiguous → nil (never guess).
-  private static func uniqueMatch(for word: String, in canonical: [String]) -> String? {
-    let lowerWord = word.lowercased()
+  private static func uniqueMatch(for word: String, in canonical: [Int: [Term]]) -> String? {
+    let letters = Array(word)
     var match: String?
-    for term in canonical {
-      let lowerTerm = term.lowercased()
-      // Exact match: nothing to correct. Return nil so casing is left exactly as dictated.
-      if lowerWord == lowerTerm { return nil }
-      guard isNearMiss(lowerWord, lowerTerm) else { continue }
-      if match != nil { return nil }  // ambiguous: a second term also qualifies → bail out.
-      match = term
+    for length in (max(0, letters.count - 2))...(letters.count + 2) {
+      guard let terms = canonical[length] else { continue }
+      let budget = length >= 7 ? 2 : 1
+      guard abs(length - letters.count) <= budget else { continue }
+      for term in terms {
+        if letters == term.letters { return nil }
+        guard levenshtein(letters, term.letters, budget: budget) <= budget else { continue }
+        if match != nil { return nil }
+        match = term.spelling
+      }
     }
     return match
-  }
-
-  /// CLEAR near-miss test: lengths within ±2 AND case-insensitive Levenshtein distance within the
-  /// term-length-scaled budget (≤ 1 for short terms, ≤ 2 for long ones). Both inputs are lowercased.
-  private static func isNearMiss(_ word: String, _ term: String) -> Bool {
-    let wordCount = word.count
-    let termCount = term.count
-    guard abs(wordCount - termCount) <= 2 else { return false }
-    let budget = termCount >= 7 ? 2 : 1
-    return levenshtein(Array(word), Array(term), budget: budget) <= budget
   }
 
   /// Bounded Levenshtein distance: returns the true distance when ≤ `budget`, otherwise any value

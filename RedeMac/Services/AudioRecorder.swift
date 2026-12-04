@@ -54,11 +54,19 @@ final class AudioRecorder: NSObject, AVAudioRecorderDelegate {
   /// Invoked on the main thread when the max-duration cap fires while still recording. The owning
   /// workflow wires this to its own `stop()` so the captured audio is transcribed as usual.
   var onMaxDurationReached: (() -> Void)?
+  var onRecordingFailure: ((String) -> Void)?
 
   private var audioRecorder: AVAudioRecorder?
   private var levelTimer: Timer?
   private var maxDurationTimer: Timer?
   private var currentFileURL: URL?
+
+  private static let recordingSettings: [String: Any] = [
+    AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
+    AVSampleRateKey: 16000,
+    AVNumberOfChannelsKey: 1,
+    AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
+  ]
 
   private func makeRecordingURL() -> URL {
     FileManager.default.temporaryDirectory
@@ -66,13 +74,11 @@ final class AudioRecorder: NSObject, AVAudioRecorderDelegate {
   }
 
   func startRecording() {
+    guard !isRecording else { return }
+    discardRecording()
     errorMessage = nil
     didStopAtMaxDuration = false
     lastRecordingDuration = 0
-    recordingURL = nil
-    if let currentFileURL {
-      try? FileManager.default.removeItem(at: currentFileURL)
-    }
 
     // Gate on mic authorization at record time: a denied/revoked grant produces a silent file,
     // and a never-asked grant must trigger the system prompt instead of recording into the void.
@@ -85,25 +91,23 @@ final class AudioRecorder: NSObject, AVAudioRecorderDelegate {
       return
     }
 
-    let settings: [String: Any] = [
-      AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
-      AVSampleRateKey: 16000,
-      AVNumberOfChannelsKey: 1,
-      AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
-    ]
-
+    let fileURL = makeRecordingURL()
     do {
-      let fileURL = makeRecordingURL()
+      let recorder = try AVAudioRecorder(url: fileURL, settings: Self.recordingSettings)
       currentFileURL = fileURL
-      audioRecorder = try AVAudioRecorder(url: fileURL, settings: settings)
-      audioRecorder?.delegate = self
-      audioRecorder?.isMeteringEnabled = true
-      audioRecorder?.record()
+      audioRecorder = recorder
+      recorder.delegate = self
+      recorder.isMeteringEnabled = true
+      guard recorder.record() else {
+        discardRecording()
+        errorMessage = "Aufnahme konnte nicht gestartet werden. Prüfe das Mikrofon und versuche es erneut."
+        return
+      }
       isRecording = true
       startMetering()
       startMaxDurationTimer()
     } catch {
-      currentFileURL = nil
+      try? FileManager.default.removeItem(at: fileURL)
       errorMessage = "Aufnahme konnte nicht gestartet werden: \(error.localizedDescription)"
     }
   }
@@ -112,6 +116,8 @@ final class AudioRecorder: NSObject, AVAudioRecorderDelegate {
     stopMetering()
     stopMaxDurationTimer()
     lastRecordingDuration = audioRecorder?.currentTime ?? 0
+    // Delegate callbacks from an intentional stop must not interrupt a later run.
+    audioRecorder?.delegate = nil
     audioRecorder?.stop()
     isRecording = false
     recordingURL = currentFileURL
@@ -121,7 +127,7 @@ final class AudioRecorder: NSObject, AVAudioRecorderDelegate {
   }
 
   func discardRecording() {
-    stopMaxDurationTimer()
+    if audioRecorder != nil { stopRecording() }
     if let recordingURL {
       try? FileManager.default.removeItem(at: recordingURL)
       self.recordingURL = nil
@@ -138,9 +144,13 @@ final class AudioRecorder: NSObject, AVAudioRecorderDelegate {
     // synchronously rather than hopping through a Task every 0.05s.
     levelTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
       MainActor.assumeIsolated {
-        guard let self else { return }
-        self.audioRecorder?.updateMeters()
-        let power = self.audioRecorder?.averagePower(forChannel: 0) ?? -160
+        guard let self, let recorder = self.audioRecorder else { return }
+        guard recorder.isRecording else {
+          self.recordingFailed(recorder)
+          return
+        }
+        recorder.updateMeters()
+        let power = recorder.averagePower(forChannel: 0)
         self.audioLevel = max(0, min(1, (power + 50) / 50))
       }
     }
@@ -175,12 +185,27 @@ final class AudioRecorder: NSObject, AVAudioRecorderDelegate {
   // MARK: - AVAudioRecorderDelegate
 
   nonisolated func audioRecorderDidFinishRecording(
-    _ recorder: AVAudioRecorder, successfully flag: Bool
+    _ recorder: AVAudioRecorder, successfully _: Bool
   ) {
-    if !flag {
-      Task { @MainActor in
-        self.errorMessage = "Aufnahme fehlgeschlagen"
-      }
+    reportUnexpectedStop(from: recorder)
+  }
+
+  nonisolated func audioRecorderEncodeErrorDidOccur(_ recorder: AVAudioRecorder, error: Error?) {
+    reportUnexpectedStop(from: recorder)
+  }
+
+  private nonisolated func reportUnexpectedStop(from recorder: AVAudioRecorder) {
+    Task { @MainActor [weak self, weak recorder] in
+      guard let recorder else { return }
+      self?.recordingFailed(recorder)
     }
+  }
+
+  private func recordingFailed(_ recorder: AVAudioRecorder) {
+    guard isRecording, audioRecorder === recorder else { return }
+    let message = "Die Aufnahme wurde unterbrochen. Prüfe das Mikrofon und versuche es erneut."
+    discardRecording()
+    errorMessage = message
+    onRecordingFailure?(message)
   }
 }

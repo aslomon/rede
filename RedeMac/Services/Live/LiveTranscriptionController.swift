@@ -20,6 +20,7 @@ import Observation
     @ObservationIgnored private var initialBytes = 0
     @ObservationIgnored private var outboundBytes = 0
     @ObservationIgnored private var ready = false
+    @ObservationIgnored private var stopHandshakeDeadline: ContinuousClock.Instant?
     @ObservationIgnored private var captureEnded = false
     @ObservationIgnored private var stopRequested = false
     @ObservationIgnored private var captureTask: Task<Void, Never>?
@@ -120,6 +121,10 @@ extension LiveTranscriptionController {
     }
     private func handle(_ event: LiveWireEvent) async throws {
         guard isRemoteAllowed() else { throw LiveFailure.remoteNotAllowed }
+        // A handshake event processed after the stop grace cannot release the buffered audio.
+        if let stopHandshakeDeadline, ContinuousClock.now >= stopHandshakeDeadline {
+            throw LiveFailure.timeout
+        }
         if event.type.hasPrefix("conversation.item.input_audio_transcription.")
             || event.type == "input_audio_buffer.committed" {
             try applyTranscriptEvent(event)
@@ -133,6 +138,7 @@ extension LiveTranscriptionController {
             try await socket.send(LiveSessionProtocol.sessionUpdate(configuration))
         case "session.updated":
             guard sessionCreated else { throw LiveFailure.protocolViolation }
+            stopHandshakeDeadline = nil
             ready = true
             deadlineTask?.cancel()
             if !stopRequested { phase = .streaming }
@@ -220,23 +226,31 @@ extension LiveTranscriptionController {
         return event
     }
     private func finalize(run: Int) async -> LiveOutcome {
+        if let outcome { return outcome }
         guard phase != .idle else { return .unusable(.captureFailed) }
+        let stoppedAt = ContinuousClock.now
+        let deadline = stoppedAt + configuration.finalizationTimeout
+        if !ready {
+            stopHandshakeDeadline = min(deadline, stoppedAt + configuration.stopHandshakeGrace)
+        }
         stopRequested = true
         phase = .finishing
         audioSource.stop()
-        let deadline = ContinuousClock.now + configuration.finalizationTimeout
         var tailQueued = false
-        while generation == run, !Task.isCancelled, ContinuousClock.now < deadline {
+        while generation == run, !Task.isCancelled {
             if !isRemoteAllowed() { fail(.remoteNotAllowed); break }
+            let now = ContinuousClock.now
+            let currentDeadline = stopHandshakeDeadline ?? deadline
+            if now >= currentDeadline { break }
             if captureEnded && !tailQueued {
                 queueFinalTail()
                 tailQueued = true
                 pump()
             }
-            if tailQueued && senderTask == nil && initialQueue.isEmpty && outboundQueue.isEmpty {
+            if ready && tailQueued && senderTask == nil && initialQueue.isEmpty && outboundQueue.isEmpty {
                 if let result = completedOutcome() { return result }
             }
-            try? await Task.sleep(for: .milliseconds(10))
+            try? await Task.sleep(until: min(currentDeadline, now + .milliseconds(10)), clock: .continuous)
         }
         if Task.isCancelled { cancel(); return .cancelled }
         if let outcome { return outcome }

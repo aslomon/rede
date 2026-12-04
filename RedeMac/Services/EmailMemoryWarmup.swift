@@ -6,6 +6,7 @@ import OSLog
 @MainActor
 final class EmailMemoryWarmup {
   private var task: Task<Void, Never>?
+  private var generation = UUID()
   private let warm: @Sendable (String) async -> Void
 
   init(warm: @escaping @Sendable (String) async -> Void = { model in
@@ -18,12 +19,23 @@ final class EmailMemoryWarmup {
     self.warm = warm
   }
 
-  func start(modelID: String, isInstalled: Bool) {
+  func start(
+    modelID: String, isInstalled: Bool, after reset: Task<Void, Never>? = nil
+  ) {
     guard isInstalled, !modelID.isEmpty, task == nil else { return }
     let warm = warm
+    let generation = self.generation
     task = Task { [weak self] in
+      await reset?.value
+      guard !Task.isCancelled else { return }
       await warm(modelID)
-      self?.task = nil
+      if self?.generation == generation { self?.task = nil }
     }
+  }
+
+  func cancel() {
+    generation = UUID()
+    task?.cancel()
+    task = nil
   }
 }

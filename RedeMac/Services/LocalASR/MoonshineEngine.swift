@@ -9,17 +9,19 @@ actor MoonshineEngine: LocalASREngine {
 
     func readiness(_ configuration: LocalASRConfiguration) async -> LocalASRReadiness {
         guard Self.supports(configuration.language) else { return .init(state: .unavailable) }
-        guard (try? store.isInstalled(model)) == true else { return .init(state: .needsDownload) }
-        guard let record = try? store.verification(for: model, build: LocalASRBuild.current) else {
-            return .init(state: .notVerified)
+        do {
+            let installation = try store.validatedInstallation(for: model, build: build)
+            guard let record = installation.verification else { return .init(state: .notVerified) }
+            return .init(state: .ready, finalTextTrusted: record.finalTextTrusted)
+        } catch {
+            return .init(state: .needsDownload)
         }
-        return .init(state: .ready, finalTextTrusted: record.finalTextTrusted)
     }
 
     func prepare(_ configuration: LocalASRConfiguration) async throws {
         let stream = try await makeLiveStream(configuration)
         await stream.cancel()
-        try store.markVerified(model, build: LocalASRBuild.current,
+        try store.markVerified(model, build: build,
                                finalTextTrusted: LocalASRQuality.moonshineFinalTextTrusted)
     }
 
@@ -34,6 +36,32 @@ actor MoonshineEngine: LocalASREngine {
         let stream = try await makeLiveStream(.init(language: language, terms: terms))
         return try await LocalASRAudioFile.replay(url, into: stream)
     }
+
+    func makeVerifiedLiveStream(_ configuration: LocalASRConfiguration) async throws -> any LocalASRLiveStream {
+        try openVerifiedStream(configuration)
+    }
+
+    func transcribeVerifiedFile(url: URL, language: String, terms: [String]) async throws -> String {
+        let configuration = LocalASRConfiguration(language: language, terms: terms)
+        let stream: MoonshineStream
+        do {
+            stream = try openVerifiedStream(configuration)
+        } catch LocalASRFailure.notVerified {
+            // A stale receipt can be renewed through the existing bounded offline path.
+            try await LocalASROfflineVerification.verify(engine: self, configuration: configuration)
+            stream = try openVerifiedStream(configuration)
+        }
+        return try await LocalASRAudioFile.replay(url, into: stream)
+    }
+
+    private func openVerifiedStream(_ configuration: LocalASRConfiguration) throws -> MoonshineStream {
+        try Task.checkCancellation()
+        guard Self.supports(configuration.language) else { throw LocalASRFailure.unsupported }
+        let directory = try store.verifiedModelDirectory(for: model, build: build)
+        return try MoonshineStream(modelURL: directory)
+    }
+
+    private var build: String { "\(LocalASRBuild.current)/moonshine-\(LocalASRCatalog.moonshineSDKVersion)" }
 
     private static func supports(_ language: String) -> Bool {
         language.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first == "de"

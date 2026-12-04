@@ -19,7 +19,9 @@ struct MemoryQuickView: View {
               state: appState.isUnifiedMemoryEnabled && appState.isArchiveEnabled ? .ready : .muted,
               label: appState.unifiedMemoryStatusLabel)
           }
-          QuickStatusRow(icon: "envelope", title: "Apple Mail") { mailPill }
+          QuickStatusRow(icon: "envelope", title: "Apple Mail") {
+            RedeStatusPill(appState.mailMemorySummaryPill)
+          }
         }
 
         if appState.improvementSuggestions.count > 0 {
@@ -64,12 +66,5 @@ struct MemoryQuickView: View {
     let count = appState.archiveStore.entries.count
     if count == 0 { return RedeStatusPill(state: .ready, label: "an") }
     return RedeStatusPill(state: .ready, label: count == 1 ? "1 eintrag" : "\(count) einträge")
-  }
-
-  private var mailPill: RedeStatusPill {
-    let connector = appState.appSettings.appleMailConnectorEnabled
-    let history = appState.appSettings.mailThreadMemoryEnabled
-    guard connector || history else { return RedeStatusPill(state: .muted, label: "aus") }
-    return RedeStatusPill(state: .ready, label: history ? "verbunden · verlauf an" : "verbunden")
   }
 }

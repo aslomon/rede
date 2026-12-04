@@ -18,10 +18,25 @@ enum ImprovementDiff {
   /// anchored edited-region extraction is rejected to avoid matching on incidental short fragments.
   static let minimumAnchorLength = 4
 
-  /// Above this input length the per-character `contains` anchor scan in `stablePrefix/Suffix` gets
-  /// quadratic, so on large inputs we run only the cheap verbatim check and skip recovery. Mirrors
-  /// the `PasteContextAXReader.maxValueLength` field cap; here it also guards direct/test callers.
+  /// Bounds recovery to the same input length as the AX field reader. Oversized inputs can still
+  /// be recognized as unchanged by the verbatim check.
   static let maxDiffInputLength = 20_000
+
+  static func observeInBackground(
+    inserted: String, fieldValue: String
+  ) async -> (changed: Bool, finalText: String)? {
+    guard !Task.isCancelled else { return nil }
+    let comparison = Task.detached(priority: .utility) { () -> (changed: Bool, finalText: String)? in
+      guard !Task.isCancelled else { return nil }
+      return observe(inserted: inserted, fieldValue: fieldValue)
+    }
+    return await withTaskCancellationHandler {
+      let result = await comparison.value
+      return Task.isCancelled ? nil : result
+    } onCancel: {
+      comparison.cancel()
+    }
+  }
 
   /// Result: whether our text was changed, and the text that now stands where we inserted it.
   /// `nil` (from `observe`) means "can't locate our insertion" — never recorded.
@@ -38,8 +53,6 @@ enum ImprovementDiff {
       return (changed: false, finalText: insertedTrimmed)
     }
 
-    // Bound the expensive anchored recovery: above the cap the per-character anchor scan is O(n²),
-    // so we stop here (the cheap verbatim check above already ran) rather than stall the main actor.
     guard insertedTrimmed.count <= maxDiffInputLength, fieldValue.count <= maxDiffInputLength else {
       return nil
     }
@@ -58,11 +71,16 @@ enum ImprovementDiff {
   /// True when the inserted text still appears in the field unchanged, allowing for surrounding
   /// edits and whitespace differences (exact substring, then whitespace-normalized substring).
   private static func containsVerbatim(inserted: String, fieldValue: String) -> Bool {
-    if fieldValue.contains(inserted) { return true }
+    if contains(inserted, in: fieldValue) { return true }
     let normalizedField = normalizeWhitespace(fieldValue)
     let normalizedInserted = normalizeWhitespace(inserted)
     guard !normalizedInserted.isEmpty else { return false }
-    return normalizedField.contains(normalizedInserted)
+    return contains(normalizedInserted, in: normalizedField)
+  }
+
+  private static func contains(_ pattern: String, in text: String) -> Bool {
+    let patternCharacters = Array(pattern)
+    return longestAnchorLength(pattern: patternCharacters, in: Array(text)) == patternCharacters.count
   }
 
   // MARK: - Edited-region recovery
@@ -74,14 +92,20 @@ enum ImprovementDiff {
   private static func editedRegion(inserted: String, fieldValue: String) -> String? {
     guard !fieldValue.isEmpty else { return nil }
 
-    let prefix = stablePrefix(of: inserted, in: fieldValue)
-    let suffix = stableSuffix(of: inserted, in: fieldValue)
+    let insertedCharacters = Array(inserted)
+    let fieldCharacters = Array(fieldValue)
+    let prefixLength = longestAnchorLength(pattern: insertedCharacters, in: fieldCharacters)
+    let suffixLength = longestAnchorLength(
+      pattern: Array(insertedCharacters.reversed()), in: Array(fieldCharacters.reversed())
+    )
 
     // Need at least one trustworthy anchor; otherwise we'd be guessing.
-    guard prefix.count >= minimumAnchorLength || suffix.count >= minimumAnchorLength else {
+    guard prefixLength >= minimumAnchorLength || suffixLength >= minimumAnchorLength else {
       return nil
     }
 
+    let prefix = String(insertedCharacters.prefix(prefixLength))
+    let suffix = String(insertedCharacters.suffix(suffixLength))
     guard let region = span(in: fieldValue, between: prefix, and: suffix) else { return nil }
     let edited = region.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !edited.isEmpty, edited != inserted else { return nil }
@@ -92,34 +116,40 @@ enum ImprovementDiff {
     return edited
   }
 
-  /// The longest leading run of the inserted text that still occurs verbatim in the field.
-  private static func stablePrefix(of inserted: String, in fieldValue: String) -> String {
-    var anchor = ""
-    var candidate = ""
-    for character in inserted {
-      candidate.append(character)
-      if fieldValue.contains(candidate) {
-        anchor = candidate
-      } else {
-        break
-      }
+  /// Finds the longest pattern prefix anywhere in the field in one pass using the KMP prefix
+  /// table. Character equality preserves canonical equivalents and whole grapheme boundaries.
+  private static func longestAnchorLength(pattern: [Character], in text: [Character]) -> Int {
+    let prefixTable = matchingPrefixLengths(for: pattern)
+    var matchLength = 0
+    var longest = 0
+    for character in text {
+      matchLength = extendedMatch(
+        character, length: matchLength, pattern: pattern, prefixTable: prefixTable
+      )
+      if matchLength == pattern.count { return matchLength }
+      longest = max(longest, matchLength)
     }
-    return anchor
+    return longest
   }
 
-  /// The longest trailing run of the inserted text that still occurs verbatim in the field.
-  private static func stableSuffix(of inserted: String, in fieldValue: String) -> String {
-    var anchor = ""
-    var candidate = ""
-    for character in inserted.reversed() {
-      candidate = String(character) + candidate
-      if fieldValue.contains(candidate) {
-        anchor = candidate
-      } else {
-        break
-      }
+  private static func matchingPrefixLengths(for pattern: [Character]) -> [Int] {
+    var prefixTable = Array(repeating: 0, count: pattern.count)
+    for index in 1..<pattern.count {
+      prefixTable[index] = extendedMatch(
+        pattern[index], length: prefixTable[index - 1], pattern: pattern, prefixTable: prefixTable
+      )
     }
-    return anchor
+    return prefixTable
+  }
+
+  private static func extendedMatch(
+    _ character: Character, length: Int, pattern: [Character], prefixTable: [Int]
+  ) -> Int {
+    var length = length
+    while length > 0, pattern[length] != character {
+      length = prefixTable[length - 1]
+    }
+    return pattern[length] == character ? length + 1 : length
   }
 
   /// The substring of `fieldValue` that lies between the prefix anchor and the suffix anchor

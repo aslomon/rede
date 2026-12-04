@@ -4,6 +4,15 @@ extension AppState {
   var mailMemoryStore: MailMemoryStore { mailContextServices.store }
   var mailConnector: MailConnector { mailContextServices.connector }
 
+  var mailMemorySummaryPill: MailMemorySettingsModel.Pill {
+    MailMemorySettingsModel(
+      connectorEnabled: appSettings.appleMailConnectorEnabled,
+      automation: mailAutomationState,
+      threadMemoryEnabled: appSettings.mailThreadMemoryEnabled,
+      store: nil
+    ).summaryPill
+  }
+
   func setAppleMailConnectorEnabled(_ enabled: Bool) async {
     appSettings.appleMailConnectorEnabled = enabled
     guard enabled else { mailAutomationState = .notEnabled; return }

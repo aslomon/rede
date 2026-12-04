@@ -98,6 +98,8 @@ struct LocalTranscriptionModel: Identifiable, Hashable {
 enum LocalTranscriptionError: LocalizedError {
   case modelMissing(URL)
   case downloadedModelInvalid(String)
+  case tokenizerUnavailable(URL, repairable: Bool)
+  case tokenizerDownloadInvalid(String)
   case noText
 
   var errorDescription: String? {
@@ -106,6 +108,14 @@ enum LocalTranscriptionError: LocalizedError {
       return "Lokales Modell fehlt: \(url.path)"
     case .downloadedModelInvalid(let modelName):
       return "Das geladene Modell ist unvollständig: \(modelName)"
+    case .tokenizerUnavailable(let folder, let repairable):
+      let issue = "Der lokale Tokenizer für \(LocalTranscriptionModel.displayName(for: folder.lastPathComponent)) fehlt oder ist beschädigt."
+      if repairable {
+        return issue + " Wähle in den Einstellungen „Neu laden“, um ihn zu reparieren."
+      }
+      return issue + " Lege passende tokenizer.json und tokenizer_config.json in \(folder.path) ab oder wähle ein verfügbares Whisper-Modell in den Einstellungen."
+    case .tokenizerDownloadInvalid(let repository):
+      return "Die heruntergeladenen Tokenizer-Dateien für \(repository) konnten nicht verifiziert werden."
     case .noText:
       return "Das lokale Modell hat keinen Text erkannt."
     }
@@ -153,8 +163,8 @@ actor LocalTranscriptionService {
     }
   }
 
-  private var whisperKit: WhisperKit?
-  private var loadedModelName: String?
+  private let pipelines = LocalWhisperPipelineCache<WhisperKit>()
+  private let decodeQueue = LocalWhisperDecodeQueue()
 
   static var isModelInstalled: Bool {
     isModelInstalled(defaultModelName)
@@ -268,72 +278,135 @@ actor LocalTranscriptionService {
   /// Remove an installed Whisper model directory from disk. If that model is currently loaded into
   /// the in-memory pipeline, the pipeline is dropped so the next transcription reloads cleanly.
   /// A no-op on the file system when the model is not present (so "re-download" can delete safely).
-  func deleteModel(_ modelName: String) throws {
-    let normalizedName = Self.normalizedModelName(modelName)
-    let url = Self.modelURL(named: normalizedName)
-    let fileManager = FileManager.default
-    if fileManager.fileExists(atPath: url.path) {
-      try fileManager.removeItem(at: url)
-    }
-    if loadedModelName == normalizedName {
-      whisperKit = nil
-      loadedModelName = nil
+  func deleteModel(_ modelName: String) async throws {
+    let name = Self.normalizedModelName(modelName)
+    let url = Self.modelURL(named: name)
+    try await pipelines.invalidate(name) {
+      if FileManager.default.fileExists(atPath: url.path) {
+        try FileManager.default.removeItem(at: url)
+      }
     }
   }
 
   func downloadAndInstall(
     modelName: String,
+    refreshCoreML: Bool = false,
     progressHandler: @escaping @Sendable (Double) -> Void
   ) async throws -> URL {
-    let normalizedName = Self.normalizedModelName(modelName)
-    let destinationURL = Self.modelURL(named: normalizedName)
-
-    if Self.isUsableModel(at: destinationURL) {
-      progressHandler(1)
-      return destinationURL
+    let name = Self.normalizedModelName(modelName)
+    let id = try await pipelines.beginInstall(name)
+    do {
+      let installed = try await install(
+        name: name, id: id, refreshCoreML: refreshCoreML, progressHandler: progressHandler)
+      await pipelines.endInstall(name, id: id)
+      return installed
+    } catch {
+      await pipelines.endInstall(name, id: id)
+      throw error
     }
+  }
 
-    let fileManager = FileManager.default
-    try fileManager.createDirectory(
-      at: AppSupportPaths.whisperKitModelsDirectoryURL,
-      withIntermediateDirectories: true
-    )
+  private func install(
+    name: String, id: UUID, refreshCoreML: Bool,
+    progressHandler: @escaping @Sendable (Double) -> Void
+  ) async throws -> URL {
+    let destination = Self.modelURL(named: name)
+    let existingCoreML = Self.isUsableModel(at: destination)
+    let config = WhisperTokenizerModelConfig.read(from: destination)
+    let vocabularySize = config?.vocabularySize ?? LocalWhisperTokenizer.vocabularySize(name)
+    let encoderSize = config?.encoderSize
+    let cached = vocabularySize.flatMap {
+      try? LocalWhisperTokenizer.locate(
+        modelFolder: destination, vocabularySize: $0, encoderSize: encoderSize).folder
+    }
+    try await pipelines.checkInstall(name, id: id)
+    if existingCoreML, cached != nil, !refreshCoreML {
+      progressHandler(1)
+      return destination
+    }
 
     let downloadRoot = AppSupportPaths.localModelsDirectoryURL
       .appendingPathComponent("downloads", isDirectory: true)
-      .appendingPathComponent(UUID().uuidString, isDirectory: true)
-    try fileManager.createDirectory(at: downloadRoot, withIntermediateDirectories: true)
-
-    do {
-      let downloadedURL = try await WhisperKit.download(
-        variant: normalizedName,
-        downloadBase: downloadRoot,
-        from: Self.modelRepo
-      ) { progress in
-        let fraction = progress.fractionCompleted
-        progressHandler(fraction.isFinite ? fraction : 0)
+      .appendingPathComponent(id.uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: downloadRoot) }
+    let tokenizer = try await Self.stageTokenizer(
+      modelFolder: destination, downloadRoot: downloadRoot, cached: cached,
+      vocabularySize: vocabularySize, encoderSize: encoderSize)
+    if existingCoreML, cached == nil {
+      try await pipelines.commitInstall(name, id: id) {
+        try Self.replace(staged: tokenizer, destination: destination.appendingPathComponent(
+          LocalWhisperTokenizer.managedFolderName, isDirectory: true))
       }
+    } else {
+      try await installCoreML(
+        name: name, id: id, destination: destination, downloadRoot: downloadRoot,
+        tokenizer: tokenizer, progressHandler: progressHandler)
+    }
+    progressHandler(1)
+    return destination
+  }
 
-      guard Self.isUsableModel(at: downloadedURL) else {
-        throw LocalTranscriptionError.downloadedModelInvalid(normalizedName)
+  private static func stageTokenizer(
+    modelFolder: URL, downloadRoot: URL, cached: URL?, vocabularySize: Int?, encoderSize: Int?
+  ) async throws -> URL {
+    guard let vocabularySize else {
+      throw LocalWhisperTokenizer.unavailable(modelFolder, vocabularySize: nil)
+    }
+    let staging = downloadRoot.appendingPathComponent(
+      LocalWhisperTokenizer.managedFolderName, isDirectory: true)
+    let fileManager = FileManager.default
+    try fileManager.createDirectory(at: staging, withIntermediateDirectories: true)
+    if let cached {
+      for filename in LocalWhisperTokenizer.filenames {
+        try fileManager.copyItem(
+          at: cached.appendingPathComponent(filename), to: staging.appendingPathComponent(filename))
       }
-
-      if fileManager.fileExists(atPath: destinationURL.path) {
-        try fileManager.removeItem(at: destinationURL)
+    } else {
+      try Task.checkCancellation()
+      let repositories = LocalWhisperTokenizer.repositories(
+        modelFolder, vocabularySize: vocabularySize, encoderSize: encoderSize)
+      guard let source = repositories.lazy.compactMap(WhisperTokenizerSource.source(repository:)).first
+      else {
+        throw LocalWhisperTokenizer.unavailable(
+          modelFolder, vocabularySize: vocabularySize, encoderSize: encoderSize)
       }
-      try fileManager.moveItem(at: downloadedURL, to: destinationURL)
-      try? fileManager.removeItem(at: downloadRoot)
+      try await source.download(into: staging)
+    }
+    _ = try LocalWhisperTokenizer.parse(staging, vocabularySize: vocabularySize)
+    return staging
+  }
 
-      if loadedModelName == normalizedName {
-        whisperKit = nil
-        loadedModelName = nil
-      }
+  private func installCoreML(
+    name: String, id: UUID, destination: URL, downloadRoot: URL, tokenizer: URL,
+    progressHandler: @escaping @Sendable (Double) -> Void
+  ) async throws {
+    try await pipelines.checkInstall(name, id: id)
+    let downloaded = try await WhisperKit.download(
+      variant: name, downloadBase: downloadRoot, from: Self.modelRepo
+    ) { progress in
+      let fraction = progress.fractionCompleted
+      progressHandler(fraction.isFinite ? fraction : 0)
+    }
+    try await pipelines.checkInstall(name, id: id)
+    guard Self.isUsableModel(at: downloaded) else {
+      throw LocalTranscriptionError.downloadedModelInvalid(name)
+    }
+    let fileManager = FileManager.default
+    try fileManager.createDirectory(
+      at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Self.replace(staged: tokenizer, destination: downloaded.appendingPathComponent(
+      LocalWhisperTokenizer.managedFolderName, isDirectory: true))
+    try await pipelines.commitInstall(name, id: id) {
+      try Self.replace(staged: downloaded, destination: destination)
+    }
+  }
 
-      progressHandler(1)
-      return destinationURL
-    } catch {
-      try? fileManager.removeItem(at: downloadRoot)
-      throw error
+  private static func replace(staged: URL, destination: URL) throws {
+    let fileManager = FileManager.default
+    if fileManager.fileExists(atPath: destination.path) {
+      _ = try fileManager.replaceItemAt(destination, withItemAt: staged)
+    } else {
+      try fileManager.moveItem(at: staged, to: destination)
     }
   }
 
@@ -346,6 +419,15 @@ actor LocalTranscriptionService {
       return try await transcribeSelected(selection, audioURL: audioURL, language: language,
                                           modelName: modelName, customTerms: customTerms, onFallback: onFallback)
     }
+    return try await decodeQueue.decode {
+      try await self.transcribeWhisper(
+        audioURL: audioURL, language: language, modelName: modelName, customTerms: customTerms)
+    }
+  }
+
+  private func transcribeWhisper(
+    audioURL: URL, language: String, modelName: String, customTerms: [String]
+  ) async throws -> String {
     let resolvedLanguage = language.trimmingCharacters(in: .whitespacesAndNewlines)
     let pipeline = try await pipeline(modelName: modelName)
 
@@ -422,30 +504,26 @@ actor LocalTranscriptionService {
   }
 
   private func pipeline(modelName: String) async throws -> WhisperKit {
-    let resolvedModelName = Self.resolvedModelName(modelName)
-    if let whisperKit, loadedModelName == resolvedModelName {
-      return whisperKit
-    }
+    let name = Self.resolvedModelName(modelName)
+    return try await pipelines.pipeline(named: name) {
+      let url = Self.modelURL(named: name)
+      guard Self.isUsableModel(at: url) else {
+        throw LocalTranscriptionError.modelMissing(url)
+      }
 
-    let url = Self.modelURL(named: resolvedModelName)
-    guard Self.isUsableModel(at: url) else {
-      throw LocalTranscriptionError.modelMissing(url)
+      let startedAt = Date()
+      let loaded = try await OfflineWhisperKit(
+        modelFolder: url.path,
+        verbose: false,
+        prewarm: Self.whisperKitPrewarmEnabled,
+        load: Self.whisperKitLoadEnabled,
+        download: false
+      )
+      localTranscriptionLogger.info(
+        "stage=pipeline_load prewarm=\(Self.whisperKitPrewarmEnabled, privacy: .public) load=\(Self.whisperKitLoadEnabled, privacy: .public) elapsed_ms=\(localTranscriptionMilliseconds(since: startedAt), privacy: .public)"
+      )
+      return loaded
     }
-
-    let startedAt = Date()
-    let loaded = try await WhisperKit(
-      modelFolder: url.path,
-      verbose: false,
-      prewarm: Self.whisperKitPrewarmEnabled,
-      load: Self.whisperKitLoadEnabled,
-      download: false
-    )
-    localTranscriptionLogger.info(
-      "stage=pipeline_load prewarm=\(Self.whisperKitPrewarmEnabled, privacy: .public) load=\(Self.whisperKitLoadEnabled, privacy: .public) elapsed_ms=\(localTranscriptionMilliseconds(since: startedAt), privacy: .public)"
-    )
-    whisperKit = loaded
-    loadedModelName = resolvedModelName
-    return loaded
   }
 
   /// A model counts as truly installed only when its directory carries `config.json` AND all

@@ -45,7 +45,45 @@ enum TranscriptionService {
     case current = "gpt-transcribe"
     case legacy = "whisper-1"
   }
-  private enum CompatibilityError: Error { case fallbackRequired }
+  private enum Hint: String, CaseIterable {
+    case keywords
+    case languages
+  }
+
+  private struct RequestFailure: Error {
+    let status: Int
+    let apiError: TranscriptionOpenAIErrorResponse.APIError?
+
+    var userError: TranscriptionError {
+      .apiError(apiError?.message ?? "Status \(status)")
+    }
+
+    var modelUnavailable: Bool {
+      [400, 403, 404].contains(status) && apiError?.code == "model_not_found"
+    }
+
+    var rejectedHint: Hint? {
+      guard status == 400 else { return nil }
+      let message = apiError?.message?.lowercased() ?? ""
+      let parameter = apiError?.param?.lowercased().replacingOccurrences(of: "[]", with: "")
+      let rejection = "(?:unsupported|unknown|unrecognized) parameter"
+      if let parameter {
+        guard apiError?.code == "unsupported_parameter"
+          || message.range(of: rejection, options: .regularExpression) != nil
+          || message.range(of: #"\bparameter\b.*\b(?:unsupported|not supported)\b"#,
+            options: .regularExpression) != nil else { return nil }
+        return Hint(rawValue: parameter)
+      }
+      return Hint.allCases.first { hint in
+        let name = "\\b\(hint.rawValue)\\b"
+        let patterns = [
+          "\(rejection)[ :`'\"]+\(name)",
+          "parameter[ :`'\"]+\(name).*\\b(?:unsupported|not supported)\\b"
+        ]
+        return patterns.contains { message.range(of: $0, options: .regularExpression) != nil }
+      }
+    }
+  }
   private struct Input {
     let audioURL: URL
     let customTerms: [String]
@@ -119,43 +157,53 @@ enum TranscriptionService {
     input: Input, isRemoteAllowed: @Sendable () -> Bool, transport: Transport
   ) async throws -> String {
     defer { try? FileManager.default.removeItem(at: input.audioURL) }
-    do {
-      return try await send(input: input, model: .current,
-        isRemoteAllowed: isRemoteAllowed, transport: transport)
-    } catch CompatibilityError.fallbackRequired {
-      return try await send(input: input, model: .legacy,
-        isRemoteAllowed: isRemoteAllowed, transport: transport)
+    try checkRemoteAccess(isRemoteAllowed)
+    let audioData = try readUploadAudio(input.audioURL)
+    var model = Model.current
+    var hints = Set<Hint>()
+    if input.customTerms.contains(where: { validKeyword($0) != nil }) { hints.insert(.keywords) }
+    if let language = input.language, !language.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+      hints.insert(.languages)
+    }
+    while true {
+      do {
+        return try await send(input: input, audioData: audioData, model: model, hints: hints,
+          isRemoteAllowed: isRemoteAllowed, transport: transport)
+      } catch let failure as RequestFailure {
+        guard model == .current else { throw failure.userError }
+        if failure.modelUnavailable {
+          model = .legacy
+        } else if let hint = failure.rejectedHint, hints.remove(hint) != nil {
+          continue
+        } else {
+          throw failure.userError
+        }
+      }
     }
   }
 
   private static func send(
-    input: Input, model: Model, isRemoteAllowed: @Sendable () -> Bool, transport: Transport
+    input: Input, audioData: Data, model: Model, hints: Set<Hint>, isRemoteAllowed: @Sendable () -> Bool, transport: Transport
   ) async throws -> String {
-    try Task.checkCancellation()
-    let request = try makeRequest(input: input, model: model, isRemoteAllowed: isRemoteAllowed)
+    let request = try makeRequest(input: input, audioData: audioData, model: model, hints: hints,
+      isRemoteAllowed: isRemoteAllowed)
+    try checkRemoteAccess(isRemoteAllowed)
     let (data, response) = try await transport(request)
     try Task.checkCancellation()
     return try decodedTranscript(data: data, response: response, model: model)
   }
 
   private static func makeRequest(
-    input: Input, model: Model, isRemoteAllowed: @Sendable () -> Bool
+    input: Input, audioData: Data, model: Model, hints: Set<Hint>, isRemoteAllowed: @Sendable () -> Bool
   ) throws -> URLRequest {
-    try Task.checkCancellation()
-    guard isRemoteAllowed() else { throw OpenAIRemotePolicyError.remoteNotAllowed }
-    try Task.checkCancellation()
-    let fileSize = (try? input.audioURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-    guard !exceedsRemoteUploadLimit(byteCount: fileSize) else {
-      throw TranscriptionError.fileTooLarge
-    }
-    let audioData = try Data(contentsOf: input.audioURL, options: [.mappedIfSafe])
+    try checkRemoteAccess(isRemoteAllowed)
     let boundary = UUID().uuidString
     let body = multipartBody(audioData: audioData, boundary: boundary,
-      customTerms: input.customTerms, language: input.language, model: model)
+      customTerms: input.customTerms, language: input.language, model: model, hints: hints)
+    try checkRemoteAccess(isRemoteAllowed)
+    let credential = input.apiKeyProvider()
     try Task.checkCancellation()
-    guard isRemoteAllowed() else { throw OpenAIRemotePolicyError.remoteNotAllowed }
-    try Task.checkCancellation()
-    guard let apiKey = input.apiKeyProvider() else { throw TranscriptionError.notConfigured }
+    guard let apiKey = credential else { throw TranscriptionError.notConfigured }
     var request = URLRequest(url: transcriptionsURL)
     request.httpMethod = "POST"
     request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
@@ -169,8 +217,33 @@ enum TranscriptionService {
     return request
   }
 
+  private static func checkRemoteAccess(_ isRemoteAllowed: @Sendable () -> Bool) throws {
+    try Task.checkCancellation()
+    let allowed = isRemoteAllowed()
+    try Task.checkCancellation()
+    guard allowed else { throw OpenAIRemotePolicyError.remoteNotAllowed }
+  }
+
+  private static func readUploadAudio(_ audioURL: URL) throws -> Data {
+    let values = try audioURL.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+    guard values.isRegularFile == true, let size = values.fileSize, size > 0 else {
+      throw TranscriptionError.noFile
+    }
+    guard !exceedsRemoteUploadLimit(byteCount: size) else { throw TranscriptionError.fileTooLarge }
+    let file = try FileHandle(forReadingFrom: audioURL)
+    defer { try? file.close() }
+    // Bound the read independently of metadata, which can go stale between stat and open.
+    guard let audioData = try file.read(upToCount: remoteUploadByteLimit + 1), !audioData.isEmpty else {
+      throw TranscriptionError.noFile
+    }
+    guard !exceedsRemoteUploadLimit(byteCount: audioData.count) else {
+      throw TranscriptionError.fileTooLarge
+    }
+    return audioData
+  }
+
   private static func multipartBody(
-    audioData: Data, boundary: String, customTerms: [String], language: String?, model: Model
+    audioData: Data, boundary: String, customTerms: [String], language: String?, model: Model, hints: Set<Hint>
   ) -> Data {
     var body = Data()
     body.append("--\(boundary)\r\n")
@@ -181,24 +254,25 @@ enum TranscriptionService {
     appendField("model", value: model.rawValue, boundary: boundary, to: &body)
     appendField("response_format", value: model == .current ? "json" : "text",
       boundary: boundary, to: &body)
-    appendHints(customTerms: customTerms, language: language, model: model,
+    appendHints(customTerms: customTerms, language: language, model: model, hints: hints,
       boundary: boundary, to: &body)
     body.append("--\(boundary)--\r\n")
     return body
   }
 
   private static func appendHints(
-    customTerms: [String], language: String?, model: Model, boundary: String, to body: inout Data
+    customTerms: [String], language: String?, model: Model, hints: Set<Hint>, boundary: String, to body: inout Data
   ) {
-    if model == .current {
+    if model == .current, hints.contains(.keywords) {
       for term in customTerms.compactMap(validKeyword) {
         appendField("keywords[]", value: term, boundary: boundary, to: &body)
       }
-    } else if !customTerms.isEmpty {
+    } else if model == .legacy, !customTerms.isEmpty {
       appendField("prompt", value: "Eigennamen und Begriffe: \(customTerms.joined(separator: ", "))",
         boundary: boundary, to: &body)
     }
-    if let hint = language?.trimmingCharacters(in: .whitespacesAndNewlines), !hint.isEmpty {
+    if model == .legacy || hints.contains(.languages),
+      let hint = language?.trimmingCharacters(in: .whitespacesAndNewlines), !hint.isEmpty {
       appendField(model == .current ? "languages[]" : "language", value: hint,
         boundary: boundary, to: &body)
     }
@@ -230,10 +304,7 @@ enum TranscriptionService {
     }
     guard httpResponse.statusCode == 200 else {
       let error = (try? JSONDecoder().decode(TranscriptionOpenAIErrorResponse.self, from: data))?.error
-      if model == .current, shouldUseLegacy(status: httpResponse.statusCode, error: error) {
-        throw CompatibilityError.fallbackRequired
-      }
-      throw TranscriptionError.apiError(error?.message ?? "Status \(httpResponse.statusCode)")
+      throw RequestFailure(status: httpResponse.statusCode, apiError: error)
     }
     let text: String?
     if model == .current {
@@ -245,27 +316,6 @@ enum TranscriptionService {
       throw TranscriptionError.apiError("Transkription fehlgeschlagen")
     }
     return text.trimmingCharacters(in: .whitespacesAndNewlines)
-  }
-
-  private static func shouldUseLegacy(
-    status: Int, error: TranscriptionOpenAIErrorResponse.APIError?
-  ) -> Bool {
-    if status == 404 { return true }
-    if status == 403 { return error?.code == "model_not_found" }
-    guard status == 400 else { return false }
-    if error?.code == "model_not_found" { return true }
-    let message = error?.message?.lowercased() ?? ""
-    let parameter = error?.param?.lowercased().replacingOccurrences(of: "[]", with: "")
-    let namesModernParameter = ["languages", "keywords"].contains(parameter)
-      || message.range(of: #"\b(?:languages|keywords)(?:\[\])?\b"#,
-        options: .regularExpression) != nil
-    let rejectsParameter = error?.code == "unsupported_parameter"
-      || ["unsupported parameter", "unknown parameter", "unrecognized parameter"].contains {
-        message.contains($0)
-      }
-      || message.range(of: #"\bparameter\b.*\b(?:unsupported|not supported)\b"#,
-        options: .regularExpression) != nil
-    return namesModernParameter && rejectsParameter
   }
 
 }

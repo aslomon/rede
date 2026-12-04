@@ -26,6 +26,7 @@ struct LlamaCppEmbeddingProvider: EmbeddingProvider {
     guard !trimmed.isEmpty else { throw LlamaCppEmbeddingError.emptyInput }
     do {
       let client = try await runtime.embeddingClient(for: modelID)
+      try Task.checkCancellation()
       return try await client.embed(modelID: modelID, text: trimmed)
     } catch let runtimeError as LlamaCppRuntimeService.RuntimeError {
       throw LlamaCppEmbeddingError.modelUnavailable(runtimeError.localizedDescription)

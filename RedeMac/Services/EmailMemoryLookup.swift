@@ -38,7 +38,34 @@ enum EmailMemoryLookup {
     logger.info(
       "stage=context_memory status=\(status, privacy: .public) matches=\(result?.count ?? 0, privacy: .public)"
     )
-    return Task.isCancelled ? [] : (result ?? [])
+    return Task.isCancelled ? [] : (result ?? []).filter(\.isAuthorized)
+  }
+
+  /// Current Nomic vectors take priority. Legacy examples remain searchable with their original
+  /// unprefixed query, within the same bounded lookup and without comparing scores across spaces.
+  static func search(
+    _ query: String, records: [EmailSemanticMemoryRecord], modelID: String,
+    level: SemanticEmailEnrichmentLevel, authorization: MemoryWorkAuthorization,
+    embed: @escaping @Sendable (String) async throws -> [Double]
+  ) async -> [EmailMemoryMatch] {
+    let current = EmailMemoryEmbeddingSpace.currentVersion(for: modelID)
+    let versions: [String?] = current.map { [$0, nil] } ?? [nil]
+    for version in versions {
+      guard authorization.isValid, !Task.isCancelled else { return [] }
+      guard records.contains(where: {
+        $0.embeddingModel == modelID && $0.embeddingVersion == version
+      }) else { continue }
+      let input = EmailMemoryEmbeddingSpace.query(query, version: version)
+      guard !input.isEmpty else { return [] }
+      guard let embedding = try? await embed(input),
+        authorization.isValid, !Task.isCancelled else { return [] }
+      let matches = EmailMemoryRetriever.retrieve(
+        queryEmbedding: embedding, records: records, limit: level.retrievalLimit,
+        minScore: level.minimumScore, embeddingModel: modelID, embeddingVersion: version,
+        authorization: authorization)
+      if !matches.isEmpty { return matches }
+    }
+    return []
   }
 
   static func coldSkipped() { logger.info("stage=context_memory status=cold_skipped") }

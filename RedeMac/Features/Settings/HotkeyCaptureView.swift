@@ -85,7 +85,9 @@ struct HotkeyCaptureView: NSViewRepresentable {
         super.flagsChanged(with: event)
         return
       }
-      mergeModifiers(event.modifierFlags.hotkeyModifiers)
+      mergeModifiers(HotkeyKey.captureModifiers(
+        event.modifierFlags.hotkeyModifiers, flagsChangedKeyCode: event.keyCode
+      ))
       onChange(currentCapture())
     }
 
@@ -100,7 +102,7 @@ struct HotkeyCaptureView: NSViewRepresentable {
         return
       }
       guard !event.isARepeat else { return }
-      mergeModifiers(event.modifierFlags.hotkeyModifiers)
+      mergeModifiers(HotkeyKey.captureModifiers(event.modifierFlags.hotkeyModifiers))
       let binding = HotkeyKeyBinding(
         keyCode: event.keyCode,
         keyLabel: HotkeyKey.label(
@@ -118,7 +120,7 @@ struct HotkeyCaptureView: NSViewRepresentable {
         super.keyUp(with: event)
         return
       }
-      mergeModifiers(event.modifierFlags.hotkeyModifiers)
+      mergeModifiers(HotkeyKey.captureModifiers(event.modifierFlags.hotkeyModifiers))
       pressedKeys.removeValue(forKey: event.keyCode)
       onChange(currentCapture())
     }

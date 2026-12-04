@@ -19,6 +19,7 @@ final class MenuBarStatusController {
         self.button = button
         button.imagePosition = .imageOnly
         button.imageScaling = .scaleProportionallyDown
+        button.setAccessibilityLabel("rede")
         renderCurrentStatus()
     }
 
@@ -65,7 +66,11 @@ final class MenuBarStatusController {
         guard let button else { return }
         button.image = MenuBarStatusIconRenderer.makeImage(for: currentStatus, frame: animationFrame)
         button.image?.isTemplate = true
-        button.toolTip = tooltip(for: currentStatus)
+        let statusText = tooltip(for: currentStatus)
+        if button.toolTip != statusText {
+            button.toolTip = statusText
+            button.setAccessibilityValue(statusText)
+        }
     }
 
     private func tooltip(for status: MenuBarStatus) -> String {

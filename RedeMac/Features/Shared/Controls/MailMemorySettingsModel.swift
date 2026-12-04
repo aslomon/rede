@@ -55,6 +55,14 @@ struct MailMemorySettingsModel: Equatable {
     }
   }
 
+  /// Read-only consent summary. The history flag describes the setting, never an active connection.
+  var summaryPill: Pill {
+    guard threadMemoryEnabled else { return connectorPill }
+    guard connectorEnabled else { return Pill(tone: .warning, label: "Mail aus · verlauf an") }
+    let connector = connectorPill
+    return Pill(tone: connector.tone, label: "\(connector.label) · verlauf an")
+  }
+
   var connectorDetail: String {
     isConnectorPending
       ? MailMemoryCopy.automationPending : MailMemoryCopy.automationDetail(effectiveAutomation)

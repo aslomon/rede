@@ -45,7 +45,7 @@ shortcut follows the global choice like any other dictation; there is no local-o
 | --- | --- | --- | --- |
 | Whisper (WhisperKit / Core ML) | macOS 14+ | Hugging Face (`argmaxinc/whisperkit-coreml`) | 216 MB to 632 MB, by model |
 | Apple Speech | macOS 26+, Apple Silicon | Apple, through macOS (German language assets) | managed by macOS |
-| Moonshine · Deutsch (German Small streaming, v0.1.5) | macOS 14+ | `download.moonshine.ai`, each file checked against a pinned SHA-256 | about 122 MB, MIT license |
+| Moonshine · Deutsch (German Small streaming, Moonshine Voice 0.1.6) | macOS 14+ | `download.moonshine.ai`, each file checked against a pinned SHA-256 | about 122 MB, MIT license |
 
 How the choice behaves:
 

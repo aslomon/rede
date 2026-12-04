@@ -238,6 +238,11 @@ protocol Workflow: AnyObject, Observable {
 extension Workflow {
   var liveTranscript: LiveTranscriptSnapshot? { nil }
   var liveDisplayState: LiveDisplayState? { nil }
+
+  func fail(_ message: String) {
+    reset()
+    phase = .error(message)
+  }
 }
 
 // MARK: - App Settings

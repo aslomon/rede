@@ -165,13 +165,19 @@ struct MailMemorySettingsSection: View {
   // MARK: - Pieces
 
   private func pill(_ pill: MailMemorySettingsModel.Pill) -> some View {
-    RedeStatusPill(state: pill.tone.pillState, label: pill.label)
+    RedeStatusPill(pill)
   }
 
   private func paragraphs(_ lines: [String]) -> some View {
     VStack(alignment: .leading, spacing: 5) {
       ForEach(lines, id: \.self) { Text($0) }
     }
+  }
+}
+
+extension RedeStatusPill {
+  init(_ status: MailMemorySettingsModel.Pill) {
+    self.init(state: status.tone.pillState, label: status.label)
   }
 }
 

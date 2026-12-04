@@ -3,6 +3,22 @@ import Foundation
 struct EmailMemoryMatch: Sendable, Equatable {
   let record: EmailSemanticMemoryRecord
   let score: Double
+  let authorization: MemoryWorkAuthorization?
+
+  init(
+    record: EmailSemanticMemoryRecord, score: Double,
+    authorization: MemoryWorkAuthorization? = nil
+  ) {
+    self.record = record
+    self.score = score
+    self.authorization = authorization
+  }
+
+  var isAuthorized: Bool { authorization?.isValid ?? true }
+
+  static func == (lhs: Self, rhs: Self) -> Bool {
+    lhs.record == rhs.record && lhs.score == rhs.score
+  }
 }
 
 struct EmailSemanticMemoryContext: Sendable, Equatable {
@@ -20,15 +36,21 @@ enum EmailMemoryRetriever {
     records: [EmailSemanticMemoryRecord],
     limit: Int,
     minScore: Double,
-    embeddingModel: String? = nil
+    embeddingModel: String? = nil,
+    embeddingVersion: String? = nil,
+    authorization: MemoryWorkAuthorization? = nil
   ) -> [EmailMemoryMatch] {
-    guard limit > 0 else { return [] }
+    guard limit > 0, !queryEmbedding.isEmpty else { return [] }
     return records
-      .filter { embeddingModel == nil || $0.embeddingModel == embeddingModel }
+      .filter {
+        (embeddingModel == nil || $0.embeddingModel == embeddingModel)
+          && $0.embeddingVersion == embeddingVersion && $0.embedding.count == queryEmbedding.count
+      }
       .map { record in
         EmailMemoryMatch(
           record: record,
-          score: cosineSimilarity(queryEmbedding, record.embedding)
+          score: cosineSimilarity(queryEmbedding, record.embedding),
+          authorization: authorization
         )
       }
       .filter { $0.score >= minScore }

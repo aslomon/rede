@@ -49,6 +49,22 @@ protocol LocalASREngine: Sendable {
     func prepare(_ configuration: LocalASRConfiguration) async throws
     func transcribeFile(url: URL, language: String, terms: [String]) async throws -> String
     func makeLiveStream(_ configuration: LocalASRConfiguration) async throws -> any LocalASRLiveStream
+    func transcribeVerifiedFile(url: URL, language: String, terms: [String]) async throws -> String
+    func makeVerifiedLiveStream(_ configuration: LocalASRConfiguration) async throws -> any LocalASRLiveStream
+}
+
+extension LocalASREngine {
+    func transcribeVerifiedFile(url: URL, language: String, terms: [String]) async throws -> String {
+        try await LocalASROfflineVerification.verify(engine: self, configuration: .init(language: language))
+        try Task.checkCancellation()
+        return try await transcribeFile(url: url, language: language, terms: terms)
+    }
+
+    func makeVerifiedLiveStream(_ configuration: LocalASRConfiguration) async throws -> any LocalASRLiveStream {
+        guard await readiness(configuration).canTranscribe else { throw LocalASRFailure.notVerified }
+        try Task.checkCancellation()
+        return try await makeLiveStream(configuration)
+    }
 }
 
 enum LocalLiveAvailability: Equatable, Sendable {

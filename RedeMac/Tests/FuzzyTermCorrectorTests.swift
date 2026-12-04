@@ -58,6 +58,14 @@ final class FuzzyTermCorrectorTests: XCTestCase {
     XCTAssertEqual(FuzzyTermCorrector.correct("Tat", terms: ["Tag"]), "Tat")
   }
 
+  func testRepeatedTokensKeepExactCasingPunctuationAndAmbiguityPerDictation() {
+    let words = "rinert, RINERT! rinnert RINNERT. Mabel, MABEL."
+    let terms = ["Rinnert", "Kabel", "Nabel"]
+    XCTAssertEqual(FuzzyTermCorrector.correct(words, terms: terms),
+                   "Rinnert, Rinnert! rinnert RINNERT. Mabel, MABEL.")
+    XCTAssertEqual(FuzzyTermCorrector.correct("rinert", terms: ["Pinert"]), "Pinert")
+  }
+
   func testEmptyTermsIsNoOp() {
     XCTAssertEqual(FuzzyTermCorrector.correct("foo bar baz", terms: []), "foo bar baz")
   }

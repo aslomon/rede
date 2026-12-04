@@ -58,6 +58,52 @@ final class ImprovementDiffTests: XCTestCase {
     XCTAssertEqual(result?.finalText, edited)
   }
 
+  func testEditedRegionPreservesExtendedGraphemesAndFieldNormalization() {
+    let inserted = "Café 👩🏽‍💻: Wir treffen uns um 15 Uhr im Büro 🇩🇪."
+    let edited = "Cafe\u{301} 👩🏽‍💻: Wir treffen uns um 16 Uhr im Bu\u{308}ro 🇩🇪."
+    let field = "Absender: Max\n\(edited)\nEnde."
+    let result = ImprovementDiff.observe(inserted: inserted, fieldValue: field)
+    XCTAssertEqual(result?.changed, true)
+    XCTAssertEqual(result.map { Array($0.finalText.utf8) }, Array(edited.utf8))
+  }
+
+  func testRepeatedPrefixUsesFirstOccurrence() {
+    let inserted = "Projektplan: Heute klären wir den Termin und die nächsten Schritte."
+    let edited = "Projektplan: Morgen klären wir den Termin und die nächsten Schritte."
+    let field = "Projektplan: Heute\n\(edited)"
+    // The full stable prefix ends just before the changed word. The first occurrence is above.
+    let result = ImprovementDiff.observe(inserted: inserted, fieldValue: field)
+    XCTAssertEqual(result?.changed, true)
+    XCTAssertEqual(result?.finalText, field)
+  }
+
+  func testEditedRegionWithNoStableSuffixUsesFieldEnd() {
+    let inserted = "Unser gemeinsames Projekt wird diese Woche pünktlich abgeschlossen ⌛"
+    let edited = "Unser gemeinsames Projekt wird diese Woche pünktlich fertig"
+    let field = "Betreff: Termin\n\(edited)"
+    let result = ImprovementDiff.observe(inserted: inserted, fieldValue: field)
+    XCTAssertEqual(result?.changed, true)
+    XCTAssertEqual(result?.finalText, edited)
+  }
+
+  func testBackgroundComparisonRecoversSameEdit() async {
+    let inserted = "Können wir das Meeting auf 15 Uhr verschieben?"
+    let edited = "Können wir das Meeting auf 16 Uhr verschieben?"
+    let result = await ImprovementDiff.observeInBackground(inserted: inserted, fieldValue: edited)
+    XCTAssertEqual(result?.changed, true)
+    XCTAssertEqual(result?.finalText, edited)
+  }
+
+  func testCancelledBackgroundComparisonDoesNotReturnObservation() async {
+    let task = Task {
+      withUnsafeCurrentTask { $0?.cancel() }
+      return await ImprovementDiff.observeInBackground(inserted: "Hallo Welt", fieldValue: "Hallo Welt")
+    }
+
+    let result = await task.value
+    XCTAssertNil(result)
+  }
+
   // MARK: - Not found → nil (don't guess)
 
   func testInsertedNotFoundReturnsNil() {
@@ -102,8 +148,7 @@ final class ImprovementDiffTests: XCTestCase {
   }
 
   func testOversizedEditedFieldSkipsExpensiveRecovery() {
-    // An edited (non-verbatim) insertion inside an oversized field must NOT trigger the O(n²) anchor
-    // scan — above the cap `observe` returns nil instead of recovering the edit.
+    // Above the cap `observe` returns nil instead of recovering a non-verbatim edit.
     let inserted = "Hallo Welt, das ist ein Test."
     let edited = "Hallo Welt, das war ein Test."  // one-word change → would normally be recovered
     let field = String(repeating: "y", count: ImprovementDiff.maxDiffInputLength + 1) + edited

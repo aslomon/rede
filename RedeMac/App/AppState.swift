@@ -16,6 +16,15 @@ enum PopoverPage: Equatable {
 @Observable
 @MainActor
 final class AppState {
+  private struct PendingPasteDelivery {
+    let authorization: PasteAttemptAuthorization
+    let text: String
+    let mode: WorkflowType
+    let backend: TranscriptionBackend
+    let startedAt: ContinuousClock.Instant
+    let stoppedAt: ContinuousClock.Instant?
+  }
+
   private static let pasteRetryInitialAttempts = 22
   private let dictationClipboard = DictationClipboard()
   private let credentialPresence: (KeychainKey) -> Bool
@@ -72,9 +81,8 @@ final class AppState {
   /// scrollable card with a copy action — instead of the text silently sitting only on the clipboard.
   var onCopyOnlyFallback: ((String) -> Void)?
   var onVariantChoice: ((PendingRewriteVariants) -> Void)?
-  /// The dictated text of the current paste attempt, kept so `markCopyOnly` can surface it in the
-  /// fallback pill even from the deep retry path (which doesn't carry the text).
-  private var currentPasteText: String?
+  @ObservationIgnored private var currentPasteAttemptID: UUID?
+  @ObservationIgnored private var recordingStopRequestedAt: ContinuousClock.Instant?
   private var pendingVariantChoice: PendingRewriteVariants?
 
   /// Backs the `modelle` hub window (installed models, downloads).
@@ -88,14 +96,11 @@ final class AppState {
   private var activeModeID: ModeConfig.ID?
   private var activePasteTarget: PasteTarget?
   private var lastPopoverPasteTarget: PasteTarget?
-  /// Selection snapshot taken when the popover opens — BEFORE rede activates and steals focus.
-  /// Reused for `.manual` starts so reply/edit context isn't read from rede's own window.
-  private var pendingPopoverSelection: SelectionContext?
-  /// Automatic field-context snapshot taken next to `pendingPopoverSelection`, before the popover
-  /// activates rede. In-memory only; it is consumed by the next manual rewrite run.
-  private var pendingPopoverAutomaticContext: AutomaticRewriteContext?
+  /// Opt-in context captured before the popover takes focus and validated against the target field.
+  private var pendingPopoverContext: SelectionContextService.PopoverSnapshot?
   private var menuBarStatusResetTask: Task<Void, Never>?
   private var workflowCleanupTask: Task<Void, Never>?
+  @ObservationIgnored private let workflowProcessingWatchdog = WorkflowProcessingWatchdog()
   /// Entprellter (debounced) Settings-Write. Jeder `saveSettings()`-Aufruf bricht den vorigen Task
   /// ab und plant einen neuen, der ~0.4s wartet, bevor er Encode + Disk-Write OFF-Main ausführt.
   /// So fasst schnelles Tippen (z.B. im System-Prompt) viele Mutationen zu EINEM Write zusammen.
@@ -104,15 +109,16 @@ final class AppState {
   // Persisted settings
   var appSettings: AppSettings {
     didSet {
+      if oldValue.archiveEnabled, oldValue.improvementDetectionEnabled, !isImprovementDetectionEnabled {
+        cancelPendingImprovementReread()
+      }
+      revokeChangedMemorySettings(previous: oldValue)
       remoteGate.update(secureLocalEnabled: appSettings.secureLocalModeEnabled)
       synchronizeMailFlags()
       saveSettings()
-      if oldValue.selectedLocalTranscriptionModelName
-        != appSettings.selectedLocalTranscriptionModelName
-      {
-        // Preload an explicitly changed Whisper model only while its processing path is active.
-        prepareLocalModel(resolvedLocalModelName)
-      } else {
+      if oldValue.selectedLocalTranscriptionModelName != appSettings.selectedLocalTranscriptionModelName
+        || oldValue.selectedLocalASR != appSettings.selectedLocalASR
+        || oldValue.secureLocalModeEnabled != appSettings.secureLocalModeEnabled {
         prewarmLocalTranscriptionIfNeeded()
       }
       // Re-warm the local rewrite server when the selected llama.cpp model changes, so a freshly
@@ -154,6 +160,7 @@ final class AppState {
   let memoryStore = MemoryStore()
   let emailSemanticMemoryStore = EmailSemanticMemoryStore()
   private let emailMemoryWarmup = EmailMemoryWarmup()
+  @ObservationIgnored private var emailMemoryRuntimeReset: Task<Void, Never>?
   private let prewarmEnginesEnabled: Bool
   let localASRManager: LocalASRManager
   @ObservationIgnored private let localModelDownloader: LocalModelDownloader
@@ -191,7 +198,7 @@ final class AppState {
   /// Something can transcribe: an OpenAI key, an installed Whisper model, or a ready local engine
   /// (Apple Speech / Moonshine) — the same engine-aware readiness the wizard gate and recap use.
   var isConfigured: Bool {
-    KeychainService.isConfigured || !LocalTranscriptionService.installedModels().isEmpty
+    hasOpenAIKey || !LocalTranscriptionService.installedModels().isEmpty
       || localTranscriptionReady
   }
   var shouldShowOnboarding: Bool {
@@ -199,7 +206,12 @@ final class AppState {
   }
 
   /// Whether an OpenAI API key is stored — gates the online transcription/rewrite paths.
-  var hasOpenAIKey: Bool { hasValue(for: .openAIAPIKey) }
+  private(set) var hasOpenAIKey: Bool
+
+  func refreshCredentialPresence() {
+    let present = credentialPresence(.openAIAPIKey)
+    if present != hasOpenAIKey { hasOpenAIKey = present }
+  }
 
   /// At least one local Whisper model is on disk (speech → text is possible offline).
   var hasAnyTranscriptionEngine: Bool { !LocalTranscriptionService.installedModels().isEmpty }
@@ -237,14 +249,18 @@ final class AppState {
     self.localASRManager = localASRManager ?? .shared
     self.localModelDownloader = localModelDownloader
     self.credentialPresence = credentialPresence
+    self.hasOpenAIKey = credentialPresence(.openAIAPIKey)
     self.settingsFileURL = settingsFileURL ?? Self.settingsURL
     let resolvedModelManager = localModelManager ?? LocalModelManager()
     // An existing installation is one whose settings came from storage. Injected settings carry the
     // decode marker; for the on-disk path any readable container counts, even one without an `app`
     // block. A fresh AppSettings() is the only case that starts on the recommended model.
+    let needsStoredSettings = appSettings == nil || transcriptionSettings == nil
+      || textImprovementSettings == nil || dampfAblassenSettings == nil || emojiTextSettings == nil
+    let stored = needsStoredSettings ? Self.loadContainer(from: self.settingsFileURL) : nil
     let isExistingInstallation =
-      appSettings.map(\.wasDecodedFromStorage) ?? (Self.loadContainer() != nil)
-    var loadedSettings = appSettings ?? Self.loadAppSettings()
+      appSettings.map(\.wasDecodedFromStorage) ?? (stored != nil)
+    var loadedSettings = appSettings ?? stored?.app ?? AppSettings()
     // Validate only the active local path. Online preserves inactive local choices verbatim.
     if loadedSettings.secureLocalModeEnabled {
       loadedSettings.selectedLocalLLM = LocalLLMSelectionValidator.validated(
@@ -256,13 +272,17 @@ final class AppState {
     mailContextServices.flags.update(connector: loadedSettings.appleMailConnectorEnabled,
       memory: loadedSettings.mailThreadMemoryEnabled, references: loadedSettings.mailReferenceFetchEnabled)
     mailAutomationState = loadedSettings.appleMailConnectorEnabled ? .unknown : .notEnabled
-    self.transcriptionSettings = transcriptionSettings ?? Self.loadTranscriptionSettings()
-    self.textImprovementSettings = textImprovementSettings ?? Self.loadTextImprovementSettings()
-    self.dampfAblassenSettings = dampfAblassenSettings ?? Self.loadDampfAblassenSettings()
-    self.emojiTextSettings = emojiTextSettings ?? Self.loadEmojiTextSettings()
+    self.transcriptionSettings = transcriptionSettings ?? stored?.transcription ?? TranscriptionSettings()
+    self.textImprovementSettings = textImprovementSettings ?? stored?.textImprovement ?? TextImprovementSettings()
+    self.dampfAblassenSettings = dampfAblassenSettings ?? stored?.dampfAblassen ?? DampfAblassenSettings()
+    self.emojiTextSettings = emojiTextSettings ?? stored?.emojiText ?? EmojiTextSettings()
     self.localModelManager = resolvedModelManager
     self.memoryCoordinator = MemoryCoordinator(
       memory: memoryStore, archive: archiveStore)
+    archiveStore.onDeletion = { [weak self] in
+      self?.memoryCoordinator.revokeWork()
+      self?.revokeSemanticEmailWork()
+    }
     migrateToModeConfigsIfNeeded(isExistingInstallation: isExistingInstallation)
     refreshDefaultPromptsIfNeeded()
     refreshAccessibilityPermission()
@@ -307,6 +327,7 @@ final class AppState {
     ) { [weak self] _ in
       Task { @MainActor in
         self?.refreshAccessibilityPermission()
+        self?.refreshCredentialPresence()
         // Age-prune the PII logs on activation so retention fires in a long-lived menu-bar process,
         // not only on append/load (R4-DR-retention-timer).
         self?.contextLogStore.pruneExpired()
@@ -351,15 +372,26 @@ final class AppState {
   /// App-launch catch-up (hash-gated, skips when the archive is unchanged) plus the daily
   /// decay/prune pass. Only runs while Memory is enabled; otherwise it is a no-op.
   private func runMemoryLaunchMaintenanceIfNeeded() {
-    guard appSettings.memoryContextEnabled else { return }
+    guard appSettings.archiveEnabled, appSettings.memoryContextEnabled else { return }
     memoryCoordinator.runDailyPassIfNeeded()
-    Task { await memoryCoordinator.catchUpIfNeeded() }
+    let authorization = memoryStore.authorization
+    let archiveAuthorization = archiveStore.authorization
+    Task {
+      guard authorization.isValid, archiveAuthorization.isValid else { return }
+      await memoryCoordinator.catchUpIfNeeded()
+    }
   }
 
   /// User-facing "Jetzt analysieren": full recompute of the candidate index over the archive.
   /// Recurring domain terms can auto-promote into the visible vocabulary.
   func recomputeMemory() {
-    Task { await memoryCoordinator.recomputeMemory() }
+    guard appSettings.archiveEnabled, appSettings.memoryContextEnabled else { return }
+    let authorization = memoryStore.authorization
+    let archiveAuthorization = archiveStore.authorization
+    Task {
+      guard authorization.isValid, archiveAuthorization.isValid else { return }
+      await memoryCoordinator.recomputeMemory()
+    }
   }
 
   /// Confirmed learned terms + the user's manual terms, ranked and capped, for the Whisper hint.
@@ -522,6 +554,38 @@ final class AppState {
 
   // MARK: - Archive / Memory toggles + deletion (privacy)
 
+  private func revokeChangedMemorySettings(previous: AppSettings) {
+    if previous.archiveEnabled != appSettings.archiveEnabled
+      || previous.memoryContextEnabled != appSettings.memoryContextEnabled {
+      memoryCoordinator.revokeWork()
+    }
+
+    guard previous.archiveEnabled, previous.semanticEmailMemoryEnabled else { return }
+    let modeLostAccess = previous.modes.values.contains { mode in
+      mode.rewrite.useSemanticEmailMemory
+        && appSettings.modes[mode.id]?.rewrite.useSemanticEmailMemory != true
+    }
+    if !appSettings.archiveEnabled || !appSettings.semanticEmailMemoryEnabled
+      || previous.selectedEmbeddingModelName != appSettings.selectedEmbeddingModelName
+      || modeLostAccess {
+      revokeSemanticEmailWork()
+    }
+  }
+
+  private func revokeSemanticEmailWork() {
+    emailSemanticMemoryStore.revokeWork()
+    stopSemanticEmailRuntime()
+  }
+
+  private func stopSemanticEmailRuntime() {
+    emailMemoryWarmup.cancel()
+    let previous = emailMemoryRuntimeReset
+    emailMemoryRuntimeReset = Task {
+      await previous?.value
+      await LlamaCppRuntimeService.shared.stopEmbedding()
+    }
+  }
+
   var isArchiveEnabled: Bool {
     get { appSettings.archiveEnabled }
     set { appSettings.archiveEnabled = newValue }
@@ -568,10 +632,12 @@ final class AppState {
     guard !localModelManager.isLlamaCppEmbeddingInstalled(model.id),
       !localModelManager.isDownloadingLlamaCpp(model.id)
     else { return }
+    let authorization = emailSemanticMemoryStore.authorization
     Task { [weak self] in
-      guard let self else { return }
+      guard let self, authorization.isValid else { return }
       await self.localModelManager.refresh()
-      guard !self.localModelManager.isLlamaCppEmbeddingInstalled(model.id),
+      guard authorization.isValid,
+        !self.localModelManager.isLlamaCppEmbeddingInstalled(model.id),
         !self.localModelManager.isDownloadingLlamaCpp(model.id)
       else {
         return
@@ -612,8 +678,15 @@ final class AppState {
   }
 
   func clearArchive() { archiveStore.clear() }
-  func clearMemory() { memoryStore.clear() }
-  func clearEmailSemanticMemory() { emailSemanticMemoryStore.clear() }
+  func clearMemory() {
+    memoryStore.clear(ignoringArchiveEntries: archiveStore.entries.map(\.id))
+    memoryCoordinator.resetRecompute()
+  }
+
+  func clearEmailSemanticMemory() {
+    emailSemanticMemoryStore.clear()
+    stopSemanticEmailRuntime()
+  }
 
   var recentDictations: [RecentDictation] {
     RecentDictationsBuffer.displayed(
@@ -1311,6 +1384,7 @@ final class AppState {
     else {
       return false
     }
+    recordingStopRequestedAt = .now
     activeWorkflow.stop()
     return true
   }
@@ -1318,7 +1392,9 @@ final class AppState {
   @discardableResult
   func startMode(_ modeID: ModeConfig.ID, source: WorkflowLaunchSource = .manual) -> Bool {
     guard !rejectStartIfWorkflowIsBusy() else { return false }
+    let startRequestedAt = Date()
 
+    if !appSettings.secureLocalModeEnabled { refreshCredentialPresence() }
     guard let config = modeConfig(for: modeID), isWorkflowAvailable(config) else {
       if source == .manual {
         page = .settings
@@ -1326,7 +1402,8 @@ final class AppState {
       return false
     }
 
-    activeWorkflow?.stop()
+    workflowProcessingWatchdog.cancel()
+    activeWorkflow?.reset()
     menuBarStatusResetTask?.cancel()
     workflowCleanupTask?.cancel()
     // Fresh run: drop any stale model-fallback note before a new rewrite can set one (B6).
@@ -1334,13 +1411,17 @@ final class AppState {
     activeLaunchSource = source
     activeModeID = config.id
     contextRunGeneration = UUID()
+    currentPasteAttemptID = nil
+    recordingStopRequestedAt = nil
+    lastRunWasCopyOnly = false
     lastContextCoverage = nil
     lastMailCoverage = nil
     startEmailMemoryWarmup(for: config)
     lastRoutingNote = nil
     activePasteTarget = capturePasteTarget(for: source)
-    let selection = captureSelectionContext(for: config, source: source)
-    let genericContext = captureAutomaticContext(for: config, source: source)
+    let popoverContext = source == .manual ? takePopoverContext(for: config) : nil
+    let selection = captureSelectionContext(for: config, source: source, popover: popoverContext)
+    let genericContext = captureAutomaticContext(for: config, source: source, popover: popoverContext)
     let category = PasteContextCategory.categorize(bundleID: activePasteTarget?.bundleIdentifier,
       role: activePasteTarget?.elementRole, windowTitle: activePasteTarget?.windowTitle)
     let automaticContext = mailContextServices.context(initial: genericContext, destination: .init(
@@ -1374,7 +1455,7 @@ final class AppState {
         localModelName: selectedLocalModelName,
         remote: remote
       )
-      configureWorkflowHandlers(workflow)
+      configureWorkflowHandlers(workflow, backend: transcriptionBackend)
       activeWorkflow = workflow
       workflow.start()
 
@@ -1404,7 +1485,7 @@ final class AppState {
         routing: routingPlan,
         localContextLimit: localContextLimitProvider(for: config)
       )
-      configureWorkflowHandlers(workflow)
+      configureWorkflowHandlers(workflow, backend: transcriptionBackend)
       workflow.onRoutingNote = { [weak self] note in self?.lastRoutingNote = note }
       workflow.onVariants = { [weak self] variants in
         self?.handleWorkflowVariants(variants)
@@ -1436,7 +1517,7 @@ final class AppState {
         routing: routingPlan,
         localContextLimit: localContextLimitProvider(for: config)
       )
-      configureWorkflowHandlers(workflow)
+      configureWorkflowHandlers(workflow, backend: transcriptionBackend)
       workflow.onRoutingNote = { [weak self] note in self?.lastRoutingNote = note }
       workflow.onVariants = { [weak self] variants in
         self?.handleWorkflowVariants(variants)
@@ -1466,7 +1547,7 @@ final class AppState {
         emailMemoryLoader: emailMemoryLoader(for: config),
         localContextLimit: localContextLimitProvider(for: config)
       )
-      configureWorkflowHandlers(workflow)
+      configureWorkflowHandlers(workflow, backend: transcriptionBackend)
       workflow.onRoutingNote = { [weak self] note in self?.lastRoutingNote = note }
       workflow.onVariants = { [weak self] variants in
         self?.handleWorkflowVariants(variants)
@@ -1475,6 +1556,10 @@ final class AppState {
       workflow.start()
     }
 
+    if activeWorkflow?.isRecording == true {
+      WorkflowLatencyDiagnostics.logStage(
+        .recordingStart, mode: config.slot, backend: transcriptionBackend, startedAt: startRequestedAt)
+    }
     page = source.presentsWorkflowPage ? .workflow : .main
     return true
   }
@@ -1523,54 +1608,24 @@ final class AppState {
     }
   }
 
-  /// Captures the user's text selection for reply/edit modes, only when that mode opts in.
-  /// For `.manual` (popover) starts the live frontmost app is rede itself, so we use the
-  /// snapshot taken in `prepareForPopoverPresentation` before activation. Hotkey starts prefer the
-  /// captured target PID too, because some apps/focus states can race the system-wide AX focus.
-  private func captureSelectionContext(for config: ModeConfig, source: WorkflowLaunchSource)
-    -> SelectionContext?
-  {
-    // Only the E-Mail mode exposes the reply-context control today.
-    guard config.slot == .textImprover else { return nil }
-    guard config.rewrite.replyContextMode != .off else { return nil }
-    switch source {
-    case .manual:
-      if let target = activePasteTarget {
-        return SelectionContextService.capture(
-          pid: target.processIdentifier,
-          appBundleID: target.bundleIdentifier
-        ) ?? pendingPopoverSelection
-      }
-      return pendingPopoverSelection
-    case .hotkeyBackground:
-      if let target = activePasteTarget {
-        return SelectionContextService.capture(
-          pid: target.processIdentifier,
-          appBundleID: target.bundleIdentifier
-        ) ?? SelectionContextService.capture()
-      }
-      return SelectionContextService.capture()
-    }
+  /// Manual starts use the validated pre-activation context. A hotkey reads only the captured app.
+  private func captureSelectionContext(
+    for config: ModeConfig, source: WorkflowLaunchSource,
+    popover: SelectionContextService.PopoverSnapshot?
+  ) -> SelectionContext? {
+    guard config.slot == .textImprover, config.rewrite.replyContextMode != .off,
+      let target = activePasteTarget, !target.isSecureField else { return nil }
+    if source == .manual { return popover?.selection }
+    return SelectionContextService.capture(pid: target.processIdentifier, appBundleID: target.bundleIdentifier)
   }
 
-  /// Captures the current field text as opt-in rewrite context without requiring a selection.
-  /// Manual starts reuse the pre-popover snapshot; background hotkeys capture live because the
-  /// target app remains frontmost.
-  private func captureAutomaticContext(for config: ModeConfig, source: WorkflowLaunchSource)
-    -> AutomaticRewriteContext?
-  {
-    guard config.kind.rewritesText else { return nil }
-    guard config.rewrite.useAutomaticFieldContext else { return nil }
-    guard let target = activePasteTarget else { return nil }
-    if source == .manual {
-      return SelectionContextService.captureAutomaticFieldContext(
-        pid: target.processIdentifier,
-        appBundleID: target.bundleIdentifier,
-        appName: target.appName,
-        windowTitle: target.windowTitle,
-        isSecureField: target.isSecureField
-      ) ?? pendingPopoverAutomaticContext
-    }
+  private func captureAutomaticContext(
+    for config: ModeConfig, source: WorkflowLaunchSource,
+    popover: SelectionContextService.PopoverSnapshot?
+  ) -> AutomaticRewriteContext? {
+    guard config.kind.rewritesText, config.rewrite.useAutomaticFieldContext,
+      let target = activePasteTarget, !target.isSecureField else { return nil }
+    if source == .manual { return popover?.automaticContext }
     return SelectionContextService.captureAutomaticFieldContext(
       pid: target.processIdentifier,
       appBundleID: target.bundleIdentifier,
@@ -1578,12 +1633,6 @@ final class AppState {
       windowTitle: target.windowTitle,
       isSecureField: target.isSecureField
     )
-      ?? SelectionContextService.captureAutomaticFieldContext(
-        appBundleID: target.bundleIdentifier,
-        appName: target.appName,
-        windowTitle: target.windowTitle,
-        isSecureField: target.isSecureField
-      )
   }
 
   private func logRewriteContextCapture(
@@ -1612,6 +1661,9 @@ final class AppState {
 
   func resetCurrentWorkflow() {
     contextRunGeneration = UUID()
+    currentPasteAttemptID = nil
+    recordingStopRequestedAt = nil
+    workflowProcessingWatchdog.cancel()
     mailContextServices.flags.cancelRun()
     activeWorkflow?.reset()
     activeWorkflow = nil
@@ -1673,7 +1725,8 @@ final class AppState {
   }
 
   private func performLocalModelDownload(
-    named modelName: String, selectOnSuccess: Bool, enableSecureOnSuccess: Bool
+    named modelName: String, selectOnSuccess: Bool, enableSecureOnSuccess: Bool,
+    refreshCoreML: Bool = false
   ) {
     guard !isDownloadingLocalModel else { return }
 
@@ -1684,7 +1737,7 @@ final class AppState {
 
     Task {
       do {
-        let installedURL = try await localModelDownloader(normalizedName) { [weak self] progress in
+        let updateProgress: @Sendable (Double) -> Void = { [weak self] progress in
           Task { @MainActor [weak self] in
             guard let self else { return }
             let clampedProgress = min(max(progress, 0), 1)
@@ -1693,6 +1746,13 @@ final class AppState {
           }
         }
 
+        let installedURL: URL
+        if refreshCoreML {
+          installedURL = try await LocalTranscriptionService.shared.downloadAndInstall(
+            modelName: normalizedName, refreshCoreML: true, progressHandler: updateProgress)
+        } else {
+          installedURL = try await localModelDownloader(normalizedName, updateProgress)
+        }
         if selectOnSuccess {
           appSettings.selectedLocalTranscriptionModelName = installedURL.lastPathComponent
         }
@@ -1735,21 +1795,13 @@ final class AppState {
     }
   }
 
-  /// Re-download a Whisper model: remove the on-disk copy, then fetch a fresh one. Keeps it the
-  /// active selection when it already was, so "Neu laden" never silently switches the active model.
+  /// Repair a missing tokenizer in place or re-download the model when the tokenizer is usable.
+  /// Preserve the active selection.
   func reinstallLocalTranscriptionModel(_ modelName: String) {
-    guard !isDownloadingLocalModel else { return }
-    let normalizedName = LocalTranscriptionService.normalizedModelName(modelName)
-    let wasSelected = selectedLocalModelName == normalizedName
-    Task {
-      do {
-        try await LocalTranscriptionService.shared.deleteModel(normalizedName)
-      } catch {
-        localModelDownloadErrorText = error.localizedDescription
-        return
-      }
-      installLocalModel(named: normalizedName, selectOnSuccess: wasSelected)
-    }
+    let name = LocalTranscriptionService.normalizedModelName(modelName)
+    performLocalModelDownload(
+      named: name, selectOnSuccess: selectedLocalModelName == name, enableSecureOnSuccess: false,
+      refreshCoreML: true)
   }
 
   func copyToClipboard(_ text: String) {
@@ -1759,21 +1811,31 @@ final class AppState {
   // MARK: - Auto-Paste
 
   /// Copies the text, restores focus when needed, then simulates Cmd+V.
-  /// The final text remains on the clipboard after every insertion attempt for manual reuse.
-  private func pasteAtCursor(_ text: String, target: PasteTarget? = nil) {
+  /// The final text stays available for manual reuse, even if a later copy supersedes our clipboard.
+  private func pasteAtCursor(
+    _ text: String, target: PasteTarget?, workflow: any Workflow, backend: TranscriptionBackend
+  ) {
+    let startedAt = ContinuousClock.now
     // Fresh run: assume a real paste until a no-paste path proves otherwise.
     lastRunWasCopyOnly = false
-    currentPasteText = text
     // A new paste/dictation starts: cancel any pending improvement re-read so they never pile up.
     cancelPendingImprovementReread()
     // Stage the improvement candidate (opt-in). Armed only on the success path (`performPaste`).
     pendingImprovementSnapshot = makeImprovementSnapshot(text: text, target: target)
-    writeSensitiveTextToPasteboard(text)
+    let authorization = PasteAttemptAuthorization(
+      workflowID: ObjectIdentifier(workflow), generation: contextRunGeneration,
+      clipboardChangeCount: dictationClipboard.copy(text))
+    let delivery = PendingPasteDelivery(
+      authorization: authorization, text: text,
+      mode: workflow.type, backend: backend,
+      startedAt: startedAt, stoppedAt: recordingStopRequestedAt)
+    currentPasteAttemptID = authorization.id
 
     if isPopoverShown {
       NotificationCenter.default.post(name: .dismissPopover, object: nil)
     }
 
+    guard isCurrentPaste(delivery) else { return }
     let trusted = AccessibilityPermissionService.isTrusted(promptIfNeeded: true)
     accessibilityPermissionGranted = trusted
     guard trusted else {
@@ -1781,14 +1843,15 @@ final class AppState {
       // clipboard and surface it in the fallback pill so the dictation is never lost, plus guide the
       // user to fix the permission (the common ad-hoc-signing / stale-grant case).
       lastRunErrorMessage =
-        "Text liegt in der Zwischenablage — mit ⌘V einfügen. Das Bedienungshilfen-Recht fehlt: in Systemeinstellungen → Bedienungshilfen erneut erlauben."
-      markCopyOnly()
+        "Text manuell kopieren und mit ⌘V einfügen. Das Bedienungshilfen-Recht fehlt: in Systemeinstellungen → Bedienungshilfen erneut erlauben."
+      markCopyOnly(delivery)
       return
     }
 
     attemptPasteTrusted(
       target: target,
-      attemptsRemaining: Self.pasteRetryInitialAttempts
+      attemptsRemaining: Self.pasteRetryInitialAttempts,
+      delivery: delivery
     )
   }
 
@@ -1799,15 +1862,8 @@ final class AppState {
   func prepareForPopoverPresentation() {
     refreshAccessibilityPermission()
     lastPopoverPasteTarget = captureCurrentFrontmostApp()
-    // Snapshot the selection now, while the user's app is still frontmost (showPopover activates
-    // rede right after this). Only when any E-Mail mode wants reply/edit context.
-    pendingPopoverSelection =
-      orderedModeConfigs.contains {
-        $0.slot == .textImprover && $0.rewrite.replyContextMode != .off
-      }
-      ? SelectionContextService.capture()
-      : nil
-    pendingPopoverAutomaticContext = capturePopoverAutomaticContext()
+    pendingPopoverContext?.automaticContext?.cancelPendingCapture()
+    pendingPopoverContext = capturePopoverContext()
     // Opening the menu must never replace navigation with the active recording.
     if page == .workflow { page = .main }
   }
@@ -1831,7 +1887,9 @@ final class AppState {
   }
 
   func hasValue(for key: KeychainKey) -> Bool {
-    credentialPresence(key)
+    switch key {
+    case .openAIAPIKey: return hasOpenAIKey
+    }
   }
 
   // MARK: - Settings Persistence
@@ -1887,34 +1945,15 @@ final class AppState {
     try? SecureFileWriter.write(data, to: url)
   }
 
-  private static func loadAppSettings() -> AppSettings {
-    loadContainer()?.app ?? AppSettings()
-  }
-
-  private static func loadTranscriptionSettings() -> TranscriptionSettings {
-    loadContainer()?.transcription ?? TranscriptionSettings()
-  }
-
-  private static func loadTextImprovementSettings() -> TextImprovementSettings {
-    loadContainer()?.textImprovement ?? TextImprovementSettings()
-  }
-
-  private static func loadDampfAblassenSettings() -> DampfAblassenSettings {
-    loadContainer()?.dampfAblassen ?? DampfAblassenSettings()
-  }
-
-  private static func loadEmojiTextSettings() -> EmojiTextSettings {
-    loadContainer()?.emojiText ?? EmojiTextSettings()
-  }
-
-  private static func loadContainer() -> SettingsContainer? {
-    guard let data = try? Data(contentsOf: settingsURL) else { return nil }
+  private static func loadContainer(from url: URL) -> SettingsContainer? {
+    guard let data = try? Data(contentsOf: url) else { return nil }
     return try? JSONDecoder().decode(SettingsContainer.self, from: data)
   }
 
   func refreshAccessibilityPermission() {
     let trusted = AccessibilityPermissionService.currentStatus()
     accessibilityPermissionGranted = trusted
+    if trusted { hotkeyService.refreshRegistration() }
     // Remember that the grant was ever real, so we can later detect a stale grant
     // (toggle still on in System Settings but AXIsProcessTrusted() == false after a rebuild).
     if trusted, !appSettings.hadAccessibilityGrant {
@@ -2049,23 +2088,17 @@ final class AppState {
     }
   }
 
-  private func handleWorkflowOutput(_ text: String) {
-    let latencyContext = activeWorkflowLatencyContext()
-    let handoffStartedAt = Date()
-    pasteAtCursor(text, target: activePasteTarget)
-    WorkflowLatencyDiagnostics.logStage(
-      .pasteCopyHandoff,
-      mode: latencyContext.mode,
-      backend: latencyContext.backend,
-      startedAt: handoffStartedAt
-    )
+  private func handleWorkflowOutput(
+    _ text: String, workflow: any Workflow, backend: TranscriptionBackend
+  ) {
+    pasteAtCursor(text, target: activePasteTarget, workflow: workflow, backend: backend)
     if activeLaunchSource == .hotkeyBackground {
       page = .main
     }
     scheduleWorkflowCleanup(after: 1.05)
   }
 
-  private func configureWorkflowHandlers<T: Workflow>(_ workflow: T) {
+  private func configureWorkflowHandlers<T: Workflow>(_ workflow: T, backend: TranscriptionBackend) {
     let generation = contextRunGeneration
     if let reporting = workflow as? any WorkflowContextReporting {
       reporting.onContextCoverage = { [weak self] coverage in
@@ -2078,18 +2111,24 @@ final class AppState {
         mailAutomationState = coverage.automation
       }
     }
-    workflow.onOutput = { [weak self] text in
-      self?.handleWorkflowOutput(text)
+    workflow.onOutput = { [weak self, weak workflow] text in
+      guard let self, let workflow, isCurrentWorkflow(workflow, generation: generation) else { return }
+      handleWorkflowOutput(text, workflow: workflow, backend: backend)
     }
     workflow.onPhaseChange = { [weak self, weak workflow] phase in
-      guard let self, let workflow else { return }
-      self.handleWorkflowPhaseChange(phase, workflow: workflow)
+      guard let self, let workflow, isCurrentWorkflow(workflow, generation: generation) else { return }
+      handleWorkflowPhaseChange(phase, workflow: workflow)
     }
     // Archive disabled == zero DISK I/O. The RAM session buffer is deliberate and documented.
-    workflow.onRun = { [weak self] record in
-      self?.recordCompletedRun(record)
+    workflow.onRun = { [weak self, weak workflow] record in
+      guard let self, let workflow, isCurrentWorkflow(workflow, generation: generation) else { return }
+      recordCompletedRun(record)
     }
     wireRewriteFallbackNote(workflow)
+  }
+
+  private func isCurrentWorkflow(_ workflow: any Workflow, generation: UUID) -> Bool {
+    contextRunGeneration == generation && activeWorkflow === workflow
   }
 
   /// Surfaces the model-fallback note for the rewrite workflows only (transcription never rewrites).
@@ -2153,32 +2192,31 @@ final class AppState {
   }
 
   private func ingestEmailSemanticMemoryIfNeeded(_ record: ArchiveRunRecord) {
-    guard appSettings.archiveEnabled else { return }
-    guard appSettings.semanticEmailMemoryEnabled else { return }
-    guard record.mode.isRewriteCapable else { return }
+    guard appSettings.archiveEnabled, appSettings.semanticEmailMemoryEnabled,
+      record.mode.isRewriteCapable else { return }
+    let modelID = selectedEmbeddingModelName
+    guard !modelID.isEmpty else { return }
     let modeID = record.modeID ?? activeModeID ?? record.mode.rawValue
     let target = activePasteTarget
-    let modelID = appSettings.selectedEmbeddingModelName
-      .trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !modelID.isEmpty else { return }
+    let authorization = emailSemanticMemoryStore.authorization
+    let reset = emailMemoryRuntimeReset
+    let version = EmailMemoryEmbeddingSpace.currentVersion(for: modelID)
 
     Task { [weak self] in
-      let provider = LlamaCppEmbeddingProvider(modelID: modelID)
-      guard let embedding = try? await provider.embed(record.finalText) else { return }
-      let memoryRecord = EmailSemanticMemoryRecord(
-        date: record.date,
-        modeID: modeID,
-        appBundleID: target?.bundleIdentifier,
-        appName: target?.appName,
-        windowTitle: target?.windowTitle,
-        rawTranscript: record.rawTranscript,
-        finalText: record.finalText,
-        embedding: embedding,
-        embeddingModel: modelID
-      )
-      await MainActor.run {
-        self?.emailSemanticMemoryStore.append(memoryRecord)
+      let embedding = await authorization.perform { () -> [Double] in
+        await reset?.value
+        guard !Task.isCancelled, authorization.isValid else { return [] }
+        let provider = LlamaCppEmbeddingProvider(modelID: modelID)
+        let input = EmailMemoryEmbeddingSpace.document(record.finalText, version: version)
+        return (try? await provider.embed(input)) ?? []
       }
+      guard let self, let embedding, !embedding.isEmpty, authorization.isValid else { return }
+      let memoryRecord = EmailSemanticMemoryRecord(
+        date: record.date, modeID: modeID, appBundleID: target?.bundleIdentifier,
+        appName: target?.appName, windowTitle: target?.windowTitle,
+        rawTranscript: record.rawTranscript, finalText: record.finalText,
+        embedding: embedding, embeddingModel: modelID, embeddingVersion: version)
+      emailSemanticMemoryStore.append(memoryRecord, authorizedBy: authorization)
     }
   }
 
@@ -2198,6 +2236,7 @@ final class AppState {
 
   func chooseVariant(_ variantID: RewriteVariant.ID) {
     guard
+      let workflow = activeWorkflow,
       let pending = pendingVariantChoice,
       let variant = pending.variants.first(where: { $0.id == variantID })
     else {
@@ -2213,7 +2252,7 @@ final class AppState {
       date: pending.date
     )
     recordCompletedRun(record)
-    handleWorkflowOutput(variant.text)
+    handleWorkflowOutput(variant.text, workflow: workflow, backend: pending.backend)
   }
 
   func copyVariant(_ variantID: RewriteVariant.ID) {
@@ -2234,12 +2273,6 @@ final class AppState {
     )
     pendingVariantChoice = nil
     scheduleWorkflowCleanup(after: 0.2)
-  }
-
-  private func activeWorkflowLatencyContext() -> (mode: WorkflowType, backend: TranscriptionBackend)
-  {
-    let mode = activeWorkflow?.type ?? .transcription
-    return (mode, resolvedTranscriptionBackend(for: modeConfig(for: mode)))
   }
 
   func dismissVariantChoice() {
@@ -2263,44 +2296,38 @@ final class AppState {
     guard emailMemoryLoader(for: config) != nil else { return }
     let modelID = selectedEmbeddingModelName
     emailMemoryWarmup.start(modelID: modelID,
-      isInstalled: localModelManager.isLlamaCppEmbeddingInstalled(modelID))
+      isInstalled: localModelManager.isLlamaCppEmbeddingInstalled(modelID),
+      after: emailMemoryRuntimeReset)
   }
 
   private func emailMemoryLoader(for config: ModeConfig) -> EmailMemoryMatchLoader? {
-    guard appSettings.archiveEnabled else { return nil }
-    guard appSettings.semanticEmailMemoryEnabled else { return nil }
-    guard config.kind.rewritesText else { return nil }
-    guard config.rewrite.useSemanticEmailMemory else { return nil }
-    let modelID = appSettings.selectedEmbeddingModelName
-      .trimmingCharacters(in: .whitespacesAndNewlines)
+    guard appSettings.archiveEnabled, appSettings.semanticEmailMemoryEnabled,
+      config.kind.rewritesText, config.rewrite.useSemanticEmailMemory,
+      !(activePasteTarget?.isSecureField ?? false) else { return nil }
+    let modelID = selectedEmbeddingModelName
     guard !modelID.isEmpty else { return nil }
     let level = config.rewrite.semanticEmailEnrichmentLevel
     let store = emailSemanticMemoryStore
+    let authorization = store.authorization
     let category = PasteContextCategory.categorize(bundleID: activePasteTarget?.bundleIdentifier,
       role: activePasteTarget?.elementRole, windowTitle: activePasteTarget?.windowTitle)
     let destination = MemoryRoute.destination(slot: config.slot, category: category)
     let modes = appSettings.modes
 
     return { queryText in
-      guard !Task.isCancelled else { return [] }
-      guard let client = await LlamaCppRuntimeService.shared.cachedEmbeddingClient(for: modelID) else {
-        EmailMemoryLookup.coldSkipped()
-        return []
-      }
-      guard EmailMemoryLookupPermit.shared.acquire() else { return [] }
-      defer { EmailMemoryLookupPermit.shared.release() }
-      guard !Task.isCancelled,
-        let queryEmbedding = try? await client.embed(modelID: modelID, text: queryText),
-        !Task.isCancelled else { return [] }
-      let stored = await MainActor.run { store.records }
-      let records = MemoryRoute.writingExamples(stored, destination: destination, modeConfigs: modes)
-      return EmailMemoryRetriever.retrieve(
-        queryEmbedding: queryEmbedding,
-        records: records,
-        limit: level.retrievalLimit,
-        minScore: level.minimumScore,
-        embeddingModel: modelID
-      )
+      await authorization.perform { () -> [EmailMemoryMatch] in
+        guard let client = await LlamaCppRuntimeService.shared.cachedEmbeddingClient(for: modelID) else {
+          EmailMemoryLookup.coldSkipped()
+          return []
+        }
+        guard !Task.isCancelled, EmailMemoryLookupPermit.shared.acquire() else { return [] }
+        defer { EmailMemoryLookupPermit.shared.release() }
+        let stored = await store.records
+        let records = MemoryRoute.writingExamples(stored, destination: destination, modeConfigs: modes)
+        return await EmailMemoryLookup.search(
+          queryText, records: records, modelID: modelID, level: level, authorization: authorization
+        ) { try await client.embed(modelID: modelID, text: $0) }
+      } ?? []
     }
   }
 
@@ -2327,12 +2354,11 @@ final class AppState {
   private func handleWorkflowPhaseChange(_ phase: WorkflowPhase, workflow: any Workflow) {
     mailContextServices.flags.setPhase(active: phase.isActive, idle: phase == .idle)
     menuBarStatusResetTask?.cancel()
+    updateWorkflowProcessingWatchdog(phase, workflow: workflow)
 
     switch phase {
     case .idle:
-      if activeWorkflow == nil {
-        menuBarStatus = .idle
-      }
+      menuBarStatus = .idle
 
     case .running:
       if workflow.isRecording { lastRunErrorMessage = nil }  // clear stale error at run start
@@ -2369,6 +2395,20 @@ final class AppState {
     }
   }
 
+  private func updateWorkflowProcessingWatchdog(_ phase: WorkflowPhase, workflow: any Workflow) {
+    guard case .running = phase, !workflow.isRecording else {
+      workflowProcessingWatchdog.cancel()
+      return
+    }
+
+    let generation = contextRunGeneration
+    workflowProcessingWatchdog.start { [weak self, weak workflow] in
+      guard let self, let workflow, isCurrentWorkflow(workflow, generation: generation),
+        case .running = workflow.phase, !workflow.isRecording else { return }
+      workflow.fail(WorkflowProcessingWatchdog.timeoutMessage)
+    }
+  }
+
   /// Plays an optional audio cue, but only when the user opted into sound feedback.
   private func playEarcon(_ event: EarconPlayer.Event) {
     guard appSettings.soundFeedbackEnabled else { return }
@@ -2383,7 +2423,7 @@ final class AppState {
 
     workflowCleanupTask = Task { @MainActor [weak self] in
       try? await Task.sleep(for: .seconds(delay))
-      guard let self, let activeWorkflow = self.activeWorkflow else { return }
+      guard !Task.isCancelled, let self, let activeWorkflow = self.activeWorkflow else { return }
       guard ObjectIdentifier(activeWorkflow) == workflowID else { return }
 
       activeWorkflow.reset()
@@ -2400,7 +2440,7 @@ final class AppState {
   private func scheduleMenuBarStatusReset(after delay: TimeInterval) {
     menuBarStatusResetTask = Task { @MainActor [weak self] in
       try? await Task.sleep(for: .seconds(delay))
-      guard let self else { return }
+      guard !Task.isCancelled, let self else { return }
       if self.activeWorkflow == nil || !(self.activeWorkflow?.phase.isActive ?? false) {
         self.menuBarStatus = .idle
       }
@@ -2416,53 +2456,57 @@ final class AppState {
     }
   }
 
-  private func capturePopoverAutomaticContext() -> AutomaticRewriteContext? {
-    guard
-      orderedModeConfigs.contains(where: {
-        ($0.slot == .textImprover || $0.slot == .dampfAblassen)
-          && $0.rewrite.useAutomaticFieldContext
-      }),
-      let target = lastPopoverPasteTarget
-    else { return nil }
-
-    return SelectionContextService.captureAutomaticFieldContext(
-      pid: target.processIdentifier,
-      appBundleID: target.bundleIdentifier,
-      appName: target.appName,
-      windowTitle: target.windowTitle,
-      isSecureField: target.isSecureField
+  private func capturePopoverContext() -> SelectionContextService.PopoverSnapshot? {
+    guard let target = lastPopoverPasteTarget, !target.isSecureField else { return nil }
+    let modes = orderedModeConfigs.filter(\.isEnabled)
+    let includeSelection = modes.contains {
+      $0.slot == .textImprover && $0.rewrite.replyContextMode != .off
+    }
+    let includeAutomaticContext = modes.contains {
+      $0.kind.rewritesText && $0.rewrite.useAutomaticFieldContext
+    }
+    return SelectionContextService.capturePopoverSnapshot(
+      pid: target.processIdentifier, appBundleID: target.bundleIdentifier, appName: target.appName,
+      windowTitle: target.windowTitle, includeSelection: includeSelection,
+      includeAutomaticContext: includeAutomaticContext
     )
+  }
+
+  private func takePopoverContext(for config: ModeConfig) -> SelectionContextService.PopoverSnapshot? {
+    let context = pendingPopoverContext
+    pendingPopoverContext = nil
+    let usesSelection = config.slot == .textImprover && config.rewrite.replyContextMode != .off
+    let usesAutomaticContext = config.kind.rewritesText && config.rewrite.useAutomaticFieldContext
+    if !usesAutomaticContext { context?.automaticContext?.cancelPendingCapture() }
+    guard let context, let target = activePasteTarget, !target.application.isTerminated, !target.isSecureField,
+      (usesSelection && context.selection != nil)
+        || (usesAutomaticContext && context.automaticContext != nil),
+      context.isValid(for: target.processIdentifier) else {
+      if usesAutomaticContext { context?.automaticContext?.cancelPendingCapture() }
+      return nil
+    }
+    return context
   }
 
   private func attemptPasteTrusted(
     target: PasteTarget?,
-    attemptsRemaining: Int
+    attemptsRemaining: Int,
+    delivery: PendingPasteDelivery
   ) {
+    guard isCurrentPaste(delivery) else { return }
     let frontmostPid = NSWorkspace.shared.frontmostApplication?.processIdentifier
-
-    if let target {
-      if frontmostPid == target.processIdentifier {
-        performPaste()
-        return
-      }
-
-      // `.activateIgnoringOtherApps` is required: a background .accessory app's plain activate() is
-      // unreliable on recent macOS, so the target never comes frontmost in time and the run silently
-      // degrades to copy-only even with Accessibility granted.
-      target.application.activate(options: [.activateIgnoringOtherApps])
-    } else {
-      // No paste target (e.g. nothing focusable was frontmost): the text is on the clipboard but
-      // we can't paste it. Tell the user instead of silently claiming success.
-      markCopyOnly()
+    if let target, frontmostPid == target.processIdentifier {
+      performPaste(delivery)
       return
     }
 
-    guard attemptsRemaining > 0 else {
-      // Focus race lost — the target never came frontmost in time. The text is still on the
-      // clipboard; surface the "kopiert — ⌘V" hint so the user knows it wasn't lost.
-      markCopyOnly()
+    guard let target, attemptsRemaining > 0, pasteAuthorization(for: delivery) == .authorized else {
+      markCopyOnly(delivery)
       return
     }
+
+    // A background .accessory app's plain activate() is unreliable on recent macOS.
+    target.application.activate(options: [.activateIgnoringOtherApps])
 
     let delay: TimeInterval
     switch attemptsRemaining {
@@ -2477,25 +2521,54 @@ final class AppState {
     DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
       self?.attemptPasteTrusted(
         target: target,
-        attemptsRemaining: attemptsRemaining - 1
+        attemptsRemaining: attemptsRemaining - 1,
+        delivery: delivery
       )
     }
   }
 
   /// No insertion was possible; show the final text and manual paste guidance.
-  private func markCopyOnly() {
+  private func markCopyOnly(_ delivery: PendingPasteDelivery) {
+    let authorization = pasteAuthorization(for: delivery)
+    guard authorization != .obsolete else { return }
+    currentPasteAttemptID = nil
+    pendingImprovementSnapshot = nil
     lastRunWasCopyOnly = true
-    // Surface the dictated text in the expanding fallback pill so it's never silently stuck on the
-    // clipboard — the user can read it, copy it, and paste it wherever they want.
-    if let text = currentPasteText, !text.isEmpty {
-      onCopyOnlyFallback?(text)
+    logPasteDelivery(authorization == .authorized ? .clipboardAvailable : .manualCopy, for: delivery)
+    if !delivery.text.isEmpty {
+      onCopyOnlyFallback?(delivery.text)
     }
   }
 
-  private func performPaste() {
-    dictationClipboard.paste()
+  private func performPaste(_ delivery: PendingPasteDelivery) {
+    guard isCurrentPaste(delivery) else { return }
+    guard dictationClipboard.paste(ifUnchanged: delivery.authorization.clipboardChangeCount) else {
+      markCopyOnly(delivery)
+      return
+    }
+    currentPasteAttemptID = nil
+    logPasteDelivery(.pasteSent, for: delivery)
     // Opt-in only; clipboard contents remain available independently of correction learning.
     scheduleImprovementReread()
+  }
+
+  private func isCurrentPaste(_ delivery: PendingPasteDelivery) -> Bool {
+    delivery.authorization.isCurrent(
+      workflowID: activeWorkflow.map { ObjectIdentifier($0) }, generation: contextRunGeneration,
+      attemptID: currentPasteAttemptID)
+  }
+
+  private func pasteAuthorization(for delivery: PendingPasteDelivery) -> PasteAttemptAuthorization.State {
+    delivery.authorization.validate(
+      workflowID: activeWorkflow.map { ObjectIdentifier($0) }, generation: contextRunGeneration,
+      attemptID: currentPasteAttemptID, clipboardChangeCount: dictationClipboard.changeCount)
+  }
+
+  private func logPasteDelivery(_ outcome: WorkflowLatencyDiagnostics.PasteOutcome,
+                                for delivery: PendingPasteDelivery) {
+    WorkflowLatencyDiagnostics.logPasteDelivery(
+      outcome, mode: delivery.mode, backend: delivery.backend, startedAt: delivery.startedAt,
+      stopRequestedAt: delivery.stoppedAt)
   }
 
   // MARK: - Improvement detection (MEM-2) — deferred AX re-read
@@ -2531,12 +2604,14 @@ final class AppState {
   /// follow-up — it never blocks or alters the paste). Cancelled by the next paste/dictation.
   private func scheduleImprovementReread() {
     guard let snapshot = pendingImprovementSnapshot else { return }
+    let generation = contextRunGeneration
     pendingImprovementSnapshot = nil
     improvementRereadTask?.cancel()
     improvementRereadTask = Task { @MainActor [weak self] in
       try? await Task.sleep(for: .seconds(10))
       guard !Task.isCancelled, let self else { return }
-      self.performImprovementReread(snapshot)
+      await self.performImprovementReread(snapshot, generation: generation)
+      guard !Task.isCancelled else { return }
       self.improvementRereadTask = nil
     }
   }
@@ -2544,8 +2619,8 @@ final class AppState {
   /// Re-reads the target field's current value via AX and records an observation when our inserted
   /// text is locatable (verbatim or clearly edited in place). Fully guarded: the app must still be
   /// alive and the focused element must still be a text field — any nil/failure silently skips.
-  private func performImprovementReread(_ snapshot: ImprovementSnapshot) {
-    guard isImprovementDetectionEnabled else { return }
+  private func performImprovementReread(_ snapshot: ImprovementSnapshot, generation: UUID) async {
+    guard isImprovementDetectionEnabled, generation == contextRunGeneration else { return }
     // Re-verify the PID still belongs to the SAME app we pasted into. A PID is recycled by the OS
     // once a process exits, so over the ~10s defer window the target could have quit and an unrelated
     // app inherited its pid — re-reading then would log a false correction from a foreign field.
@@ -2558,8 +2633,9 @@ final class AppState {
     guard let fieldValue = PasteContextAXReader.readFocusedValue(pid: snapshot.processIdentifier)
     else { return }
     guard
-      let result = ImprovementDiff.observe(
-        inserted: snapshot.insertedText, fieldValue: fieldValue)
+      let result = await ImprovementDiff.observeInBackground(
+        inserted: snapshot.insertedText, fieldValue: fieldValue),
+      !Task.isCancelled, isImprovementDetectionEnabled, generation == contextRunGeneration
     else { return }
 
     let observation = ImprovementObservation(

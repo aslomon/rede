@@ -75,7 +75,9 @@ extension LlamaCppServerClient {
     request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.timeoutInterval = 15
+    try RewriteRequestAuthorization.check()
     let (data, response) = try await session.data(for: request)
+    try RewriteRequestAuthorization.check()
     guard let http = response as? HTTPURLResponse, http.statusCode == 200,
       data.count <= 4 * 1_024 * 1_024
     else { throw LLMError.localModelUnavailable("Der lokale Modellkontext ist nicht verfügbar.") }

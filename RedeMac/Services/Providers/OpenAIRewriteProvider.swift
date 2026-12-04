@@ -153,8 +153,9 @@ struct OpenAIRewriteProvider: RewriteProvider {
     request.timeoutInterval = RewriteModelRegistry.requestTimeout(for: attempt.effort)
     request.httpBody = body
     let startedAt = Date()
+    try RewriteRequestAuthorization.check()
     let (data, response) = try await transport(request)
-    try Task.checkCancellation()
+    try RewriteRequestAuthorization.check()
     return try Self.decodeContent(data: data, response: response, attempt: attempt,
       elapsedMilliseconds: Int((Date().timeIntervalSince(startedAt) * 1000).rounded()))
   }

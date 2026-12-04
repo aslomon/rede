@@ -18,7 +18,8 @@ import XCTest
 
 @MainActor final class TestLiveSocket: LiveSocketTransport {
     var connections = 0, closes = 0
-    var completes = true, createdFirst = true
+    var completes = true, createdFirst = true, acknowledgesSessionUpdate = true
+    var sessionUpdates = 0, audioAppends = 0
     var rejectFirstCommit = false, injectUnrelatedEmpty = false
     var rejectsAllCommits = false
     var commitAttempts = 0
@@ -35,8 +36,11 @@ import XCTest
     func send(_ event: Data) async throws {
         let object = try JSONSerialization.jsonObject(with: event) as? [String: Any]
         switch object?["type"] as? String {
-        case "session.update": emit(["type": "session.updated"])
+        case "session.update":
+            sessionUpdates += 1
+            if acknowledgesSessionUpdate { emit(["type": "session.updated"]) }
         case "input_audio_buffer.append":
+            audioAppends += 1
             if (rejectFirstCommit && commitAttempts == 0) || rejectsAllCommits { return }
             emit(["type": "conversation.item.input_audio_transcription.delta", "item_id": "a", "delta": "Partial"])
         case "input_audio_buffer.commit":

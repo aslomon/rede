@@ -19,6 +19,7 @@ final class EmailSemanticMemoryStore {
   nonisolated static let retentionDays = 30
 
   private(set) var snapshot: EmailSemanticMemorySnapshot
+  @ObservationIgnored private(set) var authorization = MemoryWorkAuthorization()
 
   private let fileURL: URL
   private let encoder: JSONEncoder
@@ -38,10 +39,14 @@ final class EmailSemanticMemoryStore {
   }
 
   var records: [EmailSemanticMemoryRecord] {
-    snapshot.records
+    let cutoff = Self.retentionCutoff()
+    return snapshot.records.filter { $0.date >= cutoff }
   }
 
-  func append(_ record: EmailSemanticMemoryRecord) {
+  func append(
+    _ record: EmailSemanticMemoryRecord, authorizedBy authorization: MemoryWorkAuthorization? = nil
+  ) {
+    guard authorization == nil || authorization === self.authorization else { return }
     guard !record.finalText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
       return
     }
@@ -52,20 +57,29 @@ final class EmailSemanticMemoryStore {
     persist()
   }
 
+  func revokeWork() {
+    authorization.revoke()
+    authorization = MemoryWorkAuthorization()
+  }
+
   func clear() {
+    revokeWork()
     snapshot = EmailSemanticMemorySnapshot()
     try? FileManager.default.removeItem(at: fileURL)
   }
 
   private func prune(now: Date = Date()) {
-    let cutoff = Calendar.current.date(byAdding: .day, value: -Self.retentionDays, to: now)
-    if let cutoff {
-      snapshot.records.removeAll { $0.date < cutoff }
-    }
+    let cutoff = Self.retentionCutoff(now: now)
+    snapshot.records.removeAll { $0.date < cutoff }
     snapshot.records.sort { $0.date > $1.date }
     if snapshot.records.count > Self.maxEntries {
       snapshot.records = Array(snapshot.records.prefix(Self.maxEntries))
     }
+  }
+
+  private static func retentionCutoff(now: Date = Date()) -> Date {
+    Calendar.current.date(byAdding: .day, value: -retentionDays, to: now)
+      ?? now.addingTimeInterval(-TimeInterval(retentionDays) * 86_400)
   }
 
   private static func loadSnapshot(

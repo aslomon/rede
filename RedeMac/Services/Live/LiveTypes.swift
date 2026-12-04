@@ -34,6 +34,7 @@ struct LiveConfiguration: Equatable, Sendable {
     var keywords: [String] = []
     var delay: Delay = .low
     var connectionTimeout: Duration = .seconds(8)
+    var stopHandshakeGrace: Duration = .milliseconds(250)
     var finalizationTimeout: Duration = .seconds(5)
 }
 

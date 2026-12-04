@@ -38,7 +38,6 @@ struct ModelsHubView: View {
         if path == .local {
           thisMacCard
           if let error = manager.lastError { errorBanner(error) }
-          footerHint
         }
       }
       // Top inset clears the floating traffic lights (full-size-content title bar).
@@ -123,15 +122,5 @@ struct ModelsHubView: View {
       .padding(10)
       .frame(maxWidth: .infinity, alignment: .leading)
       .tintBanner(.red, cornerRadius: 8)
-  }
-
-  private var footerHint: some View {
-    Text(
-      "modelle werden einmalig von Hugging Face geladen und laufen danach lokal über llama.cpp. "
-        + "beim laden ist das internet nötig, dein text wird dabei nicht übertragen."
-    )
-    .font(.system(size: 10.5))
-    .foregroundStyle(.secondary)
-    .fixedSize(horizontal: false, vertical: true)
   }
 }

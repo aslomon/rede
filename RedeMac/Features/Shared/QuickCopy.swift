@@ -59,9 +59,8 @@ struct ArchiveQuickCopyButton: View {
   }
 }
 
-/// The ONE sentence for „the text is only on the clipboard“ — shared by the popover result, the
-/// floating copy card and the VoiceOver announcements so the three never drift apart.
+/// Shared manual delivery guidance for the popover, floating card and VoiceOver.
 enum CopyOnlyCopy {
-  static let phrase = "liegt in der zwischenablage"
-  static let pasteHint = "mit ⌘V einfügen"
+  static let phrase = "bereit zum kopieren"
+  static let pasteHint = "kopieren und mit ⌘V einfügen"
 }

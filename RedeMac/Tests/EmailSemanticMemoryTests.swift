@@ -6,13 +6,13 @@ import XCTest
 final class EmailSemanticMemoryStoreTests: XCTestCase {
   private var tempDir: URL!
 
-  override func setUpWithError() throws {
+  override func setUp() async throws {
     tempDir = FileManager.default.temporaryDirectory
       .appendingPathComponent("notabene-email-memory-\(UUID().uuidString)", isDirectory: true)
     try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
   }
 
-  override func tearDownWithError() throws {
+  override func tearDown() async throws {
     if let tempDir { try? FileManager.default.removeItem(at: tempDir) }
   }
 

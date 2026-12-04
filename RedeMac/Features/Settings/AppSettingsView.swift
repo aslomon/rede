@@ -41,7 +41,7 @@ struct AppSettingsView: View {
       LicensesSection()
         .settingsGroupBackground()
 
-      CleanupSection()
+      CleanupSection(appState: appState)
         .settingsGroupBackground()
     }
     .padding(16)

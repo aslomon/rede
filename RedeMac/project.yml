@@ -27,10 +27,13 @@ packages:
     exactVersion: 0.18.0
   Moonshine:
     url: https://github.com/moonshine-ai/moonshine-swift.git
-    exactVersion: 0.1.5
+    exactVersion: 0.1.6
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
     exactVersion: 2.9.3
+  SwiftTransformers:
+    url: https://github.com/huggingface/swift-transformers.git
+    exactVersion: 1.1.9
 
 targets:
   RedeMac:
@@ -67,6 +70,10 @@ targets:
       - sdk: Accelerate.framework
       - package: Sparkle
         product: Sparkle
+      - package: SwiftTransformers
+        product: Hub
+      - package: SwiftTransformers
+        product: Tokenizers
     entitlements:
       path: Resources/RedeMac.entitlements
       properties:

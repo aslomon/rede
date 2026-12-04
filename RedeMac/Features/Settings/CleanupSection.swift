@@ -4,6 +4,7 @@ import SwiftUI
 /// "Sauber Entfernen": prepares this Mac for deleting rede — removes the login item and,
 /// optionally, local data. Self-contained confirm flow so the System tab stays small.
 struct CleanupSection: View {
+  let appState: AppState
   @State private var launchAtLoginService = LaunchAtLoginService()
   @State private var showCleanupOptions = false
   @State private var deleteLocalDataOnCleanup = true
@@ -89,7 +90,7 @@ struct CleanupSection: View {
       ? RedeCleanupService.cleanupUserData()
       : RedeCleanupService.removeLaunchAtLoginRegistration()
 
-    KeychainService.invalidateCache()
+    appState.refreshCredentialPresence()
     launchAtLoginService.refresh()
 
     if report.failedItems.isEmpty {

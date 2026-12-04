@@ -22,6 +22,7 @@ struct LocalASRModelDescriptor: Identifiable, Sendable {
 }
 
 enum LocalASRCatalog {
+    static let moonshineSDKVersion = "0.1.6"
     static let appleSpeech = LocalASRModelDescriptor(
         selection: .appleSpeech, displayName: "Apple Speech", kind: .osManaged,
         minimumMacOS: 26, languages: [], license: "Apple system framework",
@@ -31,8 +32,8 @@ enum LocalASRCatalog {
     static let moonshineGermanSmall = LocalASRModelDescriptor(
         selection: .moonshineGermanSmall, displayName: "Moonshine German Small Streaming", kind: .downloaded,
         minimumMacOS: 14, languages: ["de"], license: "MIT",
-        attribution: "Moonshine AI, Moonshine Voice 0.1.5; German Small Streaming",
-        sourceURL: URL(string: "https://github.com/moonshine-ai/moonshine/releases/tag/v0.1.5")!,
+        attribution: "Moonshine AI, Moonshine Voice \(moonshineSDKVersion); German Small Streaming (2026-08-24)",
+        sourceURL: URL(string: "https://github.com/moonshine-ai/moonshine/releases/tag/v\(moonshineSDKVersion)")!,
         files: moonshineFiles)
 
     static let models = [appleSpeech, moonshineGermanSmall]

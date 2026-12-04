@@ -8,11 +8,14 @@ import AppKit
 enum ArchiveClipboard {
   static let concealedType = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
 
-  static func copyConcealed(_ text: String, pasteboard: NSPasteboard = .general) {
-    guard !text.isEmpty else { return }
-    pasteboard.clearContents()
-    pasteboard.declareTypes([.string, concealedType], owner: nil)
-    pasteboard.setString(text, forType: .string)
-    pasteboard.setString("", forType: concealedType)
+  @discardableResult
+  static func copyConcealed(_ text: String, pasteboard: NSPasteboard = .general) -> Int? {
+    guard !text.isEmpty else { return nil }
+    let item = NSPasteboardItem()
+    guard item.setString(text, forType: .string),
+      item.setString("", forType: concealedType) else { return nil }
+    let changeCount = pasteboard.clearContents()
+    guard pasteboard.writeObjects([item]), pasteboard.changeCount == changeCount else { return nil }
+    return changeCount
   }
 }

@@ -52,3 +52,6 @@ jobs:
 
       - name: Build
         run: ./build.sh --debug
+
+      - name: Run macOS unit tests
+        run: ./test.sh
