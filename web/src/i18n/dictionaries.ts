@@ -150,8 +150,8 @@ const de = {
       "für macOS 14+ · .zip · lokal signiert, nicht notarisiert · updates über Sparkle",
     cta: "rede laden",
     secondary: "quellcode auf github",
-    release: "neu in rede 1.3.0",
-    note: "version 1.3.0 (build 8) für macOS. open source unter MIT-lizenz. fragt macOS beim ersten start nach, wähle unter datenschutz & sicherheit „trotzdem öffnen“. experimentell — schau vor sensibler nutzung selbst drüber.",
+    release: "neu in rede 1.3.1",
+    note: "version 1.3.1 (build 9) für macOS. open source unter MIT-lizenz. fragt macOS beim ersten start nach, wähle unter datenschutz & sicherheit „trotzdem öffnen“. experimentell — schau vor sensibler nutzung selbst drüber.",
   },
   footer: {
     tagline: "voice-first. lokal-first. ehrlich.",
@@ -193,7 +193,7 @@ const de = {
           {
             to: "setup",
             title: "einrichten",
-            desc: "installation, rechte, der erste durchlauf und was in rede 1.3.0 neu ist.",
+            desc: "installation, rechte, der erste durchlauf und was in rede 1.3.1 neu ist.",
           },
           {
             to: "hotkeys",
@@ -214,25 +214,17 @@ const de = {
       },
       setup: {
         release: {
-          title: "neu in rede 1.3.0",
-          intro: "rede 1.3.0 (build 8) bringt einen neuen Kurzbefehl für audiodateien und verbessert diktat, tastenkürzel und lokale modelle.",
+          title: "neu in rede 1.3.1",
+          intro: "rede 1.3.1 (build 9) bringt globale diktatkürzel nach einer unterbrochenen tasteneingabe wieder zum laufen.",
           notesLink: "release-notizen auf GitHub",
           blocks: [
             {
-              h: "audiodateien in Kurzbefehlen transkribieren",
-              p: "suche in der macOS-app Kurzbefehle nach „Audiodatei transkribieren“ von rede. übergib eine audiodatei aus dem vorherigen schritt. die aktion gibt text an den nächsten schritt zurück und lässt deine originaldatei unverändert. mit lokal · sicher verarbeitet rede die datei auf deinem mac. mit online · OpenAI sendet rede eine audiokopie zur transkription an OpenAI.",
+              h: "wenn rede das loslassen einer taste verpasst",
+              p: "nach einer kurzen eingabepause gleicht rede den tastenzustand mit macOS ab. danach kannst du dein diktatkürzel wieder verwenden. drückst du dieselbe taste erneut, erkennt rede den neuen tastendruck sofort.",
             },
             {
-              h: "bei hängendem online-live-text schneller weiter",
-              p: "fehlt beim loslassen noch die bestätigung der live-verbindung, wartet rede darauf höchstens eine viertelsekunde und nutzt dann die gespeicherte aufnahme für die online-transkription.",
-            },
-            {
-              h: "Whisper für offline-diktate vorbereiten",
-              p: "beim installieren oder reparieren eines unterstützten Whisper-modells legt rede auch die benötigten textdateien lokal ab. fehlen diese dateien bei einer bestehenden installation, zeigt rede das an. für die reparatur brauchst du einmal internet.",
-            },
-            {
-              h: "gelöschtes gedächtnis bleibt gelöscht",
-              p: "wenn du das schreibgedächtnis löschst, kann eine bereits laufende analyse die gelöschten daten nicht wieder eintragen.",
+              h: "wenn macOS den tastaturzugriff unterbricht",
+              p: "rede prüft regelmäßig, ob es globale tastenkürzel empfangen kann. meldet macOS die verbindung als deaktiviert oder ungültig, richtet rede sie mit der vorhandenen berechtigung wieder ein.",
             },
           ],
         },
@@ -598,8 +590,8 @@ const en = {
       "for macOS 14+ · .zip · signed locally, not notarized · updates via Sparkle",
     cta: "download rede",
     secondary: "source on github",
-    release: "what’s new in rede 1.3.0",
-    note: "version 1.3.0 (build 8) for macOS. open source under the MIT license. if macOS asks on first launch, choose “open anyway” under privacy & security. experimental — review it yourself before sensitive use.",
+    release: "what’s new in rede 1.3.1",
+    note: "version 1.3.1 (build 9) for macOS. open source under the MIT license. if macOS asks on first launch, choose “open anyway” under privacy & security. experimental — review it yourself before sensitive use.",
   },
   footer: {
     tagline: "voice-first. local-first. honest.",
@@ -641,7 +633,7 @@ const en = {
           {
             to: "setup",
             title: "setup",
-            desc: "installation, permissions, first run and what’s new in rede 1.3.0.",
+            desc: "installation, permissions, first run and what’s new in rede 1.3.1.",
           },
           {
             to: "hotkeys",
@@ -662,25 +654,17 @@ const en = {
       },
       setup: {
         release: {
-          title: "what’s new in rede 1.3.0",
-          intro: "rede 1.3.0 (build 8) adds an audio-file action for Shortcuts and improves dictation, hotkeys and local models.",
+          title: "what’s new in rede 1.3.1",
+          intro: "rede 1.3.1 (build 9) restores global dictation shortcuts after an interruption in keyboard input.",
           notesLink: "release notes on GitHub",
           blocks: [
             {
-              h: "transcribe audio files in Shortcuts",
-              p: "in macOS Shortcuts, search for rede’s “Audiodatei transkribieren” action. pass it an audio file from the previous action. rede returns text to the next action and leaves the original file intact. in local · secure mode, rede processes the file on your Mac. in online · OpenAI mode, rede sends a copy of the audio to OpenAI for transcription.",
+              h: "when rede misses a key release",
+              p: "after a short pause in typing, rede checks which keys macOS still sees as pressed. you can then use your dictation shortcut again. pressing the same key again registers immediately.",
             },
             {
-              h: "less waiting when online live text stalls",
-              p: "if OpenAI hasn’t confirmed the live connection when you release the hotkey, rede waits up to a quarter second for it and then uses the saved recording for online transcription.",
-            },
-            {
-              h: "prepare Whisper for offline dictation",
-              p: "when you install or repair a supported Whisper model, rede also saves the text files it needs on your Mac. rede shows a notice if those files are missing from an older installation. repairing it requires a one-time internet connection.",
-            },
-            {
-              h: "cleared writing memory stays clear",
-              p: "when you clear writing memory, an analysis that was already running cannot put the deleted entries back.",
+              h: "when macOS interrupts keyboard events",
+              p: "rede periodically checks the connection it uses for global shortcuts. if macOS reports that connection as disabled or invalid, rede restores it using the existing permission.",
             },
           ],
         },

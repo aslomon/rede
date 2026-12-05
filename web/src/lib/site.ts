@@ -15,7 +15,7 @@ export const site = {
   /** Latest release page — the download button links here because asset names carry the version. */
   releases: "https://github.com/aslomon/rede/releases/latest",
   /** Release notes for the version described in the handbook. */
-  releaseNotes: "https://github.com/aslomon/rede/releases/tag/v1.3.0",
+  releaseNotes: "https://github.com/aslomon/rede/releases/tag/v1.3.1",
   /** Download target: the latest release page lists the signed .zip, release.json and appcast.xml. */
   download: "https://github.com/aslomon/rede/releases/latest",
   /** Sparkle auto-update feed (mirrors Info.plist SUFeedURL). Served by GitHub Releases, not by Pages. */

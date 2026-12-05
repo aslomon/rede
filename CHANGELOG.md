@@ -401,6 +401,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Reply context path**: Cleaned up reply context path handling in workflow execution
 - **Clipboard fallback**: Improved handling of auto-paste fallback mechanism
 
+## [1.3.1] - 2026-12-05
+
+Build 9.
+
+### Fixed
+
+- Global dictation shortcuts recover after a missed key release. A fresh press of the same key can trigger the shortcut again.
+- rede checks its keyboard event tap while running and restores it if macOS reports it as disabled or invalid.
+
 ## [1.3.0] - 2026-12-04
 
 Build 8.
@@ -436,5 +445,6 @@ It expanded context from the active app and added opt-in Apple Mail thread conte
 history. Local live text is available through Apple Speech and Moonshine German Small. This release
 ships Moonshine Voice 0.1.5.
 
+[1.3.1]: https://github.com/aslomon/rede/releases/tag/v1.3.1
 [1.3.0]: https://github.com/aslomon/rede/releases/tag/v1.3.0
 [1.2.0]: https://github.com/aslomon/rede/releases/tag/v1.2.0

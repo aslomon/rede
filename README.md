@@ -21,8 +21,7 @@ No account. No cloud requirement. No telemetry. Bring your own OpenAI key only i
 
 > 🇩🇪 The app UI is **German** (informal, by design). Code, docs and this README are English.
 
-> **[Version 1.3.0 (build 8)](https://github.com/aslomon/rede/releases/tag/v1.3.0)** adds audio file
-> transcription in macOS Shortcuts and improves dictation, hotkeys and offline Whisper setup.
+> **[Version 1.3.1 (build 9)](https://github.com/aslomon/rede/releases/tag/v1.3.1)** restores global dictation shortcuts after a missed key release or a disabled keyboard event tap.
 > The macOS ZIP uses the project's local signing identity. Apple has not notarized it.
 
 ---
