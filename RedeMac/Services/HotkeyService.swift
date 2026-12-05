@@ -1,28 +1,9 @@
 import Cocoa
 import CoreGraphics
 import Observation
+import os
 
-enum HotkeyMode: String, Codable, Sendable, CaseIterable, Identifiable {
-  case hold  // Tasten halten = aufnehmen, loslassen = stoppen
-  case toggle  // Press same shortcut again to finish; other mode shortcuts are rejected while busy.
-
-  var id: String { rawValue }
-
-  var displayName: String {
-    switch self {
-    case .hold: return "halten"
-    case .toggle: return "umschalten"
-    }
-  }
-
-  var description: String {
-    switch self {
-    case .hold: return "tasten halten zum aufnehmen, loslassen zum stoppen."
-    case .toggle:
-      return "einmal drücken zum starten, gleicher shortcut beendet. andere modi warten."
-    }
-  }
-}
+private let hotkeyLogger = Logger(subsystem: "app.rede.mac", category: "Hotkeys")
 
 @Observable
 @MainActor
@@ -32,6 +13,8 @@ final class HotkeyService {
   private var eventTap: CFMachPort?
   private var eventTapSource: CFRunLoopSource?
   private var wakeObserver: NSObjectProtocol?
+  private var healthTimer: Timer?
+  @ObservationIgnored private var lastInputAt = ContinuousClock.now
   private var sleepObserver: NSObjectProtocol?
   private var resignActiveObserver: NSObjectProtocol?
   private var chordActivation: DispatchWorkItem?
@@ -80,14 +63,44 @@ final class HotkeyService {
         self.resetInput()
       }
     }
+    startHealthChecks()
     refreshRegistration()
+  }
+
+  private func startHealthChecks() {
+    let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
+      MainActor.assumeIsolated { self?.checkInputHealth() }
+    }
+    timer.tolerance = 0.4
+    RunLoop.main.add(timer, forMode: .common)
+    healthTimer = timer
+  }
+
+  private func checkInputHealth() {
+    if let eventTap {
+      if !CFMachPortIsValid(eventTap) || !CGEvent.tapIsEnabled(tap: eventTap) {
+        hotkeyLogger.info("Restoring inactive keyboard event tap")
+        resetInput()
+        refreshRegistration()
+      }
+    } else if AXIsProcessTrusted() { refreshRegistration() }
+    guard !isSuspended, input.hasTrackedInput,
+      lastInputAt.duration(to: .now) > .milliseconds(250) else { return }
+    let previousPending = input.pendingModeID
+    let modifiers = CGEventSource.flagsState(.combinedSessionState).hotkeyModifiers
+    let events = input.reconcileReleasedKeys(modifiers: modifiers) {
+      CGEventSource.keyState(.combinedSessionState, key: $0)
+    }
+    if previousPending != input.pendingModeID { schedulePendingShortcut() }
+    deliver(events)
   }
 
   func refreshRegistration() {
     guard wakeObserver != nil else { return }
     if let eventTap, CFMachPortIsValid(eventTap) {
+      if CGEvent.tapIsEnabled(tap: eventTap) { return }
       CGEvent.tapEnable(tap: eventTap, enable: true)
-      return
+      if CGEvent.tapIsEnabled(tap: eventTap) { return }
     }
 
     removeEventTap()
@@ -132,6 +145,7 @@ final class HotkeyService {
 
   private func handleEventTap(type: CGEventType, event: CGEvent) -> Bool {
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+      hotkeyLogger.info("Keyboard event tap received a disable notification")
       resetInput()
       refreshRegistration()
       return false
@@ -180,6 +194,7 @@ final class HotkeyService {
     type: CGEventType, keyCode: UInt16, modifiers: [HotkeyModifier], isRepeat: Bool
   ) -> Bool {
     guard !isSuspended else { return false }
+    lastInputAt = .now
     let previousPending = input.pendingModeID
     let events: [HotkeyEvent]
     let consume: Bool
@@ -204,10 +219,8 @@ final class HotkeyService {
 
   private func schedulePendingShortcut() {
     chordActivation?.cancel()
-    guard input.pendingModeID != nil else {
-      chordActivation = nil
-      return
-    }
+    chordActivation = nil
+    guard input.pendingModeID != nil else { return }
     let activation = DispatchWorkItem { [weak self] in
       guard let self else { return }
       self.chordActivation = nil
@@ -234,13 +247,9 @@ final class HotkeyService {
   }
 
   private func resetInput() {
-    let events = input.reset(modifiers: currentModifiers())
+    let events = input.reset(modifiers: CGEventSource.flagsState(.combinedSessionState).hotkeyModifiers)
     schedulePendingShortcut()
     deliver(events)
-  }
-
-  private func currentModifiers() -> [HotkeyModifier] {
-    CGEventSource.flagsState(.combinedSessionState).hotkeyModifiers
   }
 
   private func deliver(_ events: [HotkeyEvent]) {
@@ -260,6 +269,8 @@ final class HotkeyService {
   }
 
   func stop() {
+    healthTimer?.invalidate()
+    healthTimer = nil
     if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
     if let sleepObserver { NSWorkspace.shared.notificationCenter.removeObserver(sleepObserver) }
     if let resignActiveObserver { NotificationCenter.default.removeObserver(resignActiveObserver) }

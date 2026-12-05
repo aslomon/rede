@@ -144,6 +144,48 @@ final class HotkeyInputTests: XCTestCase {
       HotkeyKey.captureModifiers([.shift], flagsChangedKeyCode: 57), [.capsLock, .shift])
   }
 
+  func testLostTypingKeyReleaseDoesNotBlockNextModifierShortcut() {
+    let config = HotkeyRegistry.defaultConfig(modeID: "dictation", slot: .transcription)
+    var input = HotkeyInputState(configs: [config.id: config])
+
+    XCTAssertFalse(input.keyDown(0, modifiers: [], isRepeat: false).consume)
+    XCTAssertEqual(input.reconcileReleasedKeys(modifiers: [], isKeyDown: { _ in false }), [])
+    XCTAssertEqual(input.flagsChanged([.function, .shift], keyCode: 56), [.down(config.id)])
+  }
+
+  func testReconciliationEndsHeldShortcutOnlyOnceAfterMissingKeyUp() {
+    let config = HotkeyConfig(modeID: "dictation", modifiers: [.shift], keyCode: 8)
+    var input = HotkeyInputState(configs: [config.id: config])
+
+    XCTAssertEqual(input.keyDown(8, modifiers: [.shift], isRepeat: false).events, [.down(config.id)])
+    XCTAssertEqual(input.reconcileReleasedKeys(modifiers: [.shift], isKeyDown: { $0 == 8 }), [])
+    XCTAssertEqual(input.reconcileReleasedKeys(modifiers: [.shift], isKeyDown: { _ in false }), [.up(config.id)])
+    XCTAssertEqual(input.keyUp(8).events, [])
+    XCTAssertEqual(input.keyDown(8, modifiers: [.shift], isRepeat: false).events, [.down(config.id)])
+  }
+
+  func testFreshPressOfActiveKeyRecoversEvenBeforeHealthCheck() {
+    let config = HotkeyConfig(modeID: "dictation", modifiers: [.command], keyCode: 47)
+    var input = HotkeyInputState(configs: [config.id: config])
+
+    XCTAssertEqual(input.keyDown(47, modifiers: [.command], isRepeat: false).events, [.down(config.id)])
+    XCTAssertEqual(input.keyDown(47, modifiers: [.command], isRepeat: true).events, [])
+    let freshPress = input.keyDown(47, modifiers: [.command], isRepeat: false)
+    XCTAssertEqual(freshPress.events, [.up(config.id), .down(config.id)])
+    XCTAssertTrue(freshPress.consume)
+  }
+
+  func testLostModifierReleaseRearmsShortcutWithoutStartingItDuringRecovery() {
+    let config = HotkeyConfig(modeID: "dictation", modifiers: [.shift])
+    var input = HotkeyInputState(configs: [config.id: config])
+
+    XCTAssertEqual(input.flagsChanged([.shift], keyCode: 56), [.down(config.id)])
+    XCTAssertEqual(input.reconcileReleasedKeys(modifiers: [.shift], isKeyDown: { _ in false }), [])
+    XCTAssertEqual(input.reconcileReleasedKeys(modifiers: [], isKeyDown: { _ in false }), [.up(config.id)])
+    XCTAssertEqual(input.reconcileReleasedKeys(modifiers: [.shift], isKeyDown: { _ in false }), [])
+    XCTAssertEqual(input.flagsChanged([.shift], keyCode: 56), [.down(config.id)])
+  }
+
   func testResetEndsHeldShortcutAndDiscardsStalePressedKeys() {
     let config = HotkeyConfig(modeID: "dictation", modifiers: [.shift], keyCode: 8)
     var input = HotkeyInputState(configs: [config.id: config])
