@@ -62,7 +62,13 @@ struct KeyboardSettings: View {
 
   private var writingSection: some View {
     Section("schreiben") {
-      Toggle("wortvorschläge", isOn: keyboard.suggestions)
+      Toggle(isOn: keyboard.suggestions) {
+        VStack(alignment: .leading, spacing: 2) {
+          Text("wortvorschläge & tipphilfe")
+          Text("bei einem tipp zwischen zwei tasten hilft der wortanfang. nach dem löschen zählt nur dein tipp.")
+            .font(.footnote).foregroundStyle(.secondary)
+        }
+      }
       Toggle("groß am satzanfang", isOn: keyboard.capitals)
       Toggle("zweimal leer für punkt", isOn: keyboard.doubleSpace)
       Toggle("haptik", isOn: keyboard.feedback)

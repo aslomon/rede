@@ -30,6 +30,7 @@ struct TouchSession {
   var speechEngage: (left: CGFloat, right: CGFloat) = (KeyMetrics.speechEngage, KeyMetrics.speechEngage)
   var hold: Task<Void, Never>?
   var popup: KeyPopupView?
+  var defaultAlternateOnSwipe = false
 
   init(start: CGPoint, startKey: Int) {
     self.start = start

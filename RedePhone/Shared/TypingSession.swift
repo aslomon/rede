@@ -145,26 +145,47 @@ final class TypingSession {
         speechTravel = 0
         speechLocked = false
     }
+
     private var fragment = ""
-    private let checker = UITextChecker()
+    private var literalNextKey = false
+    private var plainWord = false
+
+    var letterPrediction: LetterPrediction {
+        guard plainWord, !literalNextKey, allowsSuggestions, options.suggestions,
+              !voiceActive, keyboardType == .default || keyboardType == .twitter else { return .none }
+        return LetterPrediction(prefix: fragment, language: options.language, candidates: suggestions)
+    }
+
+    private let completions = WordCompletions()
     private var previousSpace: Date?
     private var completionTask: Task<Void, Never>?
 
+    func clearWord() {
+        completionTask?.cancel()
+        suggestions = []
+        fragment = ""
+        plainWord = false
+    }
+
     func refresh() {
+        let previousFragment = fragment
         let context = target?.beforeCursor
         let prefix = String((context ?? "").suffix(80))
         uppercase = options.capitals && shouldCapitalize(prefix)
-        completionTask?.cancel()
-        suggestions = []
+        clearWord()
         guard allowsSuggestions, options.suggestions, target?.hasSelection == false,
               keyboardType == .default || keyboardType == .twitter,
               target?.afterCursor?.first?.isLetter != true else { return }
         fragment = String(prefix.reversed().prefix { $0.isLetter }.reversed())
+        // A new word context outside an insertion can come from tapping in the host editor.
+        if fragment != previousFragment { literalNextKey = true }
+        let boundary = prefix.dropLast(fragment.count).last
+        plainWord = (1...40).contains(fragment.count) && (boundary?.isWhitespace ?? true)
         guard (2...40).contains(fragment.count) else { return }
         completionTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(65))
             guard !Task.isCancelled, let self else { return }
-            suggestions = candidates()
+            suggestions = completions.candidates(for: fragment, language: options.language, terms: options.terms)
         }
     }
 
@@ -180,20 +201,6 @@ final class TypingSession {
             let trimmed = prefix.trimmingCharacters(in: .whitespaces)
             return trimmed.last.map { ".!?…\n".contains($0) } ?? true
         }
-    }
-
-    private func candidates() -> [String] {
-        let language = options.language.replacingOccurrences(of: "-", with: "_")
-        let range = NSRange(fragment.startIndex..., in: fragment)
-        let personal = options.terms.filter { $0.lowercased().hasPrefix(fragment.lowercased()) }
-        let guesses = checker.guesses(forWordRange: range, in: fragment, language: language) ?? []
-        let endings = checker.completions(forPartialWordRange: range, in: fragment, language: language) ?? []
-        var picks: [String] = []
-        for word in personal + Array(guesses.prefix(1)) + endings + guesses where word != fragment {
-            if !picks.contains(word) && word.count < 30 { picks.append(word) }
-            if picks.count == 3 { break }
-        }
-        return picks
     }
 
     func choose(_ candidate: String) {
@@ -214,6 +221,9 @@ final class TypingSession {
         refresh()
     }
 
+}
+
+extension TypingSession {
     func handle(_ action: KeyAction) {
         if handleEdge(action) { return }
         guard let target else { return }
@@ -250,6 +260,8 @@ final class TypingSession {
         }
         onEdit()
         refresh()
+        // Editor callbacks may have refreshed the cursor synchronously during insertion.
+        if case .insert = action { literalNextKey = false } else { literalNextKey = true }
     }
 
     private func tapMicrophone() {

@@ -4,7 +4,7 @@ extension KeyboardSurfaceView {
   // MARK: Hit points and guards
 
   /// Thumbs land a little below the glyph they aim at, so hit tests use a point lifted by a fixed 2 pt.
-  /// Purely geometric: no frequency table, no guessing of the next letter.
+  /// Gesture origins and deliberate slides always use this geometric position.
   func biased(_ point: CGPoint) -> CGPoint {
     CGPoint(x: point.x, y: point.y - KeyMetrics.touchBiasY)
   }
@@ -38,14 +38,21 @@ extension KeyboardSurfaceView {
 
   func handleBegan(_ touches: Set<UITouch>) {
     if edgeTouch?.claimed == true { return }
-    let single = touches.count == 1 && sessions.isEmpty && edgeTouch == nil
-    if !single { cancelEdgeTouch() }
+    // A thumb still finishing a letter must not block a pull by the other thumb.
+    // Only ordinary pending letters can roll over. Held keys keep their gestures.
+    let mayPull = touches.count == 1 && sessions.values.allSatisfy {
+      $0.mode == .pending && geometry.keys[$0.startKey].spec.isCased
+    }
+    if edgeTouch != nil { cancelEdgeTouch() }
     for touch in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
       // Committing a preceding space or a page toggle can change the number of keys.
       let point = touch.location(in: self)
       if config.handleWidth > 0 {
-        if single && !config.recording { considerEdgeTouch(touch, at: point) }
-        if point.x >= keyWidth { continue }
+        if mayPull && !config.recording { considerEdgeTouch(touch, at: point) }
+        if point.x >= keyWidth {
+          if mayPull { commitPendingTypingSessions() }
+          continue
+        }
       }
       guard let first = geometry.keyIndex(at: biased(point)), accepts(geometry.keys[first].spec) else { continue }
       feedback.warmUp()
@@ -58,8 +65,15 @@ extension KeyboardSurfaceView {
   }
 
   private func begin(_ identifier: ObjectIdentifier, at point: CGPoint, key index: Int) {
-    sessions[identifier] = TouchSession(start: point, startKey: index)
-    press(index, for: identifier)
+    var session = TouchSession(start: point, startKey: index)
+    // Rollover has committed the previous letter. Ask for the current word now,
+    // without waiting for the next SwiftUI update. Holds use the physical key.
+    if page == .letters, geometry.keys[index].spec.isCased,
+      !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning {
+      session.currentKey = prediction().resolve(index, at: biased(point), in: geometry)
+    }
+    sessions[identifier] = session
+    press(session.currentKey, for: identifier)
     if case .page(let target) = geometry.keys[index].spec.kind, canPeek(to: target) {
       beginPageSlide(identifier, to: target)
     } else {
@@ -144,7 +158,7 @@ extension KeyboardSurfaceView {
       setCursorMode(true)
       feedback.select()
     case _
-    where !spec.alternates.isEmpty && -vertical >= swipeUpThreshold
+    where !spec.alternates.isEmpty && edgeTouch?.id != identifier && -vertical >= swipeUpThreshold
       && -vertical > abs(horizontal) * 0.6:
       openCallout(identifier, viaHold: false, at: point)
     default:

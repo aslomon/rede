@@ -83,6 +83,7 @@ final class KeyboardController: UIInputViewController, TypingTarget {
     }
 
     override func viewWillDisappear(_ animated: Bool) {
+        typing.clearWord()
         typing.revision.close()
         remote.detach()
         originalPrefix = nil

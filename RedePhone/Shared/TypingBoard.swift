@@ -164,6 +164,7 @@ struct TypingBoard: View {
                         compactAlphabet: options.compactAlphabet, previews: options.previews,
                         showsMicrophone: options.entry == .chooser, handleWidth: handleWidth,
                         edgeMargin: edgeMargin, action: typing.handle)
+            .predictingLetters { typing.letterPrediction }
     }
 
     @ViewBuilder private var rail: some View {

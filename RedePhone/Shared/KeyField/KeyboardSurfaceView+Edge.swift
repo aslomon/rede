@@ -11,7 +11,7 @@ public struct EdgeMovement: Equatable, Sendable {
   static let resting = EdgeMovement(travel: 0, progress: 0, claimed: false, ready: false, started: false)
 }
 
-/// The grip is a visual hint. The gesture can begin across the right third of the keys.
+/// The grip is a visual hint. A stroke can also start inside the right-hand keys.
 struct EdgeTouch {
   enum Source: Equatable { case margin, letter, delete, action }
   enum Decision { case wait, reject, pull }
@@ -29,7 +29,22 @@ struct EdgeTouch {
   var ready = false
   var started = false
 
-  static func startWidth(span: CGFloat) -> CGFloat { min(185, max(116, span * 0.35)) }
+  static func startWidth(span: CGFloat) -> CGFloat { min(205, max(124, span * 0.40)) }
+
+  // The grip has no competing tap. On the keys leave a whole correction stroke
+  // plus a safety margin before audio can start, even with wide split keys.
+  static func lockDistance(span: CGFloat, source: Source, claim: CGFloat) -> CGFloat {
+    if source == .margin { return min(70, max(52, span * 0.15)) }
+    return max(claim + 12, min(88, max(64, span * 0.18)))
+  }
+
+  private var previewDistance: CGFloat {
+    switch source {
+    case .margin: 0
+    case .letter, .action: 13
+    case .delete: KeyMetrics.wordSwipeStart
+    }
+  }
 
   static func isActionTap(from start: CGPoint, to point: CGPoint) -> Bool {
     abs(point.x - start.x) <= 15 && abs(point.y - start.y) <= 18
@@ -41,12 +56,11 @@ struct EdgeTouch {
       let vertical = abs(point.y - origin.y)
       // A thumb can arrive obliquely from outside the display. Once it is moving
       // left, keep following its horizontal position even if it curves up or down.
-      if source != .margin && !previewing && (travel < -16 || vertical > max(22, travel * 1.25)) {
+      if source != .margin && (travel < -16 || vertical > max(18, travel * 1.75)) {
         return .reject
       }
-      let horizontal = previewing || travel >= vertical * (source == .margin ? 0.55 : 0.95)
+      let horizontal = previewing || (travel > 0 && travel >= vertical * 0.58)
       guard horizontal, travel >= claim else {
-        let previewDistance = source == .delete ? KeyMetrics.wordSwipeStart : 13
         if horizontal && travel >= previewDistance { previewing = true }
         return .wait
       }
@@ -61,13 +75,19 @@ struct EdgeTouch {
   /// absolute position, including on the way back through the unlock threshold.
   func action(at point: CGPoint) -> KeyAction {
     let distance = max(0, origin.x - point.x)
-    let inside = width - origin.x - inset
-    // A short stroke on backspace still means one word. Pick up the glass
-    // from there instead of jumping to the current finger position.
-    let start: CGFloat = source == .margin ? 0 : source == .delete ? claim - 6 : 13
-    let pickup = min(1, max(0, (distance - start) / min(98, reach - start)))
+    // The accessible trailing margin can extend past the visible keyboard.
+    // Anchor those pulls to the grip so the lock stays visible in one-hand mode.
+    let inside = width - min(width, origin.x) - inset
+    // Let the glass catch up gradually on inside starts. On the grip itself
+    // it follows the finger after the first few points of travel.
+    let start = previewDistance
+    let pickup = min(1, max(0, (distance - start) / max(30, inside + 32)))
     let travel = max(0, distance - start + (inside + 9 + start) * pickup)
-    return .edgePull(EdgeMovement(travel: min(width - inset, travel), progress: min(1, distance / reach),
+    // Keep a neighboring-letter correction quiet. Reach full feedback at the
+    // same physical lock point without jumping when the stroke is claimed.
+    let response = source == .letter ? min(1, max(0, distance - start) / (reach - start)) : 1
+    return .edgePull(EdgeMovement(travel: min(width - inset, travel * response),
+                                  progress: min(1, distance / reach) * response,
                                   claimed: claimed, ready: ready, started: started))
   }
 }
@@ -88,15 +108,14 @@ extension KeyboardSurfaceView {
         claim = max(43, min(82, key.hit.width * 1.18))
       case .delete:
         source = .delete
-        claim = 66
+        claim = 54
       case .returnKey, .blank, .globe:
         source = .action
         claim = 19
       default: return
       }
     }
-    let credit = min(32, max(0, keyWidth - point.x) * 0.32)
-    let reach = max(96, min(172, max(104, span * 0.36)) - credit)
+    let reach = EdgeTouch.lockDistance(span: span, source: source, claim: claim)
     edgeTouch = EdgeTouch(
       id: ObjectIdentifier(touch), origin: point, width: fieldWidth, inset: config.handleWidth,
       height: bounds.height, source: source, claim: claim, reach: reach)
@@ -105,16 +124,25 @@ extension KeyboardSurfaceView {
   func moveEdgeTouch(_ touch: UITouch) -> Bool {
     guard var edge = edgeTouch, edge.id == ObjectIdentifier(touch) else { return false }
     let point = touch.location(in: self)
-    if !edge.claimed, let session = sessions[edge.id], session.mode != .pending {
-      cancelEdgeTouch()
-      return false
+    if !edge.claimed, let session = sessions[edge.id] {
+      guard session.mode == .pending else {
+        cancelEdgeTouch()
+        return false
+      }
+      let upward = edge.origin.y - point.y
+      if edge.source == .letter, upward >= swipeUpThreshold, upward > abs(edge.origin.x - point.x),
+        !geometry.keys[session.startKey].spec.alternates.isEmpty {
+        cancelEdgeTouch()
+        openCallout(edge.id, viaHold: false, at: point)
+        return true
+      }
     }
     switch edge.update(at: point) {
     case .wait:
       edgeTouch = edge
       if edge.previewing {
         sessions[edge.id]?.hold?.cancel()
-        if edge.source != .delete { onAction(edge.action(at: point)) }
+        onAction(edge.action(at: point))
       }
       // Never delete text speculatively while the same stroke could start dictation.
       return edge.source == .delete

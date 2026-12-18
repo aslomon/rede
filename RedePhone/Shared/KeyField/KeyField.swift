@@ -43,6 +43,13 @@ public struct KeyField: View {
   let handleWidth: CGFloat
   let edgeMargin: CGFloat
   public let action: (KeyAction) -> Void
+  private var prediction: @MainActor () -> LetterPrediction = { .none }
+
+  func predictingLetters(_ provider: @escaping @MainActor () -> LetterPrediction) -> Self {
+    var field = self
+    field.prediction = provider
+    return field
+  }
 
   public init(
     uppercase: Bool,
@@ -96,18 +103,20 @@ public struct KeyField: View {
         needsGlobe: needsGlobe, split: split, recording: recording,
         largerLetters: largerLetters, numberRow: numberRow, compactAlphabet: compactAlphabet,
         previews: previews, showsMicrophone: showsMicrophone, handleWidth: handleWidth, edgeMargin: edgeMargin),
-      feedback: feedback, action: action)
+      feedback: feedback, prediction: prediction, action: action)
   }
 }
 
 struct KeyFieldRepresentable: UIViewRepresentable {
   let config: KeyFieldConfig
   let feedback: Bool
+  let prediction: @MainActor () -> LetterPrediction
   let action: (KeyAction) -> Void
 
   func makeUIView(context: Context) -> KeyboardSurfaceView {
     let view = KeyboardSurfaceView()
     view.feedback.enabled = feedback
+    view.prediction = prediction
     view.onAction = action
     view.apply(config)
     return view
@@ -116,6 +125,7 @@ struct KeyFieldRepresentable: UIViewRepresentable {
   /// Cheap diff: refresh the closure every time, repaint only what changed.
   func updateUIView(_ view: KeyboardSurfaceView, context: Context) {
     view.feedback.enabled = feedback
+    view.prediction = prediction
     view.onAction = action
     view.apply(config)
   }

@@ -21,7 +21,7 @@ enum KeyMetrics {
   static let minHeight: CGFloat = 156
   static let maxHeight: CGFloat = 196
 
-  // MARK: Touch precision (purely geometric, never language-aware)
+  // MARK: Base geometry for touches and deliberate slides
 
   /// Thumbs land slightly below the glyph they aim at; hit points are lifted by this much.
   static let touchBiasY: CGFloat = 2

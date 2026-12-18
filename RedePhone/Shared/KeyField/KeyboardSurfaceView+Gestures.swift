@@ -42,7 +42,10 @@ extension KeyboardSurfaceView {
     session.popup = popup
     popup.showCallout(
       options, over: placed.visual, in: bounds, topLimit: popupTopLimit(), selection: 0)
-    let selection = point.flatMap { popup.nearestCell(toX: $0.x) } ?? 0
+    // A diagonal flick should still pick the default alternate. Only a
+    // deliberate lateral continuation selects another cell in the callout.
+    session.defaultAlternateOnSwipe = !viaHold
+    let selection = point.flatMap { alternateIndex(&session, popup: popup, at: $0.x) } ?? 0
     popup.setSelected(selection)
     session.mode = .callout(selection: selection)
     sessions[identifier] = session
@@ -52,11 +55,17 @@ extension KeyboardSurfaceView {
   func moveCallout(_ identifier: ObjectIdentifier, to point: CGPoint) {
     guard var session = sessions[identifier], let popup = session.popup else { return }
     let key = geometry.keys[session.startKey]
-    let selection = point.y > key.hit.maxY + 6 ? nil : popup.nearestCell(toX: point.x)
+    let selection = point.y > key.hit.maxY + 6 ? nil : alternateIndex(&session, popup: popup, at: point.x)
     guard case .callout(let current) = session.mode, current != selection else { return }
     session.mode = .callout(selection: selection)
     sessions[identifier] = session
     popup.setSelected(selection)
     if selection != nil { feedback.select() }
+  }
+
+  private func alternateIndex(_ session: inout TouchSession, popup: KeyPopupView, at position: CGFloat) -> Int? {
+    if session.defaultAlternateOnSwipe && abs(position - session.start.x) <= swipeUpThreshold + 6 { return 0 }
+    session.defaultAlternateOnSwipe = false
+    return popup.nearestCell(toX: position)
   }
 }

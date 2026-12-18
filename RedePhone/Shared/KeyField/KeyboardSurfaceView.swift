@@ -21,6 +21,7 @@ struct KeyFieldConfig: Equatable {
 @MainActor
 final class KeyboardSurfaceView: UIView, UIInputViewAudioFeedback {
   var onAction: (KeyAction) -> Void = { _ in }
+  var prediction: @MainActor () -> LetterPrediction = { .none }
   var config = KeyFieldConfig(
     uppercase: false, keyboardType: .default, returnKey: .default,
     needsGlobe: false, split: false, recording: false)
