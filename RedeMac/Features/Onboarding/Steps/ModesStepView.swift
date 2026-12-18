@@ -187,6 +187,7 @@ extension WorkflowType {
     case .textImprover: return "envelope.fill"
     case .dampfAblassen: return "terminal.fill"
     case .emojiText: return "face.smiling.fill"
+    case .englishTranslation: return icon
     }
   }
 }

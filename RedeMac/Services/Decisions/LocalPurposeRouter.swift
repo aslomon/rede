@@ -18,6 +18,9 @@ struct LocalPurposeRouter: PurposeRouting {
     func route(_ context: DecisionContext) async -> PurposeDecision {
         if Task.isCancelled { return .neutral(.cancelled) }
         let transcript = PurposeRoutingInput.cleaned(context.dictatedText)
+        if EnglishRequest.matches(transcript) {
+            return PurposeDecision(purpose: .english, confidence: nil, neutralReason: nil)
+        }
         guard transcript.split(whereSeparator: \.isWhitespace).count >= 3 else { return .neutral(.tooShort) }
 
         let destination = context.destination

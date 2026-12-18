@@ -18,6 +18,7 @@ struct PurposeRoutingNoteView: View {
 extension PurposeRoutingNote {
   var copy: String {
     switch self {
+    case .detected(.english): return "übersetzungswunsch erkannt — ins Englische übersetzt."
     case .detected(.email): return "als e-mail erkannt — umschreiben darauf abgestimmt."
     case .detected(.aiPrompt): return "als ki-prompt erkannt — umschreiben darauf abgestimmt."
     case .detected(.social): return "als social-media-beitrag erkannt — umschreiben darauf abgestimmt."
@@ -31,6 +32,7 @@ extension PurposeRoutingNote {
 
   var symbolName: String {
     switch self {
+    case .detected(.english): return ModeTemplate.english.icon
     case .detected(.email): return "envelope"
     case .detected(.aiPrompt): return "wand.and.stars.inverse"
     case .detected(.social): return "at"

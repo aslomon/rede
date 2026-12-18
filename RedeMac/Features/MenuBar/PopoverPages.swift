@@ -78,7 +78,7 @@ struct WorkflowPageView: View {
                   fallbackNote: appState.lastRewriteFallbackNote,
                   routingNote: appState.lastRoutingNote)
               }
-            case .dampfAblassen:
+            case .dampfAblassen, .englishTranslation:
               if let active = workflow as? DampfAblassenWorkflow {
                 DampfAblassenActiveView(
                   workflow: active, copyOnly: appState.lastRunWasCopyOnly,

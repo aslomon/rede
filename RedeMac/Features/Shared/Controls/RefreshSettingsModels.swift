@@ -70,8 +70,10 @@ struct PurposeRoutingSettingsModel {
   }
 
   /// Only modes with a rewrite step offer Automatik (E-Mail, Prompt, Social, custom rewrites);
-  /// plain dictation has nothing to format.
-  func offersMode(_ config: ModeConfig) -> Bool { config.kind.rewritesText }
+  /// dictation has no rewrite step and English always translates the dictated message.
+  func offersMode(_ config: ModeConfig) -> Bool {
+    config.kind.rewritesText && config.slot != .englishTranslation
+  }
 
   func modeIsAutomatic(_ config: ModeConfig) -> Bool {
     config.rewrite.purposeRoutingMode(secureLocal: isLocal).isAutomatic

@@ -1,83 +1,74 @@
 import SwiftUI
 
-/// The touch target never moves. Only its non-interactive glass expands over the field.
+extension TypingSession {
+    func handleEdge(_ action: KeyAction) -> Bool {
+        switch action {
+        case .edgePull(let movement): trackEdge(movement)
+        case .edgeRelease(let locked): releaseEdge(locked: locked)
+        default: return false
+        }
+        return true
+    }
+
+    private func trackEdge(_ movement: EdgeMovement) {
+        guard options.entry == .edge else { return }
+        let opening = movement.started && !edgeMovement.started
+        edgeMovement = movement
+        if opening { beginHold() }
+        if movement.started && speechHeld {
+            speechDirection = movement.ready ? -1 : 0
+            speechTravel = -movement.progress
+        }
+    }
+
+    func releaseEdge(locked: Bool) {
+        let captured = edgeMovement.started && speechHeld
+        edgeMovement = .resting
+        guard captured else { return }
+        if locked {
+            lockSpeech()
+        } else {
+            clearHold()
+            cancelVoice()
+        }
+    }
+}
+
+/// UIKit tracks both the handle and the adjacent keys in one stationary coordinate space.
 struct EdgeMicrophone<Keys: View>: View {
     let typing: TypingSession
     let split: Bool
-    @ViewBuilder let keys: () -> Keys
-    @State private var slide = KeyboardSlide()
-    @State private var started = false
-    @GestureState private var down = false
+    @ViewBuilder let keys: (CGFloat) -> Keys
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let state = typing.edgeMovement
+        let moving = state.claimed
         GeometryReader { proxy in
             let width = proxy.size.width
+            let span = split ? width * (1 - KeyMetrics.splitGapFraction) / 2 : width
             let strip = MicrophoneStrip.width(for: width)
-            let progress = reduceMotion ? (slide.ready ? 1 : 0) : slide.progress
+            let extent = min(span, strip + (reduceMotion ? 0 : state.travel))
             ZStack(alignment: .trailing) {
-                keys()
-                    .padding(.trailing, strip)
+                keys(strip)
                     .padding(.leading, split ? strip : 0)
-                    .opacity(1 - progress)
-                    .offset(x: reduceMotion ? 0 : -progress * width * 0.18)
-                    .allowsHitTesting(!slide.returning)
-                    .accessibilityHidden(slide.returning)
-                MicrophoneStrip(progress: progress, ready: slide.ready, recording: started)
-                    .frame(width: strip + (width - strip) * progress)
+                    .opacity(reduceMotion ? 1 : 1 - state.progress * 0.52)
+                    .accessibilityHidden(moving)
+                MicrophoneStrip(progress: state.progress, ready: state.ready, recording: state.started)
+                    .frame(width: extent)
                     .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                handle(width: split ? width / 2 : width)
-                    .frame(width: strip)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("mikrofon")
+                    .accessibilityHint("freihändig diktieren")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { typing.accessibleLock() }
             }
-            .animation(reduceMotion || down ? nil : .snappy(duration: 0.19), value: slide)
+            .animation(reduceMotion || state != .resting ? nil : .smooth(duration: 0.22), value: state)
         }
-        .onChange(of: down) { _, value in
-            if !value && slide.returning { finish(commit: false) }
+        .sensoryFeedback(.selection, trigger: moving) { _, next in
+            typing.options.feedback && next && !state.started
         }
-        .onDisappear {
-            if slide.returning { finish(commit: false) }
-        }
-    }
-
-    private func handle(width: CGFloat) -> some View {
-        Color.clear.contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 12, coordinateSpace: .global)
-                .updating($down) { _, tracking, _ in tracking = true }
-                .onChanged { update($0.translation, width: width) }
-                .onEnded { value in
-                    update(value.translation, width: width)
-                    finish(commit: slide.ready)
-                })
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("mikrofon")
-            .accessibilityHint("freihändig diktieren")
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { typing.accessibleLock() }
-    }
-
-    private func update(_ translation: CGSize, width: CGFloat) {
-        guard started || !typing.voiceActive else { return }
-        slide.update(translation, width: width, closing: true)
-        if slide.ready && !started {
-            started = true
-            typing.beginHold()
-        }
-        if started {
-            typing.speechDirection = slide.ready ? -1 : 0
-            typing.speechTravel = -slide.progress
-        }
-    }
-
-    private func finish(commit: Bool) {
-        defer { slide = KeyboardSlide(); started = false }
-        guard started, typing.speechHeld else { return }
-        if commit {
-            typing.lockSpeech()
-        } else {
-            typing.clearHold()
-            typing.cancelVoice()
-        }
+        .onDisappear { typing.releaseEdge(locked: false) }
     }
 }
 
@@ -85,36 +76,41 @@ struct MicrophoneStrip: View {
     var progress: CGFloat = 0
     var ready = false
     var recording = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static func width(for width: CGFloat) -> CGFloat { min(28, max(20, width * 0.05)) }
 
+    private var symbol: String {
+        if ready { return "lock.fill" }
+        if recording { return "xmark" }
+        return progress > 0.55 ? "lock.open" : "mic.fill"
+    }
+
     var body: some View {
-        ZStack {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let emphasis = reduceMotion ? 0 : min(1, progress * 2.5)
+            let diameter = 13 + 10 * emphasis
             VStack(spacing: 7) {
-                Image(systemName: "mic.fill").font(.system(size: 13, weight: .semibold))
-                Image(systemName: "chevron.left").font(.system(size: 10, weight: .bold))
-            }.opacity(max(0, 1 - 4 * progress))
-        }
-        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
-        .overlay {
-            VStack(spacing: 8) {
-                Image(systemName: ready ? "lock.fill" : (recording ? "xmark" : "lock.open"))
-                    .font(.system(size: 28, weight: .semibold))
-                if recording {
-                    VoiceChipAnchor(expansion: progress)
-                } else {
-                    Image(systemName: "arrow.left").font(.title3)
+                Image(systemName: symbol)
+                    .font(.system(size: diameter, weight: .semibold))
+                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                if !recording {
+                    Image(systemName: "chevron.left").font(.system(size: 10, weight: .bold))
                 }
-                Text(ready ? "loslassen für freihändig" : (recording ? "abbrechen" : "weiterziehen"))
-                    .font(.subheadline.weight(.semibold))
             }
-            .fixedSize()
-            .opacity(min(1, max(0, (progress - 0.4) * 3)))
+            .frame(width: width, height: proxy.size.height)
+            .overlay(alignment: .bottom) {
+                if recording && width >= 94 {
+                    VoiceChipAnchor(expansion: progress)
+                        .padding(.bottom, 12)
+                }
+            }
         }
         .foregroundStyle(.white)
-        .glassEffect(.regular.tint(Ink.violet), in: .rect(cornerRadius: 9 + 21 * progress))
+        .glassEffect(.regular.tint(ready ? Color(uiColor: KeyPalette.violetPressed) : Ink.violet),
+                     in: .rect(cornerRadius: reduceMotion ? 9 : 9 + 12 * progress))
         .padding(.vertical, 4)
         .padding(.trailing, 3)
-        .accessibilityHidden(true)
     }
 }

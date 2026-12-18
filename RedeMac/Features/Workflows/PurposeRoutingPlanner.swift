@@ -18,7 +18,8 @@ enum PurposeRoutingPlanner {
     _ inputs: Inputs, router: @autoclosure () -> any PurposeRouting,
     localRouter: @autoclosure () -> any PurposeRouting = LocalPurposeRouter()
   ) -> PurposeRoutingPlan? {
-    guard !inputs.targetIsSecureField, inputs.config.rewrite.replyContextMode != .editSelection
+    guard inputs.config.slot != .englishTranslation, !inputs.targetIsSecureField,
+      inputs.config.rewrite.replyContextMode != .editSelection
     else { return nil }
     let blocked = PurposeRoutingEligibility.resolve(
       masterEnabled: inputs.settings.activePurposeRoutingEnabled,

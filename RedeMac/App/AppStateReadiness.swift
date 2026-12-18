@@ -30,7 +30,7 @@ extension AppState {
       switch config.slot {
       case .transcription, .localTranscription:
         break
-      case .textImprover, .dampfAblassen, .emojiText:
+      case .textImprover, .dampfAblassen, .emojiText, .englishTranslation:
         switch resolvedRewriteBackend(for: config) {
         case .local:
           if !selectedLocalLLMIsReady { missing.append("lokales sprachmodell fehlt") }
@@ -115,7 +115,7 @@ extension AppState {
     switch config.slot {
     case .transcription, .localTranscription:
       return
-    case .textImprover, .dampfAblassen, .emojiText:
+    case .textImprover, .dampfAblassen, .emojiText, .englishTranslation:
       switch resolvedRewriteBackend(for: config) {
       case .local:
         if !selectedLocalLLMIsReady {

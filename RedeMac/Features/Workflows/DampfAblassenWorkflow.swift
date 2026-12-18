@@ -5,7 +5,7 @@ import Observation
 @Observable
 @MainActor
 final class DampfAblassenWorkflow: Workflow, WorkflowContextReporting {
-  let type = WorkflowType.dampfAblassen
+  let type: WorkflowType
   var phase: WorkflowPhase = .idle {
     didSet { onPhaseChange?(phase) }
   }
@@ -47,6 +47,7 @@ final class DampfAblassenWorkflow: Workflow, WorkflowContextReporting {
   private let localContextLimit: (@Sendable () async throws -> Int?)?
 
   init(
+    type: WorkflowType = .dampfAblassen,
     rewrite: RewriteConfig,
     provider: any RewriteProvider,
     customTerms: [String] = [],
@@ -66,6 +67,7 @@ final class DampfAblassenWorkflow: Workflow, WorkflowContextReporting {
     localContextTokenLimit: Int = 4096,
     localContextLimit: (@Sendable () async throws -> Int?)? = nil
   ) {
+    self.type = type
     self.rewrite = rewrite
     self.provider = provider
     self.customTerms = customTerms
@@ -210,7 +212,7 @@ final class DampfAblassenWorkflow: Workflow, WorkflowContextReporting {
         guard runs.isCurrent(runID) else { return }
         try WorkflowContextPreparation.validate(transcription.cleanedText, duration: recordingDuration)
 
-        phase = .running("wird umformuliert …")
+        phase = .running(mode == .englishTranslation ? "wird übersetzt …" : "wird umformuliert …")
         let liveContext = await automaticRewriteContext?.resolved()
         let resolvedContext = await liveContext?.addingStoredMail(dictatedText: transcription.cleanedText)
         try Task.checkCancellation()

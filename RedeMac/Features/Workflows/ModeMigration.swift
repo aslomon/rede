@@ -10,10 +10,11 @@ enum ModeMigration {
     let previous: [String]
     switch mode.slot {
     case .textImprover:
-      previous = [ModeDefaults.legacyEmailSystemPrompt, ModeDefaults.legacyEmailSystemPromptV4]
+      previous = [ModeDefaults.legacyEmailSystemPrompt, ModeDefaults.legacyEmailSystemPromptV4,
+        ModeDefaults.legacyEmailSystemPromptV5]
     case .dampfAblassen:
       previous = [ModeDefaults.legacyPromptCraftSystemPrompt, ModeDefaults.legacyPromptCraftSystemPromptV2,
-        ModeDefaults.legacyPromptCraftSystemPromptV4]
+        ModeDefaults.legacyPromptCraftSystemPromptV4, ModeDefaults.legacyPromptCraftSystemPromptV5]
     default:
       return mode
     }
@@ -51,7 +52,33 @@ enum ModeMigration {
     ensure(.dampfAblassen) { promptMode(defaultMode(.dampfAblassen), legacy.dampfAblassen) }
     ensure(.emojiText) { socialMode(defaultMode(.emojiText), legacy.emojiText) }
 
+    ensure(.englishTranslation) { englishMode(alongside: modes) }
+
     return (modes, completedOrder(order))
+  }
+
+  /// An existing custom English mode keeps its own name, ID, shortcut and configuration.
+  static func englishMode(alongside modes: [String: ModeConfig]) -> ModeConfig {
+    var mode = ModeConfig.default(for: .englishTranslation)
+    if modes.values.contains(where: {
+      $0.userName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "englisch"
+    }) {
+      mode.userName = "Englisch (Übersetzung)"
+    }
+    return mode
+  }
+
+  static func upgradeWritingModes(_ settings: inout AppSettings) {
+    guard settings.modesSchemaVersion < 6 else { return }
+    settings.modes = settings.modes.mapValues(refreshPrompt)
+    let id = WorkflowType.englishTranslation.rawValue
+    if settings.modes[id] == nil {
+      settings.modes[id] = englishMode(alongside: settings.modes)
+      if !settings.modeOrder.isEmpty && !settings.modeOrder.contains(id) {
+        settings.modeOrder.append(id)
+      }
+    }
+    settings.modesSchemaVersion = 6
   }
 
   private static func textImproverMode(

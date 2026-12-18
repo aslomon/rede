@@ -24,6 +24,10 @@ enum WorkflowRewriteProcessor {
     contextBudget: RewriteContextBudget = .cloud(),
     emailMemoryMatches: [EmailMemoryMatch]? = nil
   ) async throws -> WorkflowRewriteProcessingResult {
+    if purpose == .english {
+      return try await TranslationSource(text: cleanedRawText, duration: recordingDuration, mode: mode,
+                                         backend: backend).translate(using: rewrite, provider: provider)
+    }
     let memoryStartedAt = Date()
     let lookup = emailMemoryMatches == nil ? EmailMemoryLookup.start(
       dictatedText: cleanedRawText, context: automaticContext, loader: emailMemoryLoader, selection: selection) : nil
@@ -58,7 +62,7 @@ enum WorkflowRewriteProcessor {
     // Allowlisted purposes append a short overlay after the mode prompt; `.other` changes nothing.
     let systemPrompt = PreparedRewritePrompt(
       text: PurposeOverlay.apply(purpose, to: basePrompt, usingModePrompt: rewrite.systemPrompt),
-      writingExamples: writingExamples)
+      writingExamples: writingExamples, input: .drafting(rewrite, purpose: purpose))
     try SelectionRewriteContext.validateEdit(
       mode: rewrite.replyContextMode, selection: selection, systemPrompt: systemPrompt.text,
       dictatedText: cleanedRawText, budget: contextBudget)
@@ -121,6 +125,10 @@ enum WorkflowRewriteProcessor {
     contextBudget: RewriteContextBudget = .cloud(),
     emailMemoryLoader: EmailMemoryMatchLoader? = nil
   ) async throws -> WorkflowRewriteProcessingResult {
+    if mode == .englishTranslation || purpose == .english {
+      return try await TranslationSource(text: cleanedRawText, duration: recordingDuration, mode: mode,
+                                         backend: backend).translate(using: rewrite, provider: provider)
+    }
     let emailMemory = await writingMemory(
       text: cleanedRawText, context: automaticContext, loader: emailMemoryLoader,
       level: rewrite.semanticEmailEnrichmentLevel)
@@ -138,12 +146,9 @@ enum WorkflowRewriteProcessor {
     ) { writingExamples = $0 }
     let systemPrompt = PreparedRewritePrompt(
       text: PurposeOverlay.apply(purpose, to: basePrompt, usingModePrompt: rewrite.systemPrompt),
-      writingExamples: writingExamples)
+      writingExamples: writingExamples, input: .drafting(rewrite, purpose: purpose))
     WorkflowLatencyDiagnostics.logStage(
-      .promptConstruction,
-      mode: mode, backend: backend,
-      startedAt: promptStartedAt
-    )
+      .promptConstruction, mode: mode, backend: backend, startedAt: promptStartedAt)
 
     if rewrite.showTwoVariants, backend == .remote {
       return try await WorkflowRewriteVariantProcessor.resultWithConcurrentVariant(
@@ -188,6 +193,10 @@ enum WorkflowRewriteProcessor {
     emailMemoryLoader: EmailMemoryMatchLoader? = nil,
     contextBudget: RewriteContextBudget = .cloud()
   ) async throws -> WorkflowRewriteProcessingResult {
+    if mode == .englishTranslation || purpose == .english {
+      return try await TranslationSource(text: cleanedRawText, duration: recordingDuration, mode: mode,
+                                         backend: backend).translate(using: rewrite, provider: provider)
+    }
     let emailMemory = await writingMemory(
       text: cleanedRawText, context: automaticContext, loader: emailMemoryLoader,
       level: rewrite.semanticEmailEnrichmentLevel)
@@ -204,12 +213,9 @@ enum WorkflowRewriteProcessor {
     ) { writingExamples = $0 }
     let systemPrompt = PreparedRewritePrompt(
       text: PurposeOverlay.apply(purpose, to: basePrompt, usingModePrompt: rewrite.systemPrompt),
-      writingExamples: writingExamples)
+      writingExamples: writingExamples, input: .drafting(rewrite, purpose: purpose))
     WorkflowLatencyDiagnostics.logStage(
-      .promptConstruction,
-      mode: mode, backend: backend,
-      startedAt: promptStartedAt
-    )
+      .promptConstruction, mode: mode, backend: backend, startedAt: promptStartedAt)
 
     if rewrite.showTwoVariants, backend == .remote {
       return try await WorkflowRewriteVariantProcessor.resultWithConcurrentVariant(

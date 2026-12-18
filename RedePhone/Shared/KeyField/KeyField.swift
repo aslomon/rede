@@ -16,6 +16,9 @@ public enum KeyAction: Equatable, Sendable {
   /// Horizontal drag of the held waveform key: -1 left (lock on release), 0 neutral, 1 right (cancel on release).
   /// The second value is normalized horizontal travel within the two thresholds.
   case speechDrag(Int, CGFloat)
+  /// Finger position in points from the right, lock progress and whether audio has started.
+  case edgePull(EdgeMovement)
+  case edgeRelease(locked: Bool)
 }
 
 /// The shared key field: fills the proposed width, height is fixed per width (156…196 pt, four rows;
@@ -37,6 +40,7 @@ public struct KeyField: View {
   /// Key preview balloons while a key is down.
   public let previews: Bool
   public let showsMicrophone: Bool
+  let handleWidth: CGFloat
   public let action: (KeyAction) -> Void
 
   public init(
@@ -52,6 +56,7 @@ public struct KeyField: View {
     compactAlphabet: Bool = false,
     previews: Bool = true,
     showsMicrophone: Bool = true,
+    handleWidth: CGFloat = 0,
     action: @escaping (KeyAction) -> Void
   ) {
     self.uppercase = uppercase
@@ -66,6 +71,7 @@ public struct KeyField: View {
     self.compactAlphabet = compactAlphabet
     self.previews = previews
     self.showsMicrophone = showsMicrophone
+    self.handleWidth = handleWidth
     self.action = action
   }
 
@@ -86,7 +92,7 @@ public struct KeyField: View {
         uppercase: uppercase, keyboardType: keyboardType, returnKey: returnKey,
         needsGlobe: needsGlobe, split: split, recording: recording,
         largerLetters: largerLetters, numberRow: numberRow, compactAlphabet: compactAlphabet,
-        previews: previews, showsMicrophone: showsMicrophone),
+        previews: previews, showsMicrophone: showsMicrophone, handleWidth: handleWidth),
       feedback: feedback, action: action)
   }
 }

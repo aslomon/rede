@@ -36,7 +36,7 @@ struct ModeCardView: View {
 
   /// The slots that run a rewrite step — only these expose the Memory-context toggle.
   var isRewriteMode: Bool {
-    type == .textImprover || type == .dampfAblassen || type == .emojiText
+    type.isRewriteCapable
   }
 
   /// Memory context is only injected for the text-rewrite modes, not the Emoji/Social mode.
@@ -183,6 +183,7 @@ struct ModeCardView: View {
         ? "erst ein lokales sprachmodell laden, dann modus bearbeiten."
         : "erst OpenAI-Key verbinden, dann modus bearbeiten."
     }
+    if type == .englishTranslation { return type.subtitle }
     if type == .emojiText {
       return "emoji-dichte: \(config.rewrite.emojiDensity.displayName)."
     }
@@ -299,7 +300,14 @@ struct ModeCardView: View {
   // footer computed var removed — inline Divider before editorFooter where needed.
   @ViewBuilder
   private var advancedContent: some View {
-    if type == .emojiText {
+    if type == .englishTranslation {
+      systemPromptEditor
+      Text("deine anweisung bestimmt den stil der übersetzung. die ausgabe bleibt auf Englisch.")
+        .font(.system(size: 10))
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+      variantChoiceToggle
+    } else if type == .emojiText {
       systemPromptEditor
       if hasCustomPrompt {
         Text("emoji-dichte ist deaktiviert, solange eine eigene anweisung gesetzt ist.")

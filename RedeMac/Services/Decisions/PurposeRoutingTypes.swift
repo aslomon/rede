@@ -1,7 +1,7 @@
 import Foundation
 
 enum DictationPurpose: String, CaseIterable, Sendable {
-    case email, aiPrompt = "ai_prompt", social, other
+    case email, aiPrompt = "ai_prompt", social, english, other
 }
 
 struct DecisionContext: Equatable, Sendable {

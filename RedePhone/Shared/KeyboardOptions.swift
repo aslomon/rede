@@ -41,7 +41,7 @@ enum KeyboardEntry: String, CaseIterable, Codable {
     var hint: String {
         switch self {
         case .chooser: "tastatur nach rechts ziehen. mikrofon halten oder für freihändig nach links ziehen."
-        case .edge: "tippe sofort. zieh den violetten rand nach links bis zum schloss und lass los."
+        case .edge: "zieh vom violetten rand oder den rechten buchstaben nach links. beim schloss loslassen."
         }
     }
 }

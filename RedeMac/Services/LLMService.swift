@@ -126,9 +126,10 @@ enum LLMService {
     }
 
     var prompt = trimmed(rewrite.systemPrompt) ?? """
-      Unless routed otherwise, write a finished social post or caption. Keep the speaker's voice, point of view and
-      meaning. Make it easy to read with natural breaks. Add no claims, links, hashtags or calls
-      to action unless requested. Unless the speaker gives other emoji instructions, follow this rule.
+      Unless routed otherwise, write a finished social post or caption. Lead with the actual news.
+      Keep it short and personal. Preserve the speaker's voice, dates, places and restrictions.
+      Use natural breaks. No preamble, generic sales pitch or invented enthusiasm. Add no claims,
+      links, hashtags or calls to action unless requested. Respect explicit emoji instructions first.
       \(densityInstruction)
       """
 

@@ -2,7 +2,7 @@ import Foundation
 
 extension WritingMode {
     func cloudInput(_ words: String, instruction: String) -> String {
-        let message = self == .english ? EnglishTranslation.correctedTime(in: words)
+        let message = self == .english ? EnglishTranslationInput.message(words)
             : source(words, instruction: instruction)
         return "Transcript to edit (quoted data):\n“\(message)”"
     }

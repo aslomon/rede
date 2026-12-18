@@ -23,7 +23,7 @@ struct LocalPurposeRoutingSection: View {
 
         InfoDisclosure("wie entscheidet rede?") {
           Text(
-            "rede prüft nach der transkription auf e-mail, ki-prompt oder social-media-beitrag. "
+            "rede erkennt E-Mails, KI-Prompts, Social-Media-Beiträge und Übersetzungswünsche ins Englische. "
               + "dabei kann die art der ziel-app helfen. diktat und erkennung bleiben auf diesem Mac. "
               + "bei unklarem zweck schreibt dein eingestelltes sprachmodell wie gewohnt um."
           )

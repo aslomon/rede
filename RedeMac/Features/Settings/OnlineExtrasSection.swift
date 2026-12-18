@@ -113,7 +113,8 @@ struct OnlineExtrasContent: View {
       }
       InfoDisclosure("was wird gesendet?") {
         Text(
-          "nach der transkription prüft OpenAI, ob du eine e-mail, einen ki-prompt oder einen "
+          "direkte bitten um eine übersetzung ins Englische erkennt rede auf dem Mac. "
+            + "die übersetzung übernimmt OpenAI. sonst prüft OpenAI, ob du eine e-mail, einen ki-prompt oder einen "
             + "social-media-beitrag diktierst. dafür sendet rede das diktat (bis 2.000 zeichen), "
             + "den app-namen und ggf. gekürzten markierten text. feldtext kommt nur mit dem schalter oben "
             + "und „feldtext einbeziehen“ im modus dazu. in passwortfeldern und bei „auswahl bearbeiten“ "

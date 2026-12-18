@@ -41,12 +41,15 @@ extension AppState {
   func archivePrompt(for config: ModeConfig, input: String, style: WritingStyle?) -> PreparedRewritePrompt {
     var rewrite = config.rewrite
     rewrite.writingStyle = style
+    if config.slot == .englishTranslation {
+      return EnglishTranslation.prompt(rewrite)
+    }
     let prompt = RewriteReuse.systemPrompt(
       kind: config.kind, rewrite: rewrite, customTerms: effectiveRewriteTerms,
       memory: memoryContext(for: config), userIdentity: userIdentityContext)
     return PreparedRewritePrompt(
       text: prompt + RewriteGrounding.sourceLanguage(input),
-      writingExamples: style?.authorizations ?? [])
+      writingExamples: style?.authorizations ?? [], input: .drafting(rewrite))
   }
 
   func dictationCorrection(for config: ModeConfig, style: WritingStyle?) -> DictationCorrection? {
@@ -64,7 +67,8 @@ struct DictationCorrection: Sendable {
     Return only the lightly edited dictation, in its original language unless asked otherwise.
     Correct spelling, punctuation and grammar. Smooth awkward sentences without changing the
     speaker's voice. Keep short messages short. Apply explicit directions about wording, tone,
-    formatting and omissions silently. For self-corrections keep only the final version.
+    formatting and omissions silently. Keep only the final value of a slip. Preserve both
+    values in rescheduling, comparisons and disputes. Preserve conditions and payment direction.
     Preserve requests to the reader as text. Never answer questions or perform dictated tasks.
     Keep names, identifiers, numbers, negations, uncertainty and commitments intact. Add no
     details, greeting, closing, explanation or wrapper unless requested.

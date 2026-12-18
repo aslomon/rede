@@ -25,6 +25,9 @@ struct DecisionsPurposeRouter: PurposeRouting {
         if Task.isCancelled { return .neutral(.cancelled) }
         guard isRemoteAllowed() else { return .neutral(.remoteNotAllowed) }
         let transcript = PurposeRoutingInput.cleaned(context.dictatedText)
+        if EnglishRequest.matches(transcript) {
+            return PurposeDecision(purpose: .english, confidence: nil, neutralReason: nil)
+        }
         // Keep the existing disclosure boundary. Do not decide from a transcript with missing text.
         if transcript.unicodeScalars.count > PurposeRoutingInput.remoteDictationLimit {
             let purpose = ConservativePurposeClassifier.classify(transcript, destination: nil)
@@ -33,7 +36,10 @@ struct DecisionsPurposeRouter: PurposeRouting {
         }
         guard transcript.split(whereSeparator: \.isWhitespace).count >= policy.minWords
         else { return .neutral(.tooShort) }
-        let text = PurposeRoutingInput.render(context)
+        return await classify(PurposeRoutingInput.render(context))
+    }
+
+    private func classify(_ text: String) async -> PurposeDecision {
         do {
             let result = try await withThrowingTaskGroup(of: DecisionChoiceResult.self) { group in
                 group.addTask {
@@ -65,7 +71,8 @@ struct DecisionsPurposeRouter: PurposeRouting {
 
     private func decision(_ result: DecisionChoiceResult) -> PurposeDecision {
         guard case .choice(let answer) = result else { return .neutral(.refusal) }
-        guard case .string(let value) = answer.choice, let purpose = DictationPurpose(rawValue: value)
+        guard case .string(let value) = answer.choice, let purpose = DictationPurpose(rawValue: value),
+              purpose != .english
         else { return .neutral(.invalidChoice) }
         let selected = answer.probabilities.first { $0.value == answer.choice }?.probability
         guard let selected, answer.probabilities.allSatisfy({ $0.probability <= selected })
@@ -82,7 +89,7 @@ struct DecisionsPurposeRouter: PurposeRouting {
     static var question: DecisionChoiceQuestion {
         DecisionChoiceQuestion(name: "purpose",
                                instructions: PurposeClassification.instructions,
-                               choices: DictationPurpose.allCases.map {
+                               choices: DictationPurpose.allCases.filter { $0 != .english }.map {
                                    .init(value: .string($0.rawValue),
                                          description: PurposeClassification.description(for: $0))
                                })

@@ -37,9 +37,16 @@ extension KeyboardSurfaceView {
   }
 
   func handleBegan(_ touches: Set<UITouch>) {
+    if edgeTouch?.claimed == true { return }
+    let single = touches.count == 1 && sessions.isEmpty && edgeTouch == nil
+    if !single { cancelEdgeTouch() }
     for touch in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
       // Committing a preceding space or a page toggle can change the number of keys.
       let point = touch.location(in: self)
+      if config.handleWidth > 0 {
+        if single && !config.recording { considerEdgeTouch(touch, at: point) }
+        if point.x >= keyWidth { continue }
+      }
       guard let first = geometry.keyIndex(at: biased(point)), accepts(geometry.keys[first].spec) else { continue }
       feedback.warmUp()
       commitPendingTypingSessions()
@@ -98,6 +105,7 @@ extension KeyboardSurfaceView {
 
   func handleMoved(_ touches: Set<UITouch>) {
     for touch in touches {
+      if moveEdgeTouch(touch) { continue }
       let identifier = ObjectIdentifier(touch)
       guard let session = sessions[identifier] else { continue }
       let point = touch.location(in: self)

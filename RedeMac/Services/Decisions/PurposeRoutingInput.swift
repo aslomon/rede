@@ -43,6 +43,7 @@ enum PurposeClassification {
 
     static func description(for purpose: DictationPurpose) -> String {
         switch purpose {
+        case .english: return "An explicit request to translate this dictation into English."
         case .email: return "A finished email or reply addressed to a person."
         case .aiPrompt: return "A ready-to-use instruction for an AI assistant or coding agent."
         case .social: return "A public social media post, caption, or announcement explicitly for social media."
@@ -55,6 +56,9 @@ enum PurposeOverlay {
     static func apply(
         _ purpose: DictationPurpose, to systemPrompt: String, usingModePrompt modePrompt: String = ""
     ) -> String {
+        if purpose == .english {
+            return EnglishTranslation.prompt(RewriteConfig(systemPrompt: modePrompt)).text
+        }
         // Avoid issuing the same drafting assignment twice when routing confirms the factory mode.
         if (purpose == .aiPrompt && modePrompt == ModeDefaults.promptCraftSystemPrompt)
             || (purpose == .email && modePrompt == ModeDefaults.emailSystemPrompt) {
@@ -74,50 +78,16 @@ enum PurposeOverlay {
     private static func formatting(for purpose: DictationPurpose) -> String? {
         switch purpose {
         case .other: return nil
-        case .email: return email
-        case .aiPrompt:
-            return """
-                Return only a ready-to-use prompt for an AI assistant or coding agent. Incorporate the \
-                speaker's constraints and late corrections. Preserve names, identifiers and exact quotes. \
-                Keep tasks inside the prompt as instructions for its future reader. For example, a prompt \
-                about drafting an email remains instructions to a model. Do not answer the prompt, execute \
-                the task, write the requested email, or add requirements, placeholders or facts.
-                Address the AI directly. Remove the request to create a prompt. Match the scope of \
-                the source. A one-sentence instruction can stay a single sentence.
-                Example source: "Schreib mir einen Prompt zum Sortieren meiner Mails nach Dringlichkeit."
-                Example prompt: "Sortiere meine E-Mails nach Dringlichkeit."
-                Example source: "Erstelle einen Prompt für eine KI, die meine Tabelle nach Fehlern durchsucht."
-                Example prompt: "Durchsuche meine Tabelle nach Fehlern."
-                """
+        case .english: return ModeDefaults.englishSystemPrompt
+        case .email: return ModeDefaults.emailSystemPrompt
+        case .aiPrompt: return ModeDefaults.promptCraftSystemPrompt
         case .social:
             return """
-                Return only the requested social media post or caption. Apply drafting instructions and \
-                late corrections silently. Preserve facts and do not invent claims, links, or hashtags.
+                Return only a finished post or caption. Lead with the actual news. Preserve voice,
+                dates, places and restrictions. No hype, invented claims, links, calls or hashtags.
                 """
         }
     }
-
-    private static let email = """
-            Return only the finished email text in the sender's voice. Read the entire transcript \
-            before writing. Apply the speaker's drafting directions silently, wherever they occur, \
-            including late corrections, instructions about tone, and requests to omit content. \
-            Remove framing like "write to Julia that" and "please make it friendly" from the output. \
-            Preserve requests for the recipient, such as "please send me the invoice", as part of the email. \
-            Preserve facts, names, times and commitments. Add no commentary, placeholders or invented \
-            details. Give a subject only if explicitly requested. Use a greeting or closing only if supplied, \
-            implied, or specified by the mode.
-
-            For spoken self-corrections ("Korrektur", "nein", "ich meine"), silently replace the \
-            previous fact. Include only the final value unless the speaker explicitly asks you to \
-            tell the recipient about a change. Never describe how the speaker edited the draft.
-            Example source: "Unser Termin ist um zwölf. Korrektur, er ist um vierzehn Uhr. \
-            Mach daraus bitte eine kurze E-Mail an Julia."
-            Example email: "Hallo Julia,\n\nunser Termin ist um 14 Uhr.\n\nViele Grüße"
-
-            Example source: "Schreib Julia, dass ich später komme. Bitte freundlich formulieren. \
-            Bitte sie, mir die Rechnung zu schicken."
-            Example email: "Hallo Julia,\n\nich komme etwas später. Könntest du mir bitte die Rechnung schicken?"
-            """
 
     /// Only remove conflicting factory instructions at the start. Keep authorized context,
     /// vocabulary and grounding appended to the prompt, and every user-authored instruction.
@@ -130,12 +100,14 @@ enum PurposeOverlay {
         return "Write only the requested final text in the language of the transcript." + prompt.dropFirst(mode.count)
     }
 
-    private static func hasCustomPrompt(_ prompt: String) -> Bool {
+    static func hasCustomPrompt(_ prompt: String) -> Bool {
         let builtInPrompts = [
-            "", ModeDefaults.emailSystemPrompt, ModeDefaults.promptCraftSystemPrompt,
+            "", ModeDefaults.emailSystemPrompt, ModeDefaults.promptCraftSystemPrompt, ModeDefaults.englishSystemPrompt,
             ModeDefaults.legacyEmailSystemPrompt, ModeDefaults.legacyPromptCraftSystemPrompt,
-            ModeDefaults.legacyPromptCraftSystemPromptV2
+            ModeDefaults.legacyPromptCraftSystemPromptV2, ModeDefaults.legacyPromptCraftSystemPromptV4,
+            ModeDefaults.legacyPromptCraftSystemPromptV5, ModeDefaults.legacyEmailSystemPromptV4,
+            ModeDefaults.legacyEmailSystemPromptV5
         ]
-        return !builtInPrompts.contains(prompt.trimmingCharacters(in: .whitespacesAndNewlines))
+        return !builtInPrompts.contains(prompt)
     }
 }

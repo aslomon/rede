@@ -13,6 +13,7 @@ enum RewriteRequestAuthorization {
 struct PreparedRewritePrompt: Sendable {
   let text: String
   let writingExamples: [MemoryWorkAuthorization]
+  var input: RewriteInput = .plain
 
   func rewrite(
     provider: any RewriteProvider, userText: String, temperature: Double, alternative: Bool = false
@@ -22,7 +23,7 @@ struct PreparedRewritePrompt: Sendable {
       try RewriteRequestAuthorization.check()
       do {
         let outcome = try await provider.rewrite(
-          systemPrompt: systemPrompt, userText: userText, temperature: temperature)
+          systemPrompt: systemPrompt, userText: input.render(userText), temperature: temperature)
         try RewriteRequestAuthorization.check()
         return outcome
       } catch {

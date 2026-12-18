@@ -16,6 +16,7 @@ enum ModeTemplate: String, CaseIterable, Identifiable, Sendable {
   case email
   case prompt
   case social
+  case english
 
   var id: String { rawValue }
 
@@ -25,6 +26,7 @@ enum ModeTemplate: String, CaseIterable, Identifiable, Sendable {
     case .email: return "E-Mail"
     case .prompt: return "Prompt"
     case .social: return "Social Media"
+    case .english: return "Englisch"
     }
   }
 
@@ -34,6 +36,7 @@ enum ModeTemplate: String, CaseIterable, Identifiable, Sendable {
     case .email: return "envelope"
     case .prompt: return "text.bubble"
     case .social: return "at"
+    case .english: return "character.bubble"
     }
   }
 
@@ -43,6 +46,7 @@ enum ModeTemplate: String, CaseIterable, Identifiable, Sendable {
     case .email: return .textImprover
     case .prompt: return .dampfAblassen
     case .social: return .emojiText
+    case .english: return .englishTranslation
     }
   }
 
@@ -302,7 +306,7 @@ struct ModeConfig: Codable, Sendable, Identifiable {
   static func defaultKind(for slot: WorkflowType) -> ModeKind {
     switch slot {
     case .transcription, .localTranscription: return .transcribeOnly
-    case .textImprover, .dampfAblassen: return .transcribeThenRewrite
+    case .textImprover, .dampfAblassen, .englishTranslation: return .transcribeThenRewrite
     case .emojiText: return .transcribeThenEmoji
     }
   }
@@ -315,6 +319,7 @@ struct ModeConfig: Codable, Sendable, Identifiable {
     case .textImprover: return "E-Mail"
     case .dampfAblassen: return "Prompt"
     case .emojiText: return "Social"
+    case .englishTranslation: return ModeTemplate.english.displayName
     }
   }
 
@@ -333,6 +338,8 @@ struct ModeConfig: Codable, Sendable, Identifiable {
         systemPrompt: ModeDefaults.promptCraftSystemPrompt,
         useAutomaticFieldContext: true,
         useMemoryContext: true)
+    case .englishTranslation:
+      return RewriteConfig(systemPrompt: ModeDefaults.englishSystemPrompt)
     case .emojiText, .transcription, .localTranscription:
       return RewriteConfig()
     }
@@ -349,6 +356,7 @@ struct ModeConfig: Codable, Sendable, Identifiable {
     switch slot {
     case .textImprover, .dampfAblassen: config.modelID = RewriteModelRegistry.legacyStrongModelID
     case .emojiText: config.modelID = RewriteModelRegistry.legacyFastModelID
+    case .englishTranslation: break // New slot with no historical model.
     case .transcription, .localTranscription: config.modelID = RewriteModelRegistry.defaultModelID
     }
     return config
@@ -408,7 +416,7 @@ struct ModeConfig: Codable, Sendable, Identifiable {
 // MARK: - Curated default prompts
 
 enum ModeDefaults {
-  static let emailSystemPrompt = """
+  static let legacyEmailSystemPromptV5 = """
     Write only the finished email in the sender's voice. Turn notes into a coherent message with
     short paragraphs. Remove framing about writing the email. Keep requests to the recipient as
     requests, even when instructions about phrasing follow them. Match the relationship and the
@@ -421,7 +429,7 @@ enum ModeDefaults {
     Keep both times in a real rescheduling message like "von 9 auf 11 Uhr verschoben".
     """
 
-  static let promptCraftSystemPrompt = """
+  static let legacyPromptCraftSystemPromptV5 = """
     Return a single ready-to-use prompt addressed directly to the intended assistant. State the
     actual task once. Remove the request to create a prompt, even if repeated. Keep instructions
     intended for the next assistant, including its requested output format. Never carry out the

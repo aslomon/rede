@@ -8,6 +8,7 @@ enum WorkflowType: String, CaseIterable, Identifiable, Codable {
   case textImprover
   case dampfAblassen
   case emojiText
+  case englishTranslation
 
   var id: String { rawValue }
 
@@ -22,6 +23,7 @@ enum WorkflowType: String, CaseIterable, Identifiable, Codable {
     case .textImprover: return "rede+"
     case .dampfAblassen: return "rede $%&!"
     case .emojiText: return "rede :)"
+    case .englishTranslation: return "Englisch"
     }
   }
 
@@ -37,6 +39,7 @@ enum WorkflowType: String, CaseIterable, Identifiable, Codable {
     case .textImprover: return "geschrieben sprechen."
     case .dampfAblassen: return "frust rein. entspannt raus."
     case .emojiText: return "text rein. emojis dazu."
+    case .englishTranslation: return "übersetzt dein diktat ins Englische."
     }
   }
 
@@ -47,6 +50,7 @@ enum WorkflowType: String, CaseIterable, Identifiable, Codable {
     case .textImprover: return "fn + Control"
     case .dampfAblassen: return "fn + Option"
     case .emojiText: return "fn + Cmd"
+    case .englishTranslation: return "nicht gesetzt"
     }
   }
 
@@ -57,6 +61,7 @@ enum WorkflowType: String, CaseIterable, Identifiable, Codable {
     case .textImprover: return "purple"
     case .dampfAblassen: return "orange"
     case .emojiText: return "cyan"
+    case .englishTranslation: return "purple"
     }
   }
 }

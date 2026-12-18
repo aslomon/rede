@@ -3,9 +3,8 @@ import Foundation
 enum RewriteVariantBuilder {
   static func secondVariantPrompt(_ systemPrompt: String) -> String {
     systemPrompt
-      + "\n\nErzeuge diesmal eine zweite, klar alternative Version derselben Nachricht. "
-      + "Behalte alle Fakten exakt bei, aber variiere Struktur, Einstieg, Satzrhythmus und "
-      + "Formulierungen deutlich. Gib nicht dieselbe Version mit nur kleinen Wortwechseln zurück."
+      + "\n\nVary wording and sentence structure. Keep the requested output language, "
+      + "meaning, facts, restrictions, register and format. Return only the finished text."
   }
 
   static func uniqueVariants(first: String, second: String) -> [RewriteVariant] {

@@ -169,6 +169,8 @@ enum HotkeyRegistry {
       return HotkeyConfig(modeID: modeID, modifiers: [.function, .option])
     case .emojiText:
       return HotkeyConfig(modeID: modeID, modifiers: [.function, .command])
+    case .englishTranslation:
+      return HotkeyConfig(modeID: modeID, isEnabled: false)
     }
   }
 

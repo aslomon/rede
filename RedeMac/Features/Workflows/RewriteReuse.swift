@@ -6,7 +6,7 @@ extension WorkflowType {
   /// The modes whose pipeline ends in an LLM rewrite step and can therefore be re-run on a stored
   /// raw transcript WITHOUT a new recording. Plain transcription has nothing to re-run.
   /// Pure + static so the archive UI and tests can list them without an `AppState`.
-  static let rewriteCapableModes: [WorkflowType] = [.textImprover, .dampfAblassen, .emojiText]
+  static let rewriteCapableModes: [WorkflowType] = [.textImprover, .dampfAblassen, .emojiText, .englishTranslation]
 
   /// True when this slot runs an LLM rewrite step that can be re-applied to a raw transcript.
   var isRewriteCapable: Bool { Self.rewriteCapableModes.contains(self) }

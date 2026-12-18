@@ -1209,9 +1209,8 @@ final class AppState {
 
   /// Match the exact prior factory text, including in duplicated modes. Never refresh consents.
   private func refreshDefaultPromptsIfNeeded() {
-    guard appSettings.modesSchemaVersion < 5 else { return }
-    appSettings.modes = appSettings.modes.mapValues(ModeMigration.refreshPrompt)
-    appSettings.modesSchemaVersion = 5
+    guard appSettings.modesSchemaVersion < 6 else { return }
+    ModeMigration.upgradeWritingModes(&appSettings)
     saveSettings()
   }
 
@@ -1242,6 +1241,7 @@ final class AppState {
 
   func workflowSubtitle(for config: ModeConfig) -> String {
     let type = config.slot
+    if type == .englishTranslation { return type.subtitle }
     if type == .emojiText {
       return "emoji-dichte: \(config.rewrite.emojiDensity.displayName)."
     }
@@ -1261,7 +1261,7 @@ final class AppState {
     case .transcription, .localTranscription:
       if appSettings.secureLocalModeEnabled { return localTranscriptionSubtitle }
       return "online · OpenAI"
-    case .textImprover, .dampfAblassen, .emojiText:
+    case .textImprover, .dampfAblassen, .emojiText, .englishTranslation:
       switch resolvedRewriteBackend(for: type) {
       case .local:
         return localRewriteSubtitle()
@@ -1454,9 +1454,10 @@ final class AppState {
       activeWorkflow = workflow
       workflow.start()
 
-    case .dampfAblassen:
+    case .dampfAblassen, .englishTranslation:
       let remote = trackedRemoteContext(backend: transcriptionBackend)
       let workflow = DampfAblassenWorkflow(
+        type: config.slot,
         rewrite: rewrite,
         provider: rewriteProvider(for: config),
         customTerms: effectiveCustomTerms,
@@ -1563,7 +1564,7 @@ final class AppState {
     switch config.slot {
     case .transcription, .localTranscription:
       return true
-    case .textImprover, .dampfAblassen, .emojiText:
+    case .textImprover, .dampfAblassen, .emojiText, .englishTranslation:
       return rewriteBackendReady(for: config)
     }
   }

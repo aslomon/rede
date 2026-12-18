@@ -20,6 +20,7 @@ enum ConservativePurposeClassifier {
     ]
 
     static func classify(_ transcript: String, destination: PasteContextCategory?) -> DictationPurpose {
+        if EnglishRequest.matches(transcript) { return .english }
         if let purpose = explicitPurpose(in: transcript) { return purpose }
         guard destination != .chat, !isQuotedStatement(transcript) else { return .other }
         let namedRecipient =

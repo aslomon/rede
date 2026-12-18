@@ -59,7 +59,7 @@ struct ModelsStepView: View {
         SectionLabel(text: "sprachmodell", icon: "text.bubble")
         InfoDisclosure("wofür") {
           Text(
-            "formuliert E-Mail, Prompt und Social auf deinem Mac um. für Diktat ist es optional."
+            "schreibt E-Mails, Prompts und Beiträge und übersetzt ins Englische. für Diktat optional."
           )
         }
 

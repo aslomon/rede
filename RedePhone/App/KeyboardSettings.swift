@@ -127,7 +127,7 @@ struct KeyboardSettings: View {
   private var gestureSection: some View {
     Section("gesten") {
       if library.preferences.keyboard.entry == .edge {
-        gesture("rand nach links ziehen", "freihändig", symbol: "mic.fill")
+        gesture("von rechts ziehen", "freihändig", symbol: "mic.fill")
         gesture("zurückziehen", "abbrechen", symbol: "arrow.right")
       } else {
         gesture("tastatur nach rechts", "tasten öffnen", symbol: "keyboard")

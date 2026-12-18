@@ -5,6 +5,7 @@ extension KeyboardSurfaceView {
 
   func handleEnded(_ touches: Set<UITouch>) {
     for touch in touches {
+      if endEdgeTouch(touch) { continue }
       let identifier = ObjectIdentifier(touch)
       guard let session = sessions.removeValue(forKey: identifier) else { continue }
       finish(session, identifier: identifier, end: .lifted(touch.location(in: self)))
@@ -14,12 +15,16 @@ extension KeyboardSurfaceView {
   func handleCancelled(_ touches: Set<UITouch>) {
     for touch in touches {
       let identifier = ObjectIdentifier(touch)
+      if edgeTouch?.id == identifier { cancelEdgeTouch() }
       guard let session = sessions.removeValue(forKey: identifier) else { continue }
       finish(session, identifier: identifier, end: .interrupted)
     }
   }
 
-  func cancelAllSessions() { cancelSessions { _ in true } }
+  func cancelAllSessions() {
+    cancelEdgeTouch()
+    cancelSessions { _ in true }
+  }
 
   /// Ends every session the predicate picks, without committing it.
   func cancelSessions(where matches: (TouchSession) -> Bool) {

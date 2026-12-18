@@ -31,17 +31,11 @@ enum EnglishTranslation {
         #else
         let options = GenerationOptions(sampling: .greedy)
         #endif
-        let words = correctedTime(in: words)
+        let words = EnglishTranslationInput.message(words)
         let result = try await session.respond(to: "Translate into English:\n\(words)",
                                                generating: Draft.self, options: options)
         let value = result.content.translation.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { throw LLMError.noContent }
         return value
-    }
-
-    static func correctedTime(in words: String) -> String {
-        words.replacingOccurrences(
-            of: #"(?i)\b[0-9]{1,2}(?::[0-9]{2})? uhr,? (?:nein|korrektur),? (?:um )?(?=\d{1,2}(?::\d{2})? uhr\b)"#,
-            with: "", options: .regularExpression)
     }
 }

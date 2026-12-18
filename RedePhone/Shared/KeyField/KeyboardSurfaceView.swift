@@ -13,6 +13,7 @@ struct KeyFieldConfig: Equatable {
   var compactAlphabet = false
   var previews = true
   var showsMicrophone = true
+  var handleWidth: CGFloat = 0
 }
 
 /// One UIView owns every touch, so two thumbs, slides and gestures never fight a gesture-recognizer system.
@@ -33,6 +34,8 @@ final class KeyboardSurfaceView: UIView, UIInputViewAudioFeedback {
   var builtContext: KeyContext?
 
   var sessions: [ObjectIdentifier: TouchSession] = [:]
+  var edgeTouch: EdgeTouch?
+  var keyWidth: CGFloat { max(0, bounds.width - config.handleWidth) }
   var popupPool: [KeyPopupView] = []
   var heldShiftTouch: ObjectIdentifier?
   var shiftUsedWhileHeld = false
@@ -81,10 +84,16 @@ final class KeyboardSurfaceView: UIView, UIInputViewAudioFeedback {
   /// above all the held waveform key — is never interrupted.
   func apply(_ new: KeyFieldConfig) {
     let old = config
+    if old.keyboardType != new.keyboardType || old.handleWidth != new.handleWidth || old.split != new.split {
+      cancelEdgeTouch()
+    }
     config = new
     guard old != new || builtContext == nil else { return }
     // A recording started: nothing but the held waveform key may still be mid-gesture.
-    if new.recording, !old.recording { cancelSessions { $0.mode != .speaking } }
+    if new.recording, !old.recording {
+      if edgeTouch?.started != true { cancelEdgeTouch() }
+      cancelSessions { $0.mode != .speaking }
+    }
     if old.keyboardType != new.keyboardType {
       page = Self.initialPage(for: new.keyboardType)
       shift = ShiftState()
@@ -97,7 +106,7 @@ final class KeyboardSurfaceView: UIView, UIInputViewAudioFeedback {
   }
 
   private func makeContext() -> KeyContext {
-    let width = bounds.width
+    let width = keyWidth
     let alphabetic = page == .letters || page == .numbers || page == .symbols
     return KeyContext(
       keyboardType: config.keyboardType, returnKey: config.returnKey, needsGlobe: config.needsGlobe,
@@ -113,6 +122,9 @@ final class KeyboardSurfaceView: UIView, UIInputViewAudioFeedback {
   override func layoutSubviews() {
     super.layoutSubviews()
     guard bounds.width > 0, bounds.height > 0 else { return }
+    if let edgeTouch, edgeTouch.width != bounds.width || edgeTouch.height != bounds.height {
+      cancelEdgeTouch()
+    }
     let context = makeContext()
     let rebuilt = context != builtContext
     if rebuilt {
@@ -122,7 +134,7 @@ final class KeyboardSurfaceView: UIView, UIInputViewAudioFeedback {
       rows = KeyLayoutBuilder.rows(for: context)
     }
     geometry = KeyGeometry(
-      rows: rows, size: bounds.size, split: context.split,
+      rows: rows, size: CGSize(width: keyWidth, height: bounds.height), split: context.split,
       metrics: context.larger ? .large : .standard)
     if rebuilt || keyViews.count != geometry.keys.count { rebuildViews() }
     UIView.performWithoutAnimation {
@@ -158,7 +170,7 @@ final class KeyboardSurfaceView: UIView, UIInputViewAudioFeedback {
     let rowHeight =
       (bounds.height - KeyMetrics.topInset - KeyMetrics.bottomInset) / CGFloat(max(rows.count, 1))
     emojiPanel.frame = CGRect(
-      x: 0, y: KeyMetrics.topInset, width: bounds.width, height: rowHeight * 3)
+      x: 0, y: KeyMetrics.topInset, width: keyWidth, height: rowHeight * 3)
   }
 
   // MARK: Touch entry points (logic lives in the +Touch extensions)

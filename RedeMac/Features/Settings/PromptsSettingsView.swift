@@ -28,7 +28,7 @@ struct PromptsSettingsView: View {
 
       InfoDisclosure("was modi tun") {
         Text(
-          "Freitext fügt nur das diktat ein. E-Mail, Prompt und Social formulieren dein diktat mit eigenen anweisungen um."
+          "Freitext fügt dein diktat ein. Englisch übersetzt es. E-Mail, Prompt und Social formulieren es um."
         )
       }
     }

@@ -48,6 +48,7 @@ final class TypingSession {
     var showingModes = false
     var pressedChoice: Bool?
     var choiceTravel: CGFloat = 0
+    var edgeMovement = EdgeMovement.resting
     var keySlide = KeyboardSlide()
     var keyExpansion: CGFloat { keySlide.expansion }
     var pressing = false
@@ -213,7 +214,12 @@ final class TypingSession {
     }
 
     func handle(_ action: KeyAction) {
+        if handleEdge(action) { return }
         guard let target else { return }
+        perform(action, target: target)
+    }
+
+    private func perform(_ action: KeyAction, target: TypingTarget) {
         let last = previousSpace
         previousSpace = nil
         switch action {

@@ -84,6 +84,7 @@ struct TypingBoard: View {
             if visible { typing.clearHold() }
         }
         .onDisappear {
+            typing.releaseEdge(locked: false)
             typing.revision.close()
             typing.clearHold()
             typing.endChoice()
@@ -130,7 +131,9 @@ struct TypingBoard: View {
                 if typing.options.entry == .edge {
                     rail.frame(height: typing.options.railHeight)
                         .allowsHitTesting(!typing.speechHeld)
-                    EdgeMicrophone(typing: typing, split: split) { field(split: split) }
+                    EdgeMicrophone(typing: typing, split: split) { width in
+                        field(split: split, handleWidth: width)
+                    }
                         .zIndex(1)
                 } else {
                     rail.frame(height: typing.options.railHeight)
@@ -150,14 +153,15 @@ struct TypingBoard: View {
         .onChange(of: offer) { choosing = false }
     }
 
-    private func field(split: Bool) -> some View {
+    private func field(split: Bool, handleWidth: CGFloat = 0) -> some View {
         let options = typing.options
         return KeyField(uppercase: typing.uppercase, keyboardType: typing.keyboardType,
                         returnKey: typing.returnKey, needsGlobe: typing.needsGlobe,
                         split: split, recording: active, feedback: options.feedback,
                         largerLetters: options.largerLetters, numberRow: options.numberRow && !typing.numeric,
                         compactAlphabet: options.compactAlphabet, previews: options.previews,
-                        showsMicrophone: options.entry == .chooser, action: typing.handle)
+                        showsMicrophone: options.entry == .chooser, handleWidth: handleWidth,
+                        action: typing.handle)
     }
 
     @ViewBuilder private var rail: some View {
