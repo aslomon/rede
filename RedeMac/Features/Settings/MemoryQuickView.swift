@@ -14,6 +14,10 @@ struct MemoryQuickView: View {
       ) {
         VStack(spacing: 6) {
           QuickStatusRow(icon: "clock.arrow.circlepath", title: "verlauf") { archivePill }
+          QuickStatusRow(icon: "textformat", title: "schreibstil",
+            jump: (label: "öffnen", perform: { open(.memory) })) {
+            RedeStatusPill(state: .muted, label: MemoryPrivacyCopy.writingStyleLabel(appState.appSettings))
+          }
           QuickStatusRow(icon: "brain", title: "memory") {
             RedeStatusPill(
               state: appState.isUnifiedMemoryEnabled && appState.isArchiveEnabled ? .ready : .muted,

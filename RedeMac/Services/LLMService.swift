@@ -47,12 +47,21 @@ enum LLMService {
       prompt += block
     }
 
-    if forActualRewrite { prompt += RewriteGrounding.fidelity }
+    var authorizations: [MemoryWorkAuthorization] = []
+    if forActualRewrite {
+      prompt += RewriteGrounding.fidelity
+      if let style = rewrite.writingStyle, style.isCurrent {
+        prompt += style.instruction
+        authorizations = style.authorizations
+      }
+    }
     prompt = RewritePromptContext.append(
       to: prompt, input: .init(
         rewrite: rewrite, selection: selection, automaticContext: automaticContext,
         emailMemory: emailMemory, dictatedText: dictatedText, budget: contextBudget),
-      onExamples: onWritingExamples)
+      onExamples: { authorizations.append(contentsOf: $0) })
+    if forActualRewrite { prompt += RewriteGrounding.sourceLanguage(dictatedText) }
+    if !authorizations.isEmpty { onWritingExamples(authorizations) }
 
     return prompt
   }
@@ -111,48 +120,45 @@ enum LLMService {
   ) -> String {
     let densityInstruction: String
     switch rewrite.emojiDensity {
-    case .wenig:
-      densityInstruction = "Setze nur vereinzelt Emojis ein, maximal 1-2 pro Absatz."
-    case .mittel:
-      densityInstruction = "Setze regelmaessig passende Emojis ein, etwa alle 1-2 Saetze."
-    case .viel:
-      densityInstruction = "Setze grosszuegig Emojis ein, gerne mehrere pro Satz."
+    case .wenig: densityInstruction = "Use emojis sparingly, at most one or two per paragraph."
+    case .mittel: densityInstruction = "Use a fitting emoji every one or two sentences."
+    case .viel: densityInstruction = "Use emojis generously where they fit."
     }
 
-    let customPrompt = rewrite.systemPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
-    var prompt =
-      customPrompt.isEmpty
-      ? "Du erhaeltst ein gesprochenes Transkript. Gib den Text moeglichst originalgetreu zurueck, aber fuege passende Emojis ein. \(densityInstruction) Korrigiere offensichtliche Sprach- und Grammatikfehler. Behalte den Stil und die Bedeutung bei. Gib NUR den Text mit Emojis zurueck, keine Erklaerungen."
-      : customPrompt
+    var prompt = trimmed(rewrite.systemPrompt) ?? """
+      Unless routed otherwise, write a finished social post or caption. Keep the speaker's voice, point of view and
+      meaning. Make it easy to read with natural breaks. Add no claims, links, hashtags or calls
+      to action unless requested. Unless the speaker gives other emoji instructions, follow this rule.
+      \(densityInstruction)
+      """
 
     if !customTerms.isEmpty {
       prompt +=
         "\n\nWichtig: Diese Eigennamen und Fachbegriffe müssen exakt so geschrieben werden: \(customTerms.joined(separator: ", "))"
     }
 
-    if forActualRewrite { prompt += RewriteGrounding.fidelity }
+    if forActualRewrite {
+      prompt += RewriteGrounding.fidelity
+      if let style = rewrite.writingStyle, style.isCurrent { prompt += style.instruction }
+    }
     return prompt
   }
 
   // MARK: - Helpers
 
   private static func defaultImproverPrompt(tone: TextImprovementSettings.TextTone) -> String {
-    var prompt = """
-      Du bist ein Lektor und Schreibassistent. Verbessere den folgenden Text:
-      - Korrigiere Rechtschreibung und Grammatik
-      - Verbessere die Formulierung und den Lesefluss
-      - Behalte die urspruengliche Bedeutung bei
-      - Gib NUR den verbesserten Text zurueck, keine Erklaerungen
-      """
+    let register: String
     switch tone {
-    case .formal:
-      prompt += "\n- Verwende einen formellen, professionellen Ton"
-    case .neutral:
-      prompt += "\n- Verwende einen neutralen, klaren Ton"
-    case .casual:
-      prompt += "\n- Verwende einen lockeren, natuerlichen Ton"
+    case .formal: register = "formal and professional"
+    case .neutral: register = "clear and neutral"
+    case .casual: register = "casual and natural"
     }
-    return prompt
+    return """
+      Return only the improved text. Smooth awkward wording, sentence structure and paragraph
+      breaks without changing meaning or adding details. Keep concise text concise. Preserve
+      requests to the reader and questions instead of answering them. Unless directed otherwise,
+      use a \(register) tone.
+      """
   }
 
   private static func trimmed(_ value: String?) -> String? {

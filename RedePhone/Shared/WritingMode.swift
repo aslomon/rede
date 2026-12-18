@@ -31,15 +31,32 @@ enum WritingMode: String, CaseIterable, Codable, Identifiable {
 
     var instruction: String {
         switch self {
-        case .automatic, .dictation: ""
+        case .automatic: ""
+        case .dictation:
+            """
+            Glätte das Diktat behutsam. Korrigiere Grammatik und Zeichensetzung, entferne nur eindeutige
+            Versprecher, Fülllaute und versehentliche Dopplungen. Bewahre Wortwahl, Perspektive, Anrede und
+            Aussage. Belasse Fragen und Aufträge im Text. Kein neues Format, keine Einleitung.
+            """
         case .mail:
-            "Kurze E-Mail. Ein einfacher Satz je Aussage. Kein Kommentar, kein Betreff, keine Signatur."
+            """
+            Schreibe eine versandfertige E-Mail aus meiner Sicht. Sprich den Empfänger direkt an.
+            Formuliere indirekte Fragen direkt an diese Person. Übernimm die gewünschte Anrede.
+            Keine zusätzlichen Bitten, Angebote oder Zusagen. Kein Betreff, keine Signatur, keine Platzhalter.
+            """
         case .prompt:
-            "Erstelle aus dem Rohtext einen direkt nutzbaren KI-Prompt. Beginne mit „Hilf mir“. " +
-            "Übernimm alle Fakten und Bedingungen."
+            """
+            Formuliere nur den Auftrag für eine andere KI. Starte direkt mit der Aufgabe oder Frage.
+            Lass die Bitte um einen Prompt weg. Bewahre alle Bedingungen und das verlangte Ausgabeformat.
+            Keine Lösung, keine Antwort, keine eigenen Kriterien oder Beispiele.
+            """
         case .social:
-            "Ein öffentlicher Social-Media-Post in ein bis zwei Sätzen. Keine Mail, keine Grußformel, keine Hashtags."
-        case .custom: "Verbessere Stil, Grammatik und Lesbarkeit, ohne den Ton zu verändern."
+            """
+            Schreibe einen kurzen öffentlichen Beitrag als Fließtext in der Stimme der sprechenden Person.
+            Ohne Anrede oder Grußformel. Ergänze keine Werbung, Aufrufe, Hashtags oder Emojis.
+            """
+        case .custom:
+            "Verbessere Grammatik, Satzbau und Lesbarkeit. Bewahre den Ton und die Aussage."
         }
     }
 }

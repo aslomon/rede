@@ -14,10 +14,6 @@ struct SpeechControls: View {
             if typing.speechLocked {
                 LockedControls(state: state, typing: typing)
                     .transition(.opacity)
-            } else if typing.speechHeld && typing.choosingInput {
-                Label("loslassen für freihändig", systemImage: "lock.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Ink.violet)
             } else if typing.speechHeld {
                 HoldRail(state: state, typing: typing)
                     .transition(.opacity)
@@ -211,10 +207,8 @@ private struct LockedControls: View {
         return Button(action: typing.endVoice) {
             HStack(spacing: 8) {
                 if state.phase == .listening {
-                    VoiceSignal(level: live, color: Ink.lime)
-                        .frame(width: 42, height: 26)
-                        .accessibilityHidden(true)
-                    Image(systemName: "checkmark").font(.headline)
+                    VoiceChipAnchor(expansion: 0, docked: true)
+                    Image(systemName: "checkmark").font(.headline).accessibilityHidden(true)
                     if let since = state.since {
                         Text(since, style: .timer).monospacedDigit().fixedSize()
                     }

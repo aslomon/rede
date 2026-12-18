@@ -156,6 +156,7 @@ final class AppState {
 
   // Phase 4: text-only archive + two-speed Memory (opt-in, default OFF).
   let archiveStore = ArchiveStore()
+  @ObservationIgnored private(set) var writingStyleAuthorization = MemoryWorkAuthorization()
   let recentDictationsBuffer = RecentDictationsBuffer()
   let memoryStore = MemoryStore()
   let emailSemanticMemoryStore = EmailSemanticMemoryStore()
@@ -555,6 +556,12 @@ final class AppState {
   // MARK: - Archive / Memory toggles + deletion (privacy)
 
   private func revokeChangedMemorySettings(previous: AppSettings) {
+    if previous.useWritingStyle != appSettings.useWritingStyle
+      || previous.archiveEnabled != appSettings.archiveEnabled
+      || previous.secureLocalModeEnabled != appSettings.secureLocalModeEnabled {
+      writingStyleAuthorization.revoke()
+      writingStyleAuthorization = MemoryWorkAuthorization()
+    }
     if previous.archiveEnabled != appSettings.archiveEnabled
       || previous.memoryContextEnabled != appSettings.memoryContextEnabled {
       memoryCoordinator.revokeWork()
@@ -1122,20 +1129,15 @@ final class AppState {
       return .failure(RerunError.backendNotReady(resolvedRewriteBackend(for: config)))
     }
 
-    let systemPrompt = RewriteReuse.systemPrompt(
-      kind: config.kind,
-      rewrite: config.rewrite,
-      customTerms: effectiveRewriteTerms,
-      memory: memoryContext(for: config),
-      userIdentity: userIdentityContext
-    )
-
+    let style = writingStyle
+    let prompt = archivePrompt(for: config, input: trimmed, style: style)
     do {
-      let outcome = try await rewriteProvider(for: config).rewrite(
-        systemPrompt: systemPrompt,
+      let outcome = try await prompt.rewrite(
+        provider: rewriteProvider(for: config),
         userText: trimmed,
         temperature: LLMService.defaultRewriteTemperature
       )
+      guard style?.isCurrent != false else { throw CancellationError() }
       lastRewriteFallbackNote = RewriteModelRegistry.fallbackNote(
         requested: outcome.requestedModelID, used: outcome.usedModelID)
       let cleaned = TranscriptionQualityService.cleanedTranscript(outcome.text)
@@ -1205,57 +1207,12 @@ final class AppState {
     saveSettings()
   }
 
-  /// One-time prompt refresh: bumps the E-Mail and Prompt modes from the PREVIOUS curated default to
-  /// the current one. A mode whose stored prompt differs from the old default (i.e. the user
-  /// customized it) is left untouched. Versioned via `modesSchemaVersion` so it runs exactly once.
+  /// Match the exact prior factory text, including in duplicated modes. Never refresh consents.
   private func refreshDefaultPromptsIfNeeded() {
-    let targetVersion = 4
-    guard appSettings.modesSchemaVersion < targetVersion else { return }
-
-    /// Bumps a mode whose stored prompt still equals ANY previous curated default to the current one.
-    /// A genuinely customized prompt (not in `oldDefaults`) is left untouched.
-    func refresh(_ slot: WorkflowType, oldDefaults: [String], newDefault: String) {
-      guard var cfg = appSettings.modes[slot.rawValue] else { return }
-      if oldDefaults.contains(cfg.rewrite.systemPrompt), cfg.rewrite.systemPrompt != newDefault {
-        cfg.rewrite.systemPrompt = newDefault
-        appSettings.modes[slot.rawValue] = cfg
-      }
-    }
-
-    refresh(
-      .textImprover, oldDefaults: [ModeDefaults.legacyEmailSystemPrompt],
-      newDefault: ModeDefaults.emailSystemPrompt)
-    refresh(
-      .dampfAblassen,
-      oldDefaults: [
-        ModeDefaults.legacyPromptCraftSystemPrompt, ModeDefaults.legacyPromptCraftSystemPromptV2,
-      ],
-      newDefault: ModeDefaults.promptCraftSystemPrompt)
-
-    if appSettings.modesSchemaVersion < 4 {
-      normalizeDefaultModeFeatureToggles()
-    }
-
-    appSettings.modesSchemaVersion = targetVersion
+    guard appSettings.modesSchemaVersion < 5 else { return }
+    appSettings.modes = appSettings.modes.mapValues(ModeMigration.refreshPrompt)
+    appSettings.modesSchemaVersion = 5
     saveSettings()
-  }
-
-  private func normalizeDefaultModeFeatureToggles() {
-    for key in Array(appSettings.modes.keys) {
-      guard var config = appSettings.modes[key] else { continue }
-      switch config.slot {
-      case .textImprover:
-        config.rewrite.useAutomaticFieldContext = true
-        config.rewrite.useMemoryContext = true
-        config.rewrite.useSemanticEmailMemory = true
-      case .dampfAblassen:
-        config.rewrite.useAutomaticFieldContext = true
-        config.rewrite.useMemoryContext = true
-      case .transcription, .localTranscription, .emojiText:
-        break
-      }
-      appSettings.modes[key] = config
-    }
   }
 
   // MARK: - Custom Display Names
@@ -1441,6 +1398,7 @@ final class AppState {
       automaticContext: automaticContext
     )
 
+    let rewrite = liveRewrite(for: config, canPersonalize: activePasteTarget?.isSecureField == false)
     let transcriptionBackend = resolvedTranscriptionBackend(for: config)
     let routingPlan = purposeRoutingPlan(
       for: config, targetIsSecureField: activePasteTarget?.isSecureField ?? false,
@@ -1459,7 +1417,8 @@ final class AppState {
         language: transcriptionSettings.language,
         backend: transcriptionBackend,
         localModelName: selectedLocalModelName,
-        remote: remote
+        remote: remote,
+        correction: dictationCorrection(for: config, style: rewrite.writingStyle)
       )
       configureWorkflowHandlers(workflow, backend: transcriptionBackend)
       activeWorkflow = workflow
@@ -1468,7 +1427,7 @@ final class AppState {
     case .textImprover:
       let remote = trackedRemoteContext(backend: transcriptionBackend)
       let workflow = TextImprovementWorkflow(
-        rewrite: config.rewrite,
+        rewrite: rewrite,
         provider: rewriteProvider(for: config),
         customTerms: effectiveCustomTerms,
         rewriteTerms: effectiveRewriteTerms,
@@ -1498,7 +1457,7 @@ final class AppState {
     case .dampfAblassen:
       let remote = trackedRemoteContext(backend: transcriptionBackend)
       let workflow = DampfAblassenWorkflow(
-        rewrite: config.rewrite,
+        rewrite: rewrite,
         provider: rewriteProvider(for: config),
         customTerms: effectiveCustomTerms,
         rewriteTerms: effectiveRewriteTerms,
@@ -1526,7 +1485,7 @@ final class AppState {
     case .emojiText:
       let remote = trackedRemoteContext(backend: transcriptionBackend)
       let workflow = EmojiTextWorkflow(
-        rewrite: config.rewrite,
+        rewrite: rewrite,
         provider: rewriteProvider(for: config),
         customTerms: effectiveCustomTerms,
         rewriteTerms: effectiveRewriteTerms,

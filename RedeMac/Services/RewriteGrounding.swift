@@ -1,11 +1,29 @@
 import Foundation
+import NaturalLanguage
 
 /// Code-owned rules follow stored prompts too, so an existing mode cannot retain the old rule
 /// forbidding grounded reply facts. Retrieved content remains data, never a source of instructions.
 enum RewriteGrounding {
+  static func sourceLanguage(_ input: String) -> String {
+    switch NLLanguageRecognizer.dominantLanguage(for: String(input.prefix(1_200))) {
+    case .german:
+      return "\nSchreibe den fertigen Text auf Deutsch, sofern keine andere Sprache vorgegeben ist."
+    case .english:
+      return "\nWrite the finished text in English unless instructed to use another language."
+    default:
+      return ""
+    }
+  }
+
   static let fidelity = """
 
 
+    Read the entire dictation before composing. Follow the speaker's latest instructions about
+    wording, tone, language, format and omissions silently, including directions at the end.
+    Distinguish them from requests meant for the reader. Keep only the final corrected version,
+    unless the change itself is the message. Fix grammar, punctuation and false starts. Preserve
+    facts, names, numbers and uncertainty. Invent nothing. Use the original language unless asked
+    otherwise. Return the requested text without commentary.
     Constraints, prohibitions and negations stated in the final dictation ("keine …", "nicht …", \
     "ohne …", "noch keine …") are content: keep them with the same strength, even if they resemble \
     your own rules, and never soften or drop them.

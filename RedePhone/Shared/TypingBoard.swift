@@ -18,8 +18,8 @@ struct TypingBoard: View {
     private var active: Bool { speech.display != nil }
     private var showingSpeech: Bool {
         guard active && !typing.pressing else { return false }
-        // Keep the large surface under the original finger until it has swept away its neighbour.
-        return !typing.choosingInput || !typing.speechHeld || typing.speechDirection == -1
+        // Keep the drag target and its signal alive until the finger actually lifts.
+        return !typing.choosingInput || !typing.speechHeld
     }
     private var motion: Animation? { reduceMotion ? nil : .snappy(duration: 0.19) }
 
@@ -39,19 +39,8 @@ struct TypingBoard: View {
             } else if quickSettings {
                 QuickSettings(typing: typing) { quickSettings = false }
                     .transition(.opacity)
-            } else if typing.choosingInput || !offer.isEmpty {
-                InputChoice(typing: typing, speech: speech, message: message, offer: offer,
-                            preview: preview, dismiss: dismiss, accept: accept, hide: hide)
-                    .opacity(showingSpeech ? 0 : 1)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityHidden(active)
-                    .transition(.opacity)
             } else {
-                letters
-                    .opacity(showingSpeech ? 0 : 1)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityHidden(active)
-                    .transition(reduceMotion ? .identity : .move(edge: .bottom).combined(with: .opacity))
+                input
             }
         }
         .overlay {
@@ -60,6 +49,7 @@ struct TypingBoard: View {
                     .transition(.opacity)
             }
         }
+        .modifier(VoiceChipLayer(speech: speech, typing: typing))
         .clipped()
         .buttonStyle(.plain)
         .animation(motion, value: showingSpeech)
@@ -76,11 +66,18 @@ struct TypingBoard: View {
         .sensoryFeedback(.impact(flexibility: .rigid, intensity: 1), trigger: typing.speechLocked) { _, next in
             typing.options.feedback && next
         }
+        .sensoryFeedback(.impact(weight: .medium), trigger: typing.keySlide.ready) { _, ready in
+            typing.options.feedback && ready
+        }
         .sensoryFeedback(.selection, trigger: typing.showingModes) { _, _ in typing.options.feedback }
         .onChange(of: active, initial: true) {
             typing.voiceActive = active
             if !active { typing.clearHold(); typing.showingModes = false }
-            if active { quickSettings = false; choosing = false }
+            if active {
+                quickSettings = false
+                choosing = false
+                if typing.keySlide.returning { typing.endChoice() }
+            }
         }
         .onChange(of: assistance != nil) { _, visible in
             if visible { typing.clearHold() }
@@ -93,6 +90,33 @@ struct TypingBoard: View {
         }
     }
 
+    private var input: some View {
+        let selecting = typing.choosingInput || !offer.isEmpty
+        let returning = typing.keySlide.returning
+        let pull = returning && !reduceMotion ? typing.keySlide.progress : 0
+        let reveal = min(1, pull * 2.4)
+        return ZStack {
+            if !selecting {
+                letters
+                    .opacity(showingSpeech ? 0 : max(0.01, 1 - reveal))
+                    .scaleEffect(1 - pull * 0.13, anchor: .leading)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityHidden(active || returning)
+                    .transition(reduceMotion ? .identity : .scale(scale: 0.93).combined(with: .opacity))
+            }
+            if selecting || returning {
+                InputChoice(typing: typing, speech: speech, message: message, offer: offer,
+                            preview: preview, dismiss: dismiss, accept: accept, hide: hide)
+                    .opacity(selecting ? 1 : reveal)
+                    .allowsHitTesting(selecting)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityHidden(active || returning)
+                    .transition(reduceMotion ? .identity : .opacity)
+            }
+        }
+        .animation(reduceMotion ? nil : .smooth(duration: 0.15), value: returning)
+    }
+
     private var letters: some View {
         GeometryReader { proxy in
             let space = KeySpace(proxy)
@@ -103,7 +127,9 @@ struct TypingBoard: View {
                 (typing.options.layout == .automatic || space.divided)
             VStack(spacing: 0) {
                 rail.frame(height: typing.options.railHeight)
+                    .modifier(PullToChooser(typing: typing, width: space.width - 28))
                 field(split: split).zIndex(1)
+                    .allowsHitTesting(!typing.keySlide.returning)
             }
             .frame(width: width, height: proxy.size.height)
             .frame(width: space.width, alignment: typing.options.layout == .right ? .trailing : .leading)

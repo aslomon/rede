@@ -195,7 +195,7 @@ extension RemoteVoice {
     private func preview(_ state: VoiceStatus) {
         message = state.notice ?? ""
         preview.show(state)
-        if state.mode == .dictation { onResult() }
+        if state.mode == .dictation && state.original == nil { onResult() }
     }
 
     private func help(_ reason: MicrophoneGuide) {

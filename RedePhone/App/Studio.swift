@@ -70,9 +70,9 @@ final class Studio {
             guard let self, dictation.recording, !dictation.armed else { return }
             dictation.finish()
         }
-        dictation.onKeyboardText = { [weak self] words, mode, recover in
+        dictation.onKeyboardText = { [weak self] words, mode, recover, generated in
             guard let self else { return }
-            if library.preferences.rememberHistory { library.save(words, mode: mode) }
+            if library.preferences.rememberHistory { library.save(words, mode: mode, generated: generated) }
             guard recover, !words.isEmpty else { return }
             deferredText += (deferredText.isEmpty ? "" : "\n") + words
             pad.typing.choosingInput = true
@@ -108,7 +108,9 @@ final class Studio {
                 try Task.checkCancellation()
                 working = false
                 guard draft == pad.text, range == pad.selectedRange else { return recoverProposal() }
-                if resolved == .dictation && !pad.hasSelection {
+                let canStyle = !RhythmGuide.current.isEmpty
+                    && (cloud != nil || ModeInstructions.unavailableReason == nil)
+                if resolved == .dictation && !pad.hasSelection && !canStyle {
                     unclaimedSpeech = nil
                     pad.dictate(words)
                 } else {
@@ -175,7 +177,7 @@ final class Studio {
     private func request(_ job: RewriteRequest) {
         pending = job
         if job.dictated { unclaimedSpeech = job.input }
-        if job.mode == .dictation {
+        if job.mode == .dictation && RhythmGuide.current.isEmpty {
             offerOriginal()
         } else if job.cloud != nil && !job.dictated {
             showOnlineConsent = true
@@ -199,7 +201,7 @@ final class Studio {
     func offerOriginal() {
         guard let job = pending else { return }
         pending = nil
-        if job.dictated { proposal = Proposal(request: job, choices: [], note: nil) }
+        if job.dictated { present(job, choices: [], note: nil) }
     }
 
     func rewrite() {
@@ -213,14 +215,27 @@ final class Studio {
                 let output = try await service.choices(for: job.input, mode: job.mode)
                 try Task.checkCancellation()
                 let choices = output.values.filter { !job.dictated || $0 != job.input }
-                proposal = Proposal(request: job, choices: choices, note: output.note)
+                present(job, choices: choices, note: output.note)
             } catch {
                 if job.dictated {
                     let note = Task.isCancelled ? nil : "kein vorschlag verfügbar. du kannst das original einfügen."
-                    proposal = Proposal(request: job, choices: [], note: note)
+                    present(job, choices: [], note: note)
                 } else if !Task.isCancelled { problem = error.localizedDescription }
             }
         }
+    }
+
+    /// Only a new, unchanged insertion point may receive the original automatically.
+    /// Keep a review step for selections, cancellation, or a cursor that has moved.
+    private func present(_ job: RewriteRequest, choices: [String], note: String?) {
+        if job.dictated, job.mode == .dictation, choices.isEmpty, !Task.isCancelled,
+           job.range.length == 0, pad.selectedRange == job.range, pad.text == job.source {
+            unclaimedSpeech = nil
+            pad.dictate(job.input)
+            if note != nil { show("original eingefügt") }
+            return
+        }
+        proposal = Proposal(request: job, choices: choices, note: note)
     }
 
     func cancelRewrite() { rewriteJob?.cancel() }
@@ -237,7 +252,7 @@ final class Studio {
         pad.editor?.selectedRange = job.range
         if job.dictated { pad.dictate(value) } else { pad.type(value) }
         if library.preferences.rememberHistory {
-            library.save(job.dictated ? value : pad.text, mode: job.mode)
+            library.save(job.dictated ? value : pad.text, mode: job.mode, generated: value != job.input)
         }
     }
 

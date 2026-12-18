@@ -314,7 +314,7 @@ struct ModeCardView: View {
 
       // (2) Disabled note immediately below the editor when a custom prompt is active
       if hasCustomPrompt {
-        Text("schreibstil & kontext sind deaktiviert, solange eine eigene anweisung gesetzt ist.")
+        Text("deine eigene anweisung bestimmt ton und kontext. der persönliche schreibstil bleibt eine orientierung.")
           .font(.system(size: 10))
           .foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)

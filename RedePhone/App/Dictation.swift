@@ -25,7 +25,7 @@ final class Dictation {
     private var watch: Task<Void, Never>?
     private var previous: Date?
     private var recoverInApp = false
-    var onKeyboardText: (String, WritingMode, Bool) -> Void = { _, _, _ in }
+    var onKeyboardText: (String, WritingMode, Bool, Bool) -> Void = { _, _, _, _ in }
     private var activeID = UUID()
 
     var armed: Bool { status.phase != .off }
@@ -161,14 +161,15 @@ final class Dictation {
         let draft = status.phase == .result ? status.text : partial
         let mode = status.phase == .result ? status.mode : .dictation
         let consumed = acknowledged
+        let generated = status.phase == .result && status.original != nil
         stop()
-        if !consumed && !draft.isEmpty { onKeyboardText(draft, mode, true) }
+        if !consumed && !draft.isEmpty { onKeyboardText(draft, mode, true, generated) }
     }
     private func fail(_ message: String) {
         let failed = status
         let draft = partial
         stop()
-        if !draft.isEmpty { onKeyboardText(draft, .dictation, true) }
+        if !draft.isEmpty { onKeyboardText(draft, .dictation, true, false) }
         problem = draft.isEmpty ? message : message + " der bisherige text liegt in rede."
         if let request = failed.request {
             let error = VoiceStatus(session: failed.session, request: request, phase: .failed,
@@ -258,7 +259,9 @@ extension Dictation {
     }
     func completeKeyboardResult(recover: Bool, selected: SpeechVersion? = nil) {
         guard status.phase == .result else { return }
-        onKeyboardText(status.value(for: selected), selected == .original ? .dictation : status.mode, recover)
+        let generated = selected != .original && status.original != nil
+        onKeyboardText(status.value(for: selected), selected == .original ? .dictation : status.mode,
+                       recover, generated)
         guard status.expires <= Date() else { readyAgain(); return }
         let completed = status
         stop()

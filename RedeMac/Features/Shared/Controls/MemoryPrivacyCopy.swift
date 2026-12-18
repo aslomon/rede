@@ -21,7 +21,7 @@ enum MemoryPrivacyCopy {
   // MARK: Dependencies
 
   /// Permanent line under the verlauf switch: what pausing it pauses.
-  static let archiveOffEffect = "aus pausiert: lernen, schreibbeispiele, lern-vorschläge."
+  static let archiveOffEffect = "aus pausiert lernen, schreibstil, schreibbeispiele und lern-vorschläge."
 
   /// Under the learning switch while the verlauf is off: the switch turns it on with itself.
   static let learningNeedsArchive = "braucht den verlauf und schaltet ihn mit ein."
@@ -34,6 +34,22 @@ enum MemoryPrivacyCopy {
   static func archiveFlow(_ path: ProcessingPath) -> String {
     "liegt als text auf diesem Mac, kein audio. „neu umschreiben“ schickt den gespeicherten text an "
       + (path == .online ? "OpenAI." : "dein lokales sprachmodell.")
+  }
+
+  static func writingStyleLabel(_ settings: AppSettings) -> String {
+    guard settings.useWritingStyle else { return "aus" }
+    return settings.archiveEnabled ? "an" : "pausiert"
+  }
+
+  static func writingStyleFlow(_ path: ProcessingPath) -> String {
+    switch path {
+    case .online:
+      return "wenn aktiv, erhält OpenAI den aktuellen text und stilhinweise, keine zusätzlichen beispieltexte. "
+        + "bei Diktat kommt eine anfrage hinzu, für die kosten anfallen können."
+    case .local:
+      return "wenn aktiv, erhält dein lokales sprachmodell stilhinweise zum aktuellen text. "
+        + "alles bleibt auf diesem Mac. rede lädt dafür kein modell herunter."
+    }
   }
 
   static func memoryFlow(_ path: ProcessingPath) -> String {

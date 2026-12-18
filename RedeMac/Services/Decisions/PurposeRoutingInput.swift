@@ -55,6 +55,11 @@ enum PurposeOverlay {
     static func apply(
         _ purpose: DictationPurpose, to systemPrompt: String, usingModePrompt modePrompt: String = ""
     ) -> String {
+        // Avoid issuing the same drafting assignment twice when routing confirms the factory mode.
+        if (purpose == .aiPrompt && modePrompt == ModeDefaults.promptCraftSystemPrompt)
+            || (purpose == .email && modePrompt == ModeDefaults.emailSystemPrompt) {
+            return systemPrompt
+        }
         guard let overlay = formatting(for: purpose) else { return systemPrompt }
         let priority = hasCustomPrompt(modePrompt)
             ? "Keep the mode's explicit instructions. Apply this formatting where compatible."

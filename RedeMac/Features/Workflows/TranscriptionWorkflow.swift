@@ -28,6 +28,7 @@ final class TranscriptionWorkflow: Workflow {
   private var transcriptionTask: Task<Void, Never>?
   private let remote: WorkflowRemoteContext
   private let runs = WorkflowRunTracker()
+  private let correction: DictationCorrection?
   private let transcriptionOverride: WorkflowTranscriptionOverride?
 
   init(
@@ -39,6 +40,7 @@ final class TranscriptionWorkflow: Workflow {
     backend: TranscriptionBackend = .remote,
     localModelName: String = LocalTranscriptionService.recommendedFastModelName,
     remote: WorkflowRemoteContext = WorkflowRemoteContext(),
+    correction: DictationCorrection? = nil,
     transcriptionOverride: WorkflowTranscriptionOverride? = nil
   ) {
     self.type = type
@@ -49,6 +51,7 @@ final class TranscriptionWorkflow: Workflow {
     self.backend = backend
     self.localModelName = localModelName
     self.remote = remote
+    self.correction = correction
     self.transcriptionOverride = transcriptionOverride
   }
 
@@ -179,17 +182,24 @@ final class TranscriptionWorkflow: Workflow {
         transcriptionLogger.info(
           "Transcription ready in \(WorkflowLatencyDiagnostics.milliseconds(since: totalStartedAt, until: processed.transcriptionCompletedAt), privacy: .public) ms (request \(WorkflowLatencyDiagnostics.milliseconds(since: requestStart, until: processed.transcriptionCompletedAt), privacy: .public) ms)"
         )
-        phase = .done(processed.cleanedText)
+        var finalText = processed.cleanedText
+        if let correction, correction.style.isCurrent {
+          phase = .running("diktat wird korrigiert …")
+          let corrected = await correction.apply(to: finalText, duration: recordingDuration)
+          guard runs.isCurrent(runID), !Task.isCancelled else { return }
+          if correction.style.isCurrent { finalText = corrected }
+        }
+        phase = .done(finalText)
         onRun?(
           ArchiveRunRecord(
             mode: mode,
             rawTranscript: processed.cleanedText,
-            finalText: processed.cleanedText,
+            finalText: finalText,
             backend: transcriptionBackend,
             durationSec: recordingDuration
           )
         )
-        onOutput?(processed.cleanedText)
+        onOutput?(finalText)
         WorkflowLatencyDiagnostics.logStage(
           .total,
           mode: mode,

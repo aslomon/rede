@@ -11,7 +11,7 @@ struct WritingPreferences: Codable {
     private var legacyVariants: Bool?
     enum CodingKeys: String, CodingKey {
         case keyboard, dictionary, name, instructions, online, model, effort, rememberHistory, useStyle, style
-        case readinessMinutes, inputVersion
+        case readinessMinutes, inputVersion, learnStyle, preferredTone
         case legacyMode = "mode"
         case legacyVariants = "variants"
     }
@@ -47,6 +47,8 @@ struct WritingPreferences: Codable {
     var model = RewriteModelRegistry.recommendedModelID
     var effort: RewriteReasoningEffort?
     var rememberHistory = false
+    var learnStyle: Bool?
+    var preferredTone: RhythmGuide.Tone?
     var useStyle = false
     var style = ""
     var readinessMinutes = 15
@@ -72,6 +74,7 @@ struct Entry: Identifiable, Codable, Equatable {
     var created = Date()
     var text: String
     var mode: WritingMode
+    var generated: Bool?
 }
 
 @MainActor @Observable
@@ -83,6 +86,9 @@ final class WritingLibrary {
             }
             persist(preferences.compatibleSnapshot, key: "preferences")
             if preferences.keyboard != oldValue.keyboard { publish() }
+            if preferences.learnStyle != oldValue.learnStyle || preferences.preferredTone != oldValue.preferredTone {
+                publishRhythm()
+            }
             if preferences.instructions != oldValue.instructions { publishInstructions() }
             if preferences.online, preferences.model != oldValue.model || preferences.effort != oldValue.effort {
                 updateCloudModel()
@@ -111,6 +117,27 @@ final class WritingLibrary {
         refreshProvider()
         publish()
         publishInstructions()
+        publishRhythm()
+    }
+
+    private(set) var learningCount = 0
+
+    private func publishRhythm() {
+        var guide = RhythmGuide()
+        learningCount = 0
+        if preferences.learnStyle == true {
+            let recent = history.filter { $0.generated != true && $0.created.timeIntervalSinceNow > -30 * 86400 }
+            let profile = WritingRhythm.measure(recent.map(\.text))
+            learningCount = profile.count
+            guide.pattern = profile.guidance
+            guide.tone = preferences.preferredTone ?? .natural
+            if let oldest = recent.map(\.created).min() {
+                guide.expires = oldest.addingTimeInterval(30 * 86400)
+            }
+        }
+        do {
+            try VoiceLink.write(guide, to: .rhythm)
+        } catch { problem = "schreibstil konnte nicht mit der tastatur abgeglichen werden." }
     }
 
     private func publishInstructions() {
@@ -173,23 +200,28 @@ final class WritingLibrary {
         } catch { problem = "tastatur lässt sich gerade nicht mit rede verbinden." }
     }
 
-    func save(_ text: String, mode: WritingMode) {
+    func save(_ text: String, mode: WritingMode, generated: Bool = false) {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         if history.first?.text == text { return }
-        history.insert(Entry(text: text, mode: mode == .automatic ? .dictation : mode), at: 0)
+        history.insert(Entry(text: text, mode: mode == .automatic ? .dictation : mode, generated: generated), at: 0)
         expireEntries()
         persist(history, key: "history")
+        publishRhythm()
     }
 
     func forget(_ id: UUID? = nil) {
         history.removeAll { id == nil || $0.id == id }
         persist(history, key: "history")
+        publishRhythm()
     }
 
     func expireEntries() {
         let count = history.count
         history = Array(history.filter { $0.created.timeIntervalSinceNow > -30 * 86400 }.prefix(300))
-        if count != history.count { persist(history, key: "history") }
+        if count != history.count {
+            persist(history, key: "history")
+            publishRhythm()
+        }
     }
 
     private func load<T: Decodable>(_ key: String) throws -> T? {

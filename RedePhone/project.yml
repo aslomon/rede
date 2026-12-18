@@ -10,7 +10,7 @@ settings:
     IPHONEOS_DEPLOYMENT_TARGET: "26.0"
     TARGETED_DEVICE_FAMILY: "1"
     MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "5"
+    CURRENT_PROJECT_VERSION: "6"
     CODE_SIGN_STYLE: Automatic
     CODE_SIGN_ENTITLEMENTS: Config/rede.entitlements
     REDE_BUNDLE_ID: app.rede.iphone
@@ -25,6 +25,7 @@ targets:
       - Shared
       - ../RedeMac/Features/Workflows/DictationDictionary.swift
       - ../RedeMac/Services/DictationPostProcessor.swift
+      - ../RedeMac/Services/WritingRhythm.swift
       - ../RedeMac/Services/KeychainService.swift
       - ../RedeMac/Services/DecisionChoice.swift
       - ../RedeMac/Services/DecisionsClient.swift
@@ -57,6 +58,7 @@ targets:
       - App/VoiceEngine/ContinuousSpeech.swift
       - App/VoiceEngine/VoiceRecognition.swift
       - App/SpeechModeRouter.swift
+      - ../RedeMac/Services/WritingRhythm.swift
       - ../RedeMac/Services/KeychainService.swift
       - ../RedeMac/Services/DecisionChoice.swift
       - ../RedeMac/Services/DecisionsClient.swift

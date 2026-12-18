@@ -39,6 +39,8 @@ final class TypingSession {
     var showingModes = false
     var pressedChoice: Bool?
     var choiceTravel: CGFloat = 0
+    var keySlide = KeyboardSlide()
+    var keyExpansion: CGFloat { keySlide.expansion }
     var pressing = false
     private var response: Task<Void, Never>?
     private var pendingTyping = false
@@ -48,12 +50,13 @@ final class TypingSession {
         pressedChoice = voice
         pressing = true
         pendingTyping = false
+        keySlide = KeyboardSlide()
         choiceTravel = 0
         response = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(voice ? 80 : 115))
             guard !Task.isCancelled, let self else { return }
             pressing = false
-            if pendingTyping { choosingInput = false }
+            if pendingTyping { choosingInput = false; keySlide = KeyboardSlide() }
             if pendingTyping || (voice && !speechHeld) {
                 pressedChoice = nil
                 choiceTravel = 0
@@ -67,11 +70,12 @@ final class TypingSession {
         guard !pressing else { return }
         pressedChoice = nil
         choiceTravel = 0
-        if type { choosingInput = false }
+        if type { choosingInput = false; keySlide = KeyboardSlide() }
     }
 
     func endChoice() {
         response?.cancel()
+        keySlide = KeyboardSlide()
         choiceTravel = 0
         pressing = false
         pressedChoice = nil

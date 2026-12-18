@@ -193,11 +193,22 @@ all-app context above.
 - The small excerpt for automatic purpose detection is **unchanged** (below); a Mail thread never goes
   into it.
 
+### Personal writing style
+
+In **gedächtnis**, enable **meinen schreibstil nutzen** to adapt dictation and rewrites to sentence
+length, structure and paragraph rhythm. This switch starts off and pauses with history. It needs
+three different saved dictations or prompts of at least five words each. Each device derives its
+own profile, using up to 40 recent samples. An explicit tone or format takes precedence.
+This feature sends only preset style hints alongside the current text to the selected writing
+model. It does not attach archive samples. The separate writing examples setting is independent.
+With OpenAI enabled, correcting a plain dictation can add a billable request. If correction fails,
+rede keeps the original transcript.
+
 ### Automatic purpose detection on Mac
 
 In **modelle**, enable **automatik · lokal** for the secure local path or enable the separate
 switch under **online-extras** for OpenAI. Then enable **zweck lokal erkennen** or
-**zweck mit OpenAI erkennen** in each rewrite mode where you want it. The two paths save separate choices. Plain dictation stays literal.
+**zweck mit OpenAI erkennen** in each rewrite mode where you want it. The two paths save separate choices. Plain dictation bypasses purpose detection.
 
 The decision uses the finished transcript. An email draft, a prompt for an AI, or a social post
 gets its own formatting instructions. You can dictate a correction at the end or ask for a

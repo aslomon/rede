@@ -6,6 +6,23 @@ import Foundation
 /// historical models, a new installation starts on the recommended one" rule is testable without
 /// touching any settings file.
 enum ModeMigration {
+  static func refreshPrompt(_ mode: ModeConfig) -> ModeConfig {
+    let previous: [String]
+    switch mode.slot {
+    case .textImprover:
+      previous = [ModeDefaults.legacyEmailSystemPrompt, ModeDefaults.legacyEmailSystemPromptV4]
+    case .dampfAblassen:
+      previous = [ModeDefaults.legacyPromptCraftSystemPrompt, ModeDefaults.legacyPromptCraftSystemPromptV2,
+        ModeDefaults.legacyPromptCraftSystemPromptV4]
+    default:
+      return mode
+    }
+    guard previous.contains(mode.rewrite.systemPrompt) else { return mode }
+    var refreshed = mode
+    refreshed.rewrite.systemPrompt = ModeConfig.defaultRewrite(for: mode.slot).systemPrompt
+    return refreshed
+  }
+
   struct LegacySettings {
     var textImprovement: TextImprovementSettings
     var dampfAblassen: DampfAblassenSettings

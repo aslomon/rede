@@ -37,7 +37,7 @@ struct InputChoice: View {
 
     private func choice(_ space: KeySpace) -> some View {
         GlassEffectContainer(spacing: 6) {
-            MovingChoices(typing: typing, gutter: space.gutter, level: speech.display?.level ?? 0)
+            MovingChoices(typing: typing, gutter: space.gutter)
         }
         .contentShape(Rectangle())
         .gesture(slide(width: space.width - 28))
@@ -49,11 +49,13 @@ struct InputChoice: View {
     private func heldFooter(_ display: SpeechDisplay) -> some View {
         let cancelling = typing.speechDirection == 1
         return HStack(spacing: 10) {
-            Image(systemName: "lock.open").foregroundStyle(Ink.violet)
+            Image(systemName: typing.speechDirection == -1 ? "lock.fill" : "lock.open").foregroundStyle(Ink.violet)
             if typing.cloudID != nil { Image(systemName: "cloud.fill").foregroundStyle(Ink.violet) }
             Group {
                 if cancelling {
                     Text("loslassen zum abbrechen").foregroundStyle(.red)
+                } else if typing.speechDirection == -1 {
+                    Text("loslassen für freihändig")
                 } else if display.phase == .starting {
                     Text("mikrofon startet …").foregroundStyle(.secondary)
                 } else if display.transcript.isEmpty {
@@ -115,25 +117,14 @@ struct InputChoice: View {
                     startedRight = value.startLocation.x >= width / 2
                     typing.pressChoice(voice: startedRight)
                 }
-                typing.choiceTravel = value.translation.width
-                if startedRight {
-                    let distance = value.translation.width
-                    let reach = distance < 0 ? lockDistance(width) : rightThreshold(value, width: width)
-                    typing.speechTravel = max(-1, min(1, distance / reach))
-                    typing.speechDirection = direction(value, width: width)
-                }
+                track(value, width: width)
             }
             .onEnded { value in
                 guard let start = began else { return }
                 began = nil
+                track(value, width: width)
                 if !startedRight {
-                    if value.location.x >= width / 2 {
-                        typing.endChoice()
-                        typing.hintToHold()
-                    } else {
-                        if !message.isEmpty { dismiss?() }
-                        typing.releaseChoice(type: true)
-                    }
+                    finishKeyboard()
                     return
                 }
                 typing.releaseChoice(type: false)
@@ -149,8 +140,25 @@ struct InputChoice: View {
             }
     }
 
-    private func lockDistance(_ width: CGFloat) -> CGFloat {
-        min(146, max(88, width * 0.32))
+    private func track(_ value: DragGesture.Value, width: CGFloat) {
+        let distance = value.translation.width
+        typing.choiceTravel = distance
+        if startedRight {
+            let reach = distance < 0 ? KeyboardSlide.reach(width) : rightThreshold(value, width: width)
+            typing.speechTravel = max(-1, min(1, distance / reach))
+            typing.speechDirection = direction(value, width: width)
+        } else {
+            typing.keySlide.update(value.translation, width: width, closing: false)
+        }
+    }
+
+    private func finishKeyboard() {
+        guard !typing.keySlide.moved || typing.keySlide.ready else {
+            typing.endChoice()
+            return
+        }
+        if !message.isEmpty { dismiss?() }
+        typing.releaseChoice(type: true)
     }
 
     private func rightThreshold(_ drag: DragGesture.Value, width: CGFloat) -> CGFloat {
@@ -160,7 +168,7 @@ struct InputChoice: View {
     private func direction(_ drag: DragGesture.Value, width: CGFloat) -> Int {
         let delta = drag.translation.width
         let right = rightThreshold(drag, width: width)
-        let threshold = lockDistance(width)
+        let threshold = KeyboardSlide.reach(width)
         if delta <= -(typing.speechDirection == -1 ? threshold * 0.78 : threshold) { return -1 }
         if delta > (typing.speechDirection == 1 ? right * 0.72 : right) { return 1 }
         return 0

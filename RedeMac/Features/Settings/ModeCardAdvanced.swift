@@ -11,7 +11,7 @@ extension ModeCardView {
 
   var tonePicker: some View {
     VStack(alignment: .leading, spacing: 4) {
-      Text("schreibstil")
+      Text("ton im modus")
         .font(.system(size: 11))
         .foregroundStyle(.secondary)
       Picker("", selection: bind(\.rewrite.tone)) {

@@ -61,7 +61,7 @@ final class OnboardingViewModel {
       case .processing: return "wo soll rede dein diktat verarbeiten?"
       case .models:
         return "spracherkennung einrichten"
-      case .modes: return "schreibstil je modus"
+      case .modes: return "ton je modus"
       case .hotkeys: return "aufnahme über die tastatur"
       case .dictationTest:
         return "probiere ein diktat aus"

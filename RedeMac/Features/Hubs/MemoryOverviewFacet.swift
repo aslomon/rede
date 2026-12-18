@@ -33,6 +33,14 @@ struct MemoryOverviewFacet: View {
         ) { archivePill }
 
         QuickStatusRow(
+          icon: "textformat", title: "schreibstil",
+          detail: MemoryPrivacyCopy.writingStyleFlow(path),
+          jump: (label: "öffnen", perform: { navigation.facet = .memory })
+        ) {
+          RedeStatusPill(state: .muted, label: MemoryPrivacyCopy.writingStyleLabel(appState.appSettings))
+        }
+
+        QuickStatusRow(
           icon: "brain", title: "memory",
           detail: MemoryPrivacyCopy.memoryFlow(path),
           jump: (label: "öffnen", perform: { navigation.facet = .memory })

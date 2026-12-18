@@ -149,7 +149,7 @@ typealias WorkflowRewriteFallbackHandler = @MainActor (String?) -> Void
 // MARK: - Archive run record (Phase 4)
 
 /// A single completed run, emitted right before `onOutput`. Text-only — never audio.
-/// For plain transcription `rawTranscript == finalText`.
+/// Optional style correction affects only the final text.
 struct ArchiveRunRecord: Sendable {
   let mode: WorkflowType
   let modeID: ModeConfig.ID?
@@ -284,6 +284,8 @@ struct AppSettings: Codable, Sendable {
   var modesSchemaVersion: Int = 1
   /// Phase 4a: persist text-only transcription history. Opt-in, default OFF.
   var archiveEnabled: Bool = false
+  /// Independent opt-in. Never enables history or any other memory feature.
+  var useWritingStyle = false
   /// Phase 4b: inject the confirmed Memory block into rewrite prompts (global master).
   /// Per-mode `RewriteConfig.useMemoryContext` must ALSO be on. Default OFF.
   var memoryContextEnabled: Bool = false
@@ -357,6 +359,7 @@ struct AppSettings: Codable, Sendable {
     selectedLocalLLM: LocalLLMSelection = LocalLLMSelection(),
     selectedLocalLLMModelName: String = "",
     archiveEnabled: Bool = false,
+    useWritingStyle: Bool = false,
     memoryContextEnabled: Bool = false,
     improvementDetectionEnabled: Bool = false,
     semanticEmailMemoryEnabled: Bool = false,
@@ -387,6 +390,7 @@ struct AppSettings: Codable, Sendable {
     self.selectedLocalLLM = selectedLocalLLM
     self.selectedLocalLLMModelName = selectedLocalLLMModelName
     self.archiveEnabled = archiveEnabled
+    self.useWritingStyle = useWritingStyle
     self.memoryContextEnabled = memoryContextEnabled
     self.improvementDetectionEnabled = improvementDetectionEnabled
     self.semanticEmailMemoryEnabled = semanticEmailMemoryEnabled
@@ -423,7 +427,7 @@ struct AppSettings: Codable, Sendable {
     case modeOrder
     case didMigrateToModeConfigs
     case modesSchemaVersion
-    case archiveEnabled
+    case archiveEnabled, useWritingStyle
     case memoryContextEnabled
     case improvementDetectionEnabled
     case semanticEmailMemoryEnabled
@@ -490,6 +494,7 @@ struct AppSettings: Codable, Sendable {
       try container.decodeIfPresent(Int.self, forKey: .modesSchemaVersion) ?? 1
     archiveEnabled =
       try container.decodeIfPresent(Bool.self, forKey: .archiveEnabled) ?? false
+    useWritingStyle = (try? container.decode(Bool.self, forKey: .useWritingStyle)) ?? false
     memoryContextEnabled =
       try container.decodeIfPresent(Bool.self, forKey: .memoryContextEnabled) ?? false
     improvementDetectionEnabled =

@@ -54,7 +54,7 @@ struct SettingsSheet: View {
         NavigationLink {
           MemorySettings(library: studio.library)
         } label: {
-          Label("gedächtnis & privatsphäre", systemImage: "brain")
+          Label("schreibstil & verlauf", systemImage: "brain")
         }
       }
       Section("kurzbefehle") {
@@ -97,8 +97,8 @@ private struct ModeSettings: View {
             } footer: {
                 Text(
                     """
-                    „automatisch“ erkennt e-mail, prompt und social an typischen formulierungen. \
-                    im zweifel bleibt der wortlaut erhalten. beim umschreiben zeigt rede bis zu zwei \
+                    „automatisch“ wählt nach dem diktat zwischen e-mail, prompt, social und diktat. \
+                    im zweifel gilt diktat. beim umschreiben zeigt rede bis zu zwei \
                     verschiedene vorschläge. jede variante ist ein eigener modellaufruf.
                     """
                 )
@@ -182,20 +182,7 @@ private struct MemorySettings: View {
                     """
                 )
             }
-            Section {
-                Toggle("meinen schreibstil nutzen", isOn: $library.preferences.useStyle)
-                if library.preferences.useStyle {
-                    TextField("z. B. kurz, persönlich, immer per du", text: $library.preferences.style, axis: .vertical)
-                        .lineLimit(3...8)
-                }
-            } footer: {
-                Text(
-                    """
-                    nur diese hinweise fließen beim umschreiben ein. der verlauf wird nie automatisch \
-                    mitgesendet.
-                    """
-                )
-            }
+            WritingStyleSection(library: library)
             Section("tastatur") {
                 Text(
                     """
@@ -206,7 +193,8 @@ private struct MemorySettings: View {
                 )
                     .font(.subheadline)
             }
-        }.redeSheet().navigationTitle("gedächtnis")
+        }.redeSheet().navigationTitle("schreibstil & verlauf")
+            .navigationBarTitleDisplayMode(.inline)
             .confirmationDialog("verlauf leeren?", isPresented: $confirm, titleVisibility: .visible) {
                 Button("verlauf leeren", role: .destructive) { library.forget() }
             }

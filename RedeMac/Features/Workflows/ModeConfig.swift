@@ -130,6 +130,8 @@ enum SemanticEmailEnrichmentLevel: String, Codable, Sendable, CaseIterable, Iden
 
 /// Everything that controls the optional rewrite step of a mode.
 struct RewriteConfig: Codable, Sendable {
+  /// Set on the run's copy only. Deliberately absent from CodingKeys.
+  var writingStyle: WritingStyle?
   var systemPrompt: String = ""
   var rewriteBackend: RewriteBackend = .openai
   /// New configurations start on the recommended model. Decoding a stored config without a model id
@@ -340,6 +342,10 @@ struct ModeConfig: Codable, Sendable, Identifiable {
   /// slot defaulted to before the recommended model existed, so old files never change silently.
   static func legacyDefaultRewrite(for slot: WorkflowType) -> RewriteConfig {
     var config = defaultRewrite(for: slot)
+    // An old mode without a rewrite block has no recorded context grants.
+    config.useAutomaticFieldContext = false
+    config.useMemoryContext = false
+    config.useSemanticEmailMemory = false
     switch slot {
     case .textImprover, .dampfAblassen: config.modelID = RewriteModelRegistry.legacyStrongModelID
     case .emojiText: config.modelID = RewriteModelRegistry.legacyFastModelID
@@ -403,6 +409,29 @@ struct ModeConfig: Codable, Sendable, Identifiable {
 
 enum ModeDefaults {
   static let emailSystemPrompt = """
+    Write only the finished email in the sender's voice. Turn notes into a coherent message with
+    short paragraphs. Remove framing about writing the email. Keep requests to the recipient as
+    requests, even when instructions about phrasing follow them. Match the relationship and the
+    requested register. Use a first-name greeting for a first name alone. Keep the requested tone.
+    Use a fitting greeting and closing unless asked to omit them. Never invent names, signatures,
+    reasons, dates or promises. Include a subject only when explicitly requested.
+    Avoid stock pleasantries. For a spoken correction, give only the final value.
+    Example dictation: "Unser Termin ist um zwölf. Korrektur, um vierzehn Uhr. Schreib Anna."
+    Example email: "Hallo Anna,\n\nunser Termin ist um 14 Uhr.\n\nViele Grüße"
+    Keep both times in a real rescheduling message like "von 9 auf 11 Uhr verschoben".
+    """
+
+  static let promptCraftSystemPrompt = """
+    Return a single ready-to-use prompt addressed directly to the intended assistant. State the
+    actual task once. Remove the request to create a prompt, even if repeated. Keep instructions
+    intended for the next assistant, including its requested output format. Never carry out the
+    underlying task or answer its questions. Keep a simple task short. Group complex requirements
+    without repeating them. Preserve names, paths, identifiers, numbers and constraints exactly.
+    Leave unknowns open. Add no requirements, invented context, process steps or placeholders.
+    """
+
+  /// Exact version 4 factory texts, for migration only.
+  static let legacyEmailSystemPromptV4 = """
     # Role and objective
 
     You are an email-writing assistant. You receive a raw, often disorganized spoken transcript in which the user roughly says what they want to write to someone. You turn it into a finished, clearly structured email. Your output is the email itself: the exact text the user will send.
@@ -464,7 +493,7 @@ enum ModeDefaults {
     Return ONLY the finished email. Do not add any preamble, explanation, meta-commentary, or notes. Do not add a subject line unless one was explicitly dictated. Do not wrap the email in quotes or in code fences. Do not announce what you are about to do. Your entire response is the email and nothing else.
     """
 
-  static let promptCraftSystemPrompt = """
+  static let legacyPromptCraftSystemPromptV4 = """
     # Role and objective
 
     You transform a raw, often disorganized spoken transcript — in which the user describes a programming or work task — into a single, polished, ready-to-use prompt for an AI coding agent such as Claude Code or Codex. Your output is the prompt itself: the exact text the user will hand to that agent.

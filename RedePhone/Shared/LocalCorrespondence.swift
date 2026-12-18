@@ -1,59 +1,86 @@
 import Foundation
 import FoundationModels
 
-/// Keep planning and drafting instructions out of the recipient-facing text.
+/// Separate drafting directions from the text intended for the recipient.
 @Generable
 private struct MessageDraft {
-    @Guide(description: "The recipient's name and the speaker's instructions to the writer. Never part of the email.")
+    @Guide(description: """
+        Only the recipient and editing instructions such as tone. Any request or question \
+        for the recipient belongs in message.
+        """)
     var directions: String
-    @Guide(description: "Complete email with all facts, dates, times. No commentary, signature or placeholders.")
+    @Guide(description: """
+        Email body. Include every stated fact and every request to the recipient. No \
+        extra sentences, well-wishes, offers or signature.
+        """)
     var message: String
 }
 
 enum LocalCorrespondence {
     static func write(_ words: String, english: Bool, style: String, variation: String,
                       instruction: String) async throws -> String {
-        let task = english ? """
-            Write on behalf of the speaker. Only say what the sender wants the recipient to read.
-            Apply editing instructions silently, even when they occur at the end. No invented details.
-            """ : """
-            Du schreibst im Auftrag der sprechenden Person. Trenne Regieanweisungen vom Inhalt.
-            Übernimm alle Fakten und Zeitangaben exakt. Setze die gewünschte Formulierung direkt um.
-            Übertrage indirekte Bitten in die direkte Anrede. Sprich den Empfänger an.
-            Füge weder Rückfragen noch neue Angebote noch Bitten hinzu. Verwende nur die genannten Fakten.
-            Schreibe vollständige deutsche Sätze.
-            """
+        let task = ModeInstructions.localRules(english: english, instruction: instruction,
+                                               style: style, variation: variation)
         let source = english ? words : separateDirections(words)
-        let session = LanguageModelSession(instructions: task + "\n" + style + instruction + variation)
+        let role = english ? """
+            Keep only stated details. Preserve payment status and contrasts verbatim.
+            """ : """
+            Schreibe aus Sicht des Absenders. Übertrage indirekte Bitten in die direkte Anrede.
+            Setze jede Frage an den Empfänger als direkte Frage mit Fragezeichen um.
+            Beende die Mail nach dem letzten Inhalt. Keine Floskeln, neuen Bitten oder Angebote.
+            """
+        let session = LanguageModelSession(instructions: task + "\n" + role)
         #if compiler(>=6.4)
         let options = GenerationOptions(samplingMode: .greedy)
         #else
         let options = GenerationOptions(sampling: .greedy)
         #endif
         let draft = try await session.respond(to: source, generating: MessageDraft.self, options: options).content
-        let body = draft.message.trimmingCharacters(in: .whitespacesAndNewlines)
+        let raw = draft.message.trimmingCharacters(in: .whitespacesAndNewlines)
+        let body = !english && instruction == WritingMode.mail.instruction
+            ? groundedBody(raw, from: words) : raw
         guard !body.isEmpty, !body.contains("["), !leaksDirection(body) else { throw LLMError.noContent }
         guard !english, instruction == WritingMode.mail.instruction else { return body }
+        let omitGreeting = #"(?i)\b(?:ohne|keine?) (?:anrede|begrüßung)\b"#
+        guard words.range(of: omitGreeting, options: .regularExpression) == nil else { return body }
         return addressed(body, from: source)
     }
 
     /// Annotate unambiguous German writing instructions for small on-device models.
     /// Keep every other clause, especially imperatives that are addressed to the recipient.
     private static func separateDirections(_ words: String) -> String {
-        let request = #"(?i)\b(?:schreibe?|formuliere?|verfasse?|mach(?:e)? daraus) (?:mir |bitte )*"#
+        let request = #"(?i)(?:^\s*(?:bitte )?(?:schreibe?|formuliere?|verfasse?)|\bmache? daraus) (?:mir |bitte )*"#
             + #"(?:eine? |die )?(?:kurze |freundliche )?(?:(?:e-?)?mail|nachricht) an "#
-            + #"((?:herrn? |frau )?[\p{L}-]+)"#
-        let named = #"(?i)^(?:bitte )?schreibe? (?:bitte )?(?:an )?((?:herrn? |frau )?[\p{L}-]+),?\s+dass "#
+            + #"((?:herrn? |frau )?[\p{L}’-]+(?: (?-i:\p{Lu}[\p{L}’-]+))?)(?=\s*[,.:!?]|\s+dass\b|\s*$)"#
+        let named = #"(?i)^(?:bitte )?schreibe? (?:bitte )?(?:an )?(?!mir\b|uns\b)"#
+            + #"((?:herrn? |frau )?[\p{L}’-]+),?\s+dass "#
         return words
             .replacingOccurrences(of: named, with: "\nEmpfänger: $1\nInhalt: ", options: .regularExpression)
             .replacingOccurrences(of: #"(?i)\b(?:bitte )?entschuldige dich (?:dafür|dafuer) und (?=mach(?:e)? daraus)"#,
                                   with: "Das tut mir leid. ", options: .regularExpression)
+            .replacingOccurrences(of: #"(?i)\b(?:bitte )?frage? (?:ihn|sie)(?: bitte)?,?\s+ob "#,
+                                  with: "\nFrage an den Empfänger: Ob ", options: .regularExpression)
             .replacingOccurrences(of: request, with: "\nEmpfänger: $1\n",
                                   options: .regularExpression)
             .replacingOccurrences(of: #"(?i)\b(?:bitte )?(?:erwähne?|schreibe?)(?: auch| noch)*,?\s+dass "#,
                                   with: "\nTeile der angesprochenen Person mit, dass ", options: .regularExpression)
-            .replacingOccurrences(of: #"(?i)\b(?:bitte )?(?:formuliere?|sage?) (?:es|das) ([^.!?]+)"#,
-                                  with: "\nSchreibstil: $1\n", options: .regularExpression)
+    }
+
+    /// Small local models sometimes append a stock follow-up after the complete message.
+    /// Drop only an unsupported closing, never a request found in the dictation.
+    private static func groundedBody(_ draft: String, from words: String) -> String {
+        let request = #"(?i)\b(?:bescheid|meld\w*|rückmeldung|antwort\w*|informier\w*|wissen|wann|frag\w*|ob)\b"#
+        let anticipation = #"(?i)\b(?:freu\w*|zusammenarbeit|wiedersehen)\b"#
+        var text = draft
+        let closings = [
+            (request, #"bitte (?:gib mir|geben sie mir) (?:[^.!?\n]{0,40} )?bescheid\b"#),
+            (anticipation, #"ich freue mich (?:darauf|auf)\b"#)
+        ]
+        for (cue, phrase) in closings where words.range(of: cue, options: .regularExpression) == nil {
+            let suffix = #"(?is)(?<=[.!?])\s+"# + phrase + #"[^.!?]*[.!?]?(?:\s*danke[.!]?)?\s*$"#
+            text = text.replacingOccurrences(of: suffix, with: "", options: .regularExpression)
+        }
+        return text
     }
 
     private static func addressed(_ body: String, from source: String) -> String {
@@ -70,14 +97,16 @@ enum LocalCorrespondence {
         let informal = !name.hasPrefix("Herr ") && !name.hasPrefix("Frau ")
         guard !name.isEmpty, !body.localizedCaseInsensitiveContains(name) else { return body }
         let greeting = informal ? "Hallo" : "Guten Tag"
-        let first = body.hasPrefix("Ich ") || body.hasPrefix("Unser ") || body.hasPrefix("Das ")
+        let first = ["Ich ", "Unser ", "Das ", "Die ", "Wir ", "Der ", "Bitte "].contains(where: body.hasPrefix)
         let message = first ? body.prefix(1).lowercased() + body.dropFirst() : body
         return "\(greeting) \(name),\n\n\(message)"
     }
 
     private static func leaksDirection(_ text: String) -> Bool {
-        let pattern = #"(?i)\b(?:Teile der angesprochenen Person|Schreibstil:|Empfänger:|mach(?:e)? daraus eine|"#
-            + #"erwähne? (?:auch|noch)|formuliere? (?:es|das) (?:bitte )?(?:kurz|freundlich|höflich))"#
+        let pattern = #"(?i)\b(?:Inhalt:|Frage an den Empfänger:|"#
+            + #"Teile der angesprochenen Person|"#
+            + #"Schreibstil:|Empfänger:|mach(?:e)? daraus eine|"#
+            + #"formuliere? (?:es|das) (?:bitte )?(?:kurz|freundlich|höflich))"#
         return text.range(of: pattern, options: .regularExpression) != nil
     }
 }
