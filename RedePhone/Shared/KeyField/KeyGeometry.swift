@@ -13,7 +13,8 @@ struct PlacedKey {
 struct KeyGeometry {
   private(set) var keys: [PlacedKey] = []
   private var rowKeyIndices: [[Int]] = []
-  private var rowHeight: CGFloat = 0
+  private(set) var rowHeight: CGFloat = 0
+  private(set) var metrics = Metrics.standard
   private var top: CGFloat = 0
   private var size: CGSize = .zero
   private var split = false
@@ -25,6 +26,7 @@ struct KeyGeometry {
   init(rows: [RowSpec], size: CGSize, split: Bool, metrics: Metrics = .standard) {
     self.size = size
     self.split = split
+    self.metrics = metrics
     self.top = metrics.topInset
     let innerHeight = size.height - metrics.topInset - metrics.bottomInset
     rowHeight = innerHeight / CGFloat(max(rows.count, 1))
@@ -51,19 +53,38 @@ struct KeyGeometry {
     return point.x < size.width / 2 ? candidates.first : candidates.last
   }
 
-  struct Metrics {
+  /// Same as `keyIndex(at:)`, but a finger already on `current` keeps it until it is clearly past the edge.
+  /// This is hysteresis on geometry only: a thumb rolling over a boundary does not flip the key.
+  func keyIndex(at point: CGPoint, preferring current: Int?) -> Int? {
+    if let current, keys.indices.contains(current) {
+      let key = keys[current]
+      let slackX = key.visual.width * KeyMetrics.stickyX
+      let slackY = rowHeight * KeyMetrics.stickyY
+      if key.hit.insetBy(dx: -slackX, dy: -slackY).contains(point) { return current }
+    }
+    return keyIndex(at: point)
+  }
+
+  struct Metrics: Equatable {
     var margin: CGFloat
     var gap: CGFloat
     var verticalGap: CGFloat
     var topInset: CGFloat
     var bottomInset: CGFloat
     var splitGapFraction: CGFloat
+    var cornerRadius: CGFloat
 
     static let standard = Metrics(
       margin: KeyMetrics.sideMargin, gap: KeyMetrics.horizontalGap,
       verticalGap: KeyMetrics.verticalGap,
       topInset: KeyMetrics.topInset, bottomInset: KeyMetrics.bottomInset,
-      splitGapFraction: KeyMetrics.splitGapFraction)
+      splitGapFraction: KeyMetrics.splitGapFraction, cornerRadius: KeyMetrics.cornerRadius)
+
+    static let large = Metrics(
+      margin: KeyMetrics.largeSideMargin, gap: KeyMetrics.largeHorizontalGap,
+      verticalGap: KeyMetrics.largeVerticalGap,
+      topInset: KeyMetrics.topInset, bottomInset: KeyMetrics.bottomInset,
+      splitGapFraction: KeyMetrics.splitGapFraction, cornerRadius: KeyMetrics.largeCornerRadius)
   }
 
   private struct Cluster {
@@ -83,27 +104,7 @@ struct KeyGeometry {
     let hitMinY = rowIndex == 0 ? 0 : rowTop
     let hitMaxY = rowIndex == rowCount - 1 ? size.height : rowTop + rowHeight
 
-    let usable = size.width - 2 * metrics.margin
-    var clusters: [Cluster] = []
-    if split, let splitAfter = row.splitAfter {
-      // One key unit for every row: clusters hug the outer edges, the gap absorbs the rest.
-      let gapWidth = usable * metrics.splitGapFraction
-      let leftItems = row.items.prefix(splitAfter)
-      let rightItems = row.items.dropFirst(splitAfter)
-      let leftWeight = leftItems.reduce(0) { $0 + $1.weight }
-      let rightWeight = rightItems.reduce(0) { $0 + $1.weight }
-      let half = (usable - gapWidth) / 2
-      let unit = min(58, half / max(1, leftWeight, rightWeight))
-      let leftWidth = leftWeight * unit
-      let rightWidth = rightWeight * unit
-      clusters = [
-        Cluster(items: leftItems, origin: metrics.margin, width: leftWidth),
-        Cluster(items: rightItems, origin: metrics.margin + usable - rightWidth, width: rightWidth)
-      ]
-    } else {
-      clusters = [Cluster(items: row.items[...], origin: metrics.margin, width: usable)]
-    }
-
+    let clusters = clusters(for: row, split: split, metrics: metrics)
     var placed: [PlacedKey] = []
     for cluster in clusters {
       let totalWeight = cluster.items.reduce(0) { $0 + $1.weight }
@@ -132,5 +133,33 @@ struct KeyGeometry {
     let start = keys.count
     keys.append(contentsOf: placed)
     return Array(start..<keys.count)
+  }
+
+  private func clusters(for row: RowSpec, split: Bool, metrics: Metrics) -> [Cluster] {
+    let usable = size.width - 2 * metrics.margin
+    var clusters: [Cluster] = []
+    if split, let splitAfter = row.splitAfter {
+      // One key unit for every row: clusters hug the outer edges, the gap absorbs the rest.
+      let gapWidth = usable * metrics.splitGapFraction
+      let leftItems = row.items.prefix(splitAfter)
+      let rightItems = row.items.dropFirst(splitAfter)
+      let leftWeight = leftItems.reduce(0) { $0 + $1.weight }
+      let rightWeight = rightItems.reduce(0) { $0 + $1.weight }
+      // Keep every row on the same grid, leaving the central fold free even
+      // when one side has an extra letter. A full half-row may approach the fold.
+      let units = max(1, leftWeight + rightWeight, 2 * row.unitFloor)
+      let foldLimit = (usable / 2 - 12) / max(1, leftWeight, rightWeight)
+      let unit = min(68, (usable - gapWidth) / units, foldLimit)
+      let leftWidth = leftWeight * unit
+      let rightWidth = rightWeight * unit
+      clusters = [
+        Cluster(items: leftItems, origin: metrics.margin, width: leftWidth),
+        Cluster(items: rightItems, origin: metrics.margin + usable - rightWidth, width: rightWidth)
+      ]
+    } else {
+      clusters = [Cluster(items: row.items[...], origin: metrics.margin, width: usable)]
+    }
+
+    return clusters
   }
 }

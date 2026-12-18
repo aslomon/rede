@@ -24,6 +24,7 @@ enum ProcessingPath: Equatable {
     case processing
     /// OpenAI live text + Automatik.
     case onlineExtras
+    case localAutomatik
     case openAIKey
     case modelOffer
     /// Engine choice (Whisper / Apple Speech / Moonshine) + local live text.
@@ -36,15 +37,9 @@ enum ProcessingPath: Equatable {
   var modelsCards: [ModelsCard] {
     switch self {
     case .online: return [.processing, .onlineExtras, .openAIKey, .modelOffer]
-    case .local: return [.processing, .localSpeech, .whisper, .localLanguageModel]
+    case .local: return [.processing, .localAutomatik, .localSpeech, .whisper, .localLanguageModel]
     }
   }
-
-  // MARK: - Mode cards
-
-  /// "zweck automatisch erkennen" sends dictated text to OpenAI, so it is an online-only choice.
-  /// The mode's stored value stays stored while the switch is hidden.
-  var showsAutomatikModeToggle: Bool { self == .online }
 
   // MARK: - Selector
 
@@ -82,7 +77,7 @@ enum ProcessingPath: Equatable {
         + "„lokal · sicher“."
     case .local:
       guard settings.liveTranscriptionEnabled || settings.purposeRoutingEnabled else { return nil }
-      return "gespeicherte online-extras (live-text, automatik) gelten nur bei „online · OpenAI“."
+      return "deine gespeicherten OpenAI-einstellungen gelten bei „online · OpenAI“."
     }
   }
 

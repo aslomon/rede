@@ -8,38 +8,24 @@ extension RevisionKind {
 
 struct RevisionButtons: View {
     let typing: TypingSession
-    var compact = false
-
     var body: some View {
-        HStack(spacing: compact ? 2 : 6) {
+        HStack(spacing: 0) {
             ForEach(RevisionKind.allCases, id: \.self) { kind in
                 Button {
                     typing.revision.open(kind, typing: typing)
                 } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: kind.symbol)
-                            .font(.system(size: compact ? 17 : 15, weight: .semibold))
-                            .foregroundStyle(Ink.violet)
-                        if !compact {
-                            Text(kind.rawValue)
-                                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                                .lineLimit(1).minimumScaleFactor(0.75)
-                        }
-                    }
-                    .padding(.horizontal, compact ? 0 : 6)
-                    .frame(minWidth: 42, maxWidth: compact ? 42 : 172, minHeight: 31)
-                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
-                    .overlay(Capsule().strokeBorder(.primary.opacity(0.09), lineWidth: 0.75))
-                    .frame(maxWidth: compact ? 42 : .infinity, maxHeight: .infinity)
-                    .contentShape(Rectangle())
+                    Image(systemName: kind.symbol)
+                        .font(.system(size: 19, weight: .medium))
+                        .frame(width: 46, height: 44)
+                        .contentShape(Rectangle())
                 }
+                .foregroundStyle(Ink.violet)
                 .accessibilityLabel(kind.rawValue)
                 .accessibilityHint(kind == .proofread
                     ? "rechtschreibung und grammatik prüfen" : "neue formulierung vorschlagen")
             }
         }
-        .frame(maxWidth: compact ? nil : .infinity)
-        .padding(.horizontal, compact ? 1 : 3)
+        .background(Capsule().fill(Ink.violet.opacity(0.085)).padding(.vertical, 4))
     }
 }
 
@@ -65,7 +51,6 @@ struct RevisionPanel: View {
             controls
         }
         .padding(.horizontal, 12).padding(.bottom, 6)
-        .background(Ink.keyboard.ignoresSafeArea(edges: .bottom))
     }
 
     private func modeButton(_ option: RevisionKind) -> some View {
@@ -91,15 +76,20 @@ struct RevisionPanel: View {
     }
 
     private var display: String {
-        if original || revision.busy { return revision.source?.text ?? "" }
+        if original || revision.busy || revision.awaitingConsent { return revision.source?.text ?? "" }
         return revision.output.isEmpty ? revision.notice : revision.output
     }
 
     private var controls: some View {
         HStack(spacing: 8) {
-            if revision.busy {
+            if revision.awaitingConsent {
+                Text("API-kosten möglich").font(.caption).foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+                Button("an OpenAI senden", action: revision.confirm)
+                    .buttonStyle(.glassProminent).tint(Ink.violet)
+            } else if revision.busy {
                 ProgressView()
-                Text("wird auf dem iPhone bearbeitet …").font(.footnote)
+                Text(revision.online ? "OpenAI bearbeitet …" : "wird auf dem iPhone bearbeitet …").font(.footnote)
             } else if !revision.output.isEmpty {
                 Button(original ? "vorschlag" : "original") { original.toggle() }
                     .font(.subheadline.weight(.medium)).frame(minHeight: 44)

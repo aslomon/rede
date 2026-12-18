@@ -153,9 +153,13 @@ struct RewriteConfig: Codable, Sendable {
   /// for the recommended model is `.none`. A stored value the model does not support is ignored
   /// at request time, never sent. Unknown stored strings decode to `nil`.
   var reasoningEffort: RewriteReasoningEffort?
-  /// Per-mode Automatik (purpose routing). Only effective while the global master is on, the
-  /// rewrite runs online and secure-local is off. It never changes any other privacy setting.
+  /// Existing per-mode OpenAI Decisions opt-in.
   var purposeRouting: PurposeRoutingMode = .off
+  var localPurposeRouting: PurposeRoutingMode = .off
+
+  func purposeRoutingMode(secureLocal: Bool) -> PurposeRoutingMode {
+    secureLocal ? localPurposeRouting : purposeRouting
+  }
 
   init(
     systemPrompt: String = "",
@@ -171,7 +175,8 @@ struct RewriteConfig: Codable, Sendable {
     semanticEmailEnrichmentLevel: SemanticEmailEnrichmentLevel = .medium,
     showTwoVariants: Bool = false,
     reasoningEffort: RewriteReasoningEffort? = nil,
-    purposeRouting: PurposeRoutingMode = .off
+    purposeRouting: PurposeRoutingMode = .off,
+    localPurposeRouting: PurposeRoutingMode = .off
   ) {
     self.systemPrompt = systemPrompt
     self.rewriteBackend = rewriteBackend
@@ -187,6 +192,7 @@ struct RewriteConfig: Codable, Sendable {
     self.showTwoVariants = showTwoVariants
     self.reasoningEffort = reasoningEffort
     self.purposeRouting = purposeRouting
+    self.localPurposeRouting = localPurposeRouting
   }
 
   enum CodingKeys: String, CodingKey {
@@ -194,7 +200,7 @@ struct RewriteConfig: Codable, Sendable {
     case useAutomaticFieldContext, useMemoryContext
     case useSemanticEmailMemory, semanticEmailEnrichmentLevel
     case showTwoVariants
-    case reasoningEffort, purposeRouting
+    case reasoningEffort, purposeRouting, localPurposeRouting
   }
 
   init(from decoder: Decoder) throws {
@@ -233,6 +239,8 @@ struct RewriteConfig: Codable, Sendable {
       .flatMap(RewriteReasoningEffort.init(rawValue:))
     purposeRouting =
       (try? c.decodeIfPresent(PurposeRoutingMode.self, forKey: .purposeRouting)) ?? .off
+    localPurposeRouting =
+      (try? c.decodeIfPresent(PurposeRoutingMode.self, forKey: .localPurposeRouting)) ?? .off
   }
 }
 

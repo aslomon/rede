@@ -22,6 +22,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>RedeSharedContainer</key>
 	<string>group.$(REDE_BUNDLE_ID)</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Wenn du OpenAI aktivierst, sendet rede Diktat-Audio an OpenAI. rede nutzt das Mikrofon, wenn du in der Tastatur ein Diktat startest.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Im lokalen Modus wandelt rede deine Sprache auf diesem iPhone in Text um.</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionPointIdentifier</key>

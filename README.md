@@ -193,30 +193,36 @@ all-app context above.
 - The small excerpt for automatic purpose detection is **unchanged** (below); a Mail thread never goes
   into it.
 
-### ☁️ Online extras — optional, off by default
+### Automatic purpose detection on Mac
 
-Two opt-in features for the online path, in the **rede modelle** window under **online-extras**. They
-appear only with **online** selected; under **lokal · sicher** they are unavailable and open no OpenAI connection.
-(Local live text, above, is a different switch and belongs to the local path only.)
+In **modelle**, enable **automatik · lokal** for the secure local path or enable the separate
+switch under **online-extras** for OpenAI. Then enable **zweck lokal erkennen** or
+**zweck mit OpenAI erkennen** in each rewrite mode where you want it. The two paths save separate choices. Plain dictation stays literal.
+
+The decision uses the finished transcript. An email draft, a prompt for an AI, or a social post
+gets its own formatting instructions. You can dictate a correction at the end or ask for a
+friendlier tone. A request to the recipient stays in the message. An uncertain result keeps your
+usual rewrite, and your own mode instructions take precedence. Password fields and selection
+editing skip purpose detection.
+
+- **Local** uses Apple Intelligence when available. It can use the destination category.
+  Offline rules handle unavailable models, timeouts and transcripts over 6,000 UTF-8 bytes.
+- **OpenAI** uses Decisions. Its input can include the complete cleaned dictation up to 2,000
+  characters, 800 characters of selection, the app name up to 80 characters, and up to 800
+  characters of field text with the extra field permissions. Longer dictations use local rules
+  for classification. Transcription and rewriting still use their selected providers. A decision
+  timeout after 2.5 seconds keeps the normal rewrite.
+
+### ☁️ Online extras
+
+Both live text and the OpenAI decision switch under **online-extras** are off by default.
 
 - **Live text while you speak (OpenAI)** — the floating pill shows your words as they are recognized: settled
   text in solid, still-changing text a little quieter. The result is inserted when you stop, exactly as
   before; the live text is a caption, not typing. If live text can't deliver a usable transcript, rede
   transcribes the recording afterwards as usual. Audio is streamed to OpenAI _while_ you speak, so
   cancelling stops further sending but cannot recall what was already sent.
-- **Automatic purpose detection ("Automatik")** — for E-Mail, Prompt, Social and your own rewrite
-  modes (never plain dictation), rede asks OpenAI one question: is this dictation the body of an
-  **e-mail**, an **instruction for an AI assistant**, or **something else**? If the answer is clear, the
-  rewrite gets matching formatting guidance — an e-mail body with clear paragraphs, or a precise
-  instruction for an AI assistant — while the mode's own tone and emoji settings stay in charge. A quiet
-  line under the result says what happened ("als e-mail erkannt — umschreiben angepasst."). It never
-  changes which mode runs. The request carries a bounded excerpt (up to 2,000 characters of dictation,
-  800 of selected text, 800 of the focused field, 80 of the app name, 4,000 in total; no screenshots,
-  window titles or files; nothing from password fields), and the field text has its own switch. The
-  larger rewrite context and opened Mail threads are never part of it. If it's unsure, too short or
-  slower than 2.5 seconds, everything runs exactly as without it. It's a helper, not a guarantee.
-
-**Rewrite model and thinking effort (online path)** — a model setting, not one of the two opt-ins above. New rewrite
+**Rewrite model and thinking effort (online path)** use a separate setting. New rewrite
 modes start on **GPT-6 Luna**, the recommended default; you can pick another OpenAI model per mode. For
 Luna, **denkaufwand** (thinking effort) is off by default and can be raised to medium, high or very
 high — higher means a longer wait. For modes you already have, rede only _offers_ the switch to Luna

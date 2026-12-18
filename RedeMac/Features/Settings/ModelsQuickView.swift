@@ -57,6 +57,10 @@ struct ModelsQuickView: View {
       QuickStatusRow(icon: "cloud", title: "online-extras") {
         ModelsStatusPills.onlineExtras(appState)
       }
+    case .localAutomatik:
+      QuickStatusRow(icon: "wand.and.stars.inverse", title: "automatik · lokal") {
+        ModelsStatusPills.localAutomatik(enabled: appState.appSettings.localPurposeRoutingEnabled)
+      }
     case .openAIKey:
       QuickStatusRow(icon: "key.fill", title: "OpenAI API Key") {
         ModelsStatusPills.openAIKey(appState)

@@ -3,6 +3,7 @@ import Foundation
 /// Swipe-up / long-hold alternates. The first entry is the most likely one (it sits above the pressed key).
 enum KeyAlternates {
   private static let table: [String: [String]] = [
+    // Letters: umlauts first so compact (10 column) mode reaches them with one short swipe.
     "a": ["ä", "à", "á", "â", "ã", "å", "æ", "ā"],
     "e": ["é", "è", "ê", "ë", "ē", "ė", "ę"],
     "i": ["ï", "í", "ì", "î", "ī"],
@@ -14,18 +15,42 @@ enum KeyAlternates {
     "y": ["ý", "ÿ"],
     "z": ["ž", "ź", "ż"],
     "l": ["ł"],
+    // Digits: the useful German units and fractions.
+    "1": ["½", "¼", "⅓", "¹"],
+    "2": ["²", "⅔"],
+    "3": ["³", "¾"],
+    "4": ["⁴"],
+    "5": ["⁵"],
+    "6": ["⁶"],
+    "7": ["⁷"],
+    "8": ["⁸"],
+    "9": ["⁹"],
+    "0": ["°", "⁰"],
+    // Punctuation and symbols.
     ",": ["!", ";", "„", "“"],
     ".": ["?", "…", ":", "-"],
-    "0": ["°"],
     "-": ["–", "—", "•"],
-    "/": ["\\"],
-    "&": ["§"],
+    "/": ["\\", "÷"],
+    "&": ["§", "¶"],
     "\"": ["„", "“", "”", "»", "«"],
-    "'": ["‘", "’", "‚"],
+    "'": ["’", "‘", "‚"],
+    "„": ["‚", "»"],
+    "“": ["”", "‘", "«"],
     "?": ["¿"],
     "!": ["¡"],
     "@": ["_", "-", "+"],
-    "€": ["$", "£", "¥"]
+    "€": ["$", "£", "¥", "¢"],
+    "$": ["¢", "€", "£", "¥"],
+    "%": ["‰"],
+    "+": ["±"],
+    "=": ["≠", "≈"],
+    "<": ["≤", "‹"],
+    ">": ["≥", "›"],
+    "*": ["×", "^", "†"],
+    "#": ["№"],
+    "§": ["¶"],
+    "•": ["·", "◦"],
+    "°": ["′", "″"]
   ]
 
   private static let dedicated: Set<String> = ["ä", "ö", "ü", "ß"]
@@ -34,6 +59,11 @@ enum KeyAlternates {
   static func options(for base: String, dedicatedUmlauts: Bool) -> [String] {
     let all = table[base] ?? []
     return dedicatedUmlauts ? all.filter { !dedicated.contains($0) } : all
+  }
+
+  /// The decimal separator you did not type: reachable by holding the decimal key of a numeric pad.
+  static func otherDecimalSeparator(than separator: String) -> [String] {
+    [separator == "," ? "." : ","]
   }
 
   /// Context-specific extras attached by the layout builder (URL and email fields).

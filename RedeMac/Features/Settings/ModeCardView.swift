@@ -119,6 +119,13 @@ struct ModeCardView: View {
           LocalLLMModelPicker(appState: appState)
         }
 
+        AutomatikModeToggle(
+          routing: routingModel, config: config, rewriteBackend: effectiveBackend
+        ) { mode in
+          let routing = routingModel
+          appState.updateMode(id: modeID) { $0 = routing.settingMode(mode, on: $0) }
+        }
+
         if type == .emojiText {
           emojiDensityPicker
         }
@@ -498,16 +505,6 @@ struct ModeCardView: View {
           .font(.system(size: 10))
           .foregroundStyle(.red)
           .fixedSize(horizontal: false, vertical: true)
-      }
-
-      // Automatik sends text to OpenAI: an online-path choice, hidden (not disabled) under local.
-      if processingPath.showsAutomatikModeToggle {
-        AutomatikModeToggle(
-          routing: routingModel, config: config, rewriteBackend: effectiveBackend
-        ) { mode in
-          let routing = routingModel
-          appState.updateMode(id: modeID) { $0 = routing.settingMode(mode, on: $0) }
-        }
       }
     }
   }

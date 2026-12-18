@@ -13,17 +13,22 @@ struct RedePhoneApp: App {
                 .tint(Ink.violet)
                 .onAppear { handleShortcut() }
                 .onChange(of: ShortcutRouter.shared.command) { handleShortcut() }
+                .onChange(of: scene == .active && studio.dictation.keepsScreenAwake, initial: true) {
+                    UIApplication.shared.isIdleTimerDisabled = scene == .active && studio.dictation.keepsScreenAwake
+                }
                 .onChange(of: scene) {
                     if scene == .active {
+                        studio.microphoneApproved = VoicePermissionSetup.granted
+                        studio.library.refreshKeyboard()
                         studio.library.expireEntries()
                         handleShortcut()
                     } else if scene == .background, studio.dictation.dedicated {
-                        studio.dictation.stop()
+                        studio.dictation.interrupt()
                     }
                 }
                 .onReceive(NotificationCenter.default.publisher(
                     for: UIApplication.protectedDataWillBecomeUnavailableNotification
-                )) { _ in studio.dictation.stop() }
+                )) { _ in studio.dictation.interrupt() }
         }
     }
 
@@ -55,7 +60,7 @@ struct RedeDictationIntent: AppIntent {
 }
 
 struct ReadyIntent: AppIntent {
-    static let title: LocalizedStringResource = "Tastatur-Bereitschaft umschalten"
+    static let title: LocalizedStringResource = "Tastatur-Mikrofon starten"
     static var supportedModes: IntentModes { .foreground }
     @MainActor func perform() async throws -> some IntentResult {
         ShortcutRouter.shared.command = .ready
@@ -68,6 +73,6 @@ struct RedeShortcuts: AppShortcutsProvider {
         AppShortcut(intent: RedeDictationIntent(), phrases: ["Diktieren mit \(.applicationName)"],
                     shortTitle: "Diktat", systemImageName: "mic.fill")
         AppShortcut(intent: ReadyIntent(), phrases: ["Tastatur bereit mit \(.applicationName)"],
-                    shortTitle: "Tastatur bereit", systemImageName: "keyboard")
+                    shortTitle: "Tastatur-Mikrofon", systemImageName: "keyboard")
     }
 }

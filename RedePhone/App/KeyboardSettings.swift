@@ -1,0 +1,140 @@
+import SwiftUI
+
+struct KeyboardSettings: View {
+  @Bindable var library: WritingLibrary
+  @Environment(\.openURL) private var openURL
+
+  private var keyboard: Binding<KeyboardOptions> { $library.preferences.keyboard }
+
+  var body: some View {
+    Form {
+      layoutSection
+      sizeSection
+      keysSection
+      writingSection
+      readinessSection
+      otherAppsSection
+      editingSection
+      gestureSection
+    }.redeSheet().navigationTitle("tastatur")
+  }
+
+  // MARK: - Layout and size
+
+  /// `ThumbLayoutPicker` is the shared icon-only control; it labels each button for VoiceOver.
+  private var layoutSection: some View {
+    Section("anordnung") {
+      ThumbLayoutPicker(selection: keyboard.layout)
+    }
+  }
+
+  private var sizeSection: some View {
+    Section("tastengröße") {
+      Picker("höhe", selection: keyboard.size) {
+        ForEach(KeySize.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+      }.pickerStyle(.segmented)
+      KeyboardSizePreview(options: library.preferences.keyboard)
+        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+    }
+  }
+
+  private var keysSection: some View {
+    Section("tasten") {
+      Toggle("größere buchstaben", isOn: keyboard.largerLetters)
+      Toggle(isOn: keyboard.compactAlphabet) {
+        VStack(alignment: .leading, spacing: 2) {
+          Text("breitere tasten")
+          Text("10 statt 11 tasten pro reihe. umlaute durch hochwischen oder halten.")
+            .font(.footnote).foregroundStyle(.secondary)
+        }
+      }
+      Toggle("zahlenreihe", isOn: keyboard.numberRow)
+      Toggle("tastenvorschau", isOn: keyboard.previews)
+    }
+  }
+
+  private var writingSection: some View {
+    Section("schreiben") {
+      Toggle("wortvorschläge", isOn: keyboard.suggestions)
+      Toggle("groß am satzanfang", isOn: keyboard.capitals)
+      Toggle("zweimal leer für punkt", isOn: keyboard.doubleSpace)
+      Toggle("haptik", isOn: keyboard.feedback)
+    }
+  }
+
+  // MARK: - Readiness and setup
+
+  private var readinessSection: some View {
+    Section {
+      Picker("tastatur-mikrofon", selection: $library.preferences.readinessMinutes) {
+        ForEach([1, 3, 5, 10, 15], id: \.self) { Text("\($0) min").tag($0) }
+      }
+    } footer: {
+      Text(
+        """
+        nur falls der direktstart ausfällt. öffne rede › … › tastatur-mikrofon. \
+        der orange punkt bleibt sichtbar. bis du diktierst, verwirft rede den ton. \
+        ein diktat dauert bis zu 15 minuten. du kannst jederzeit stoppen. in manchen apps \
+        erscheint die systemtastatur.
+        """
+      )
+    }
+  }
+
+  private var otherAppsSection: some View {
+    Section("in anderen apps") {
+      Text(
+        """
+        1. öffne Einstellungen › Allgemein › Tastatur › Tastaturen › Tastatur hinzufügen und \
+        wähle rede.
+        """
+      )
+      Text("2. halte den globus gedrückt und wähle rede. tippen geht ohne vollzugriff.")
+      Text(
+        "3. vollzugriff erlauben. in rede das mikrofon freigeben, lokal auch die spracherkennung.")
+      Text(
+        "4. halte in der tastatur das mikrofon. für verlauf und ersetzungen " +
+        "starte zuerst in rede unter „…“ das tastatur-mikrofon.")
+      Button("iOS-einstellungen öffnen", systemImage: "gearshape") {
+        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+      }
+    }.font(.subheadline)
+  }
+
+  private var editingSection: some View {
+    Section("text bearbeiten") {
+      Text(
+        "markiere text oder setze den cursor ans absatzende. tippe auf verbessern oder umformulieren."
+      )
+      Text(
+        "rede zeigt dir den vorschlag vor dem ersetzen. im OpenAI-modus bestätigst du den text vor dem senden.")
+      Text(
+        "lokal ohne Apple Intelligence sind nur einfache korrekturen und einzelne umformulierungen möglich."
+      )
+    }.font(.subheadline)
+  }
+
+  // MARK: - Gestures
+
+  /// Microphone gestures: hold, swipe left to lock hands-free, swipe right to cancel.
+  private var gestureSection: some View {
+    Section("mikrofon halten") {
+      gesture("loslassen", "diktat abschließen", symbol: "hand.tap")
+      gesture("nach links ziehen", "freihändig halten", symbol: "lock")
+      gesture("nach rechts ziehen", "abbrechen", symbol: "xmark.circle")
+      gesture("kurz tippen", "hinweis zum halten", symbol: "hand.point.up")
+      Label("beim tippen die welle für ein kurzes diktat halten", systemImage: "waveform")
+      Label("leertaste ziehen, um den cursor zu bewegen", systemImage: "arrow.left.and.right")
+      Label("löschen halten oder nach links wischen", systemImage: "delete.left")
+      Label("umschalt zweimal tippen für großbuchstaben", systemImage: "capslock")
+    }.font(.subheadline)
+  }
+
+  private func gesture(_ action: String, _ result: String, symbol: String) -> some View {
+    LabeledContent {
+      Text(result)
+    } label: {
+      Label(action, systemImage: symbol)
+    }
+  }
+}

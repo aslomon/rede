@@ -1,12 +1,7 @@
 import SwiftUI
 
 /// Models tab → "online-extras": the two opt-in features that send data to OpenAI while you work.
-/// Both are OFF by default. The card is shown ONLY under the online processing path
-/// (`ProcessingPath.modelsCards`); under secure-local it is hidden, and a value stored earlier stays
-/// stored and applies again once online is chosen. `OnlineExtrasContent` still renders an inert,
-/// disabled state when handed `secureLocal: true`, as defence in depth for any future embedding.
-/// Logic: `LiveSettingsModel` and `PurposeRoutingSettingsModel`; this view renders them and holds
-/// the German copy.
+/// The live and Automatik opt-ins here are specific to OpenAI.
 struct OnlineExtrasSection: View {
   @Bindable var appState: AppState
 
@@ -34,7 +29,7 @@ struct OnlineExtrasContent: View {
   let onRouting: (Bool) -> Void
   let onFieldText: (Bool) -> Void
 
-  private var anythingActive: Bool { live.isEffective || (routing.isEnabled && routing.canToggle) }
+  private var anythingActive: Bool { live.isEffective || (routing.isEnabled && routing.isReady) }
 
   var body: some View {
     SettingsSection(
@@ -89,17 +84,10 @@ struct OnlineExtrasContent: View {
 
   private var automatikRow: some View {
     VStack(alignment: .leading, spacing: 6) {
-      Toggle(
-        isOn: Binding(
-          get: { routing.isEnabled },
-          set: onRouting)
-      ) {
-        Label("automatik: zweck erkennen", systemImage: "wand.and.stars.inverse")
-          .labelStyle(QuietToggleLabelStyle())
-      }
-      .toggleStyle(.switch)
-      .controlSize(.small)
-      .disabled(!routing.canToggle)
+      PurposeRoutingToggle(
+        title: "automatik: zweck mit OpenAI erkennen",
+        isEnabled: Binding(get: { routing.isEnabled }, set: onRouting))
+        .disabled(secureLocal)
 
       Toggle(
         isOn: Binding(
@@ -111,7 +99,7 @@ struct OnlineExtrasContent: View {
       }
       .toggleStyle(.switch)
       .controlSize(.small)
-      .disabled(!routing.canToggle || !routing.isEnabled)
+      .disabled(secureLocal || !routing.isEnabled)
       .padding(.leading, 20)
 
       if let block = routing.block {
@@ -125,14 +113,28 @@ struct OnlineExtrasContent: View {
       }
       InfoDisclosure("was wird gesendet?") {
         Text(
-          "automatik erkennt, ob dein diktat eine e-mail oder ein ki-prompt ist, und passt das "
-            + "umschreiben daran an. dafür gehen das diktat (gekürzt), der app-name, markierter "
-            + "text und der text im aktuellen feld (gekürzt) an OpenAI. in passwortfeldern läuft "
-            + "nichts. den feldtext schickt rede nur in modi, die „feldtext einbeziehen“ ohnehin nutzen. "
-            + "wie lange OpenAI diese anfragen aufbewahrt, steuert rede nicht. ist die erkennung "
-            + "unsicher, läuft alles wie gewohnt. sie ist ein hilfsmittel, keine garantie."
+          "nach der transkription prüft OpenAI, ob du eine e-mail, einen ki-prompt oder einen "
+            + "social-media-beitrag diktierst. dafür sendet rede das diktat (bis 2.000 zeichen), "
+            + "den app-namen und ggf. gekürzten markierten text. feldtext kommt nur mit dem schalter oben "
+            + "und „feldtext einbeziehen“ im modus dazu. in passwortfeldern und bei „auswahl bearbeiten“ "
+            + "bleibt die automatik aus. bei langen diktaten prüfen lokale regeln den zweck. "
+            + "die umschreibung erfolgt weiter mit OpenAI."
         )
       }
     }
+  }
+}
+
+struct PurposeRoutingToggle: View {
+  let title: String
+  @Binding var isEnabled: Bool
+
+  var body: some View {
+    Toggle(isOn: $isEnabled) {
+      Label(title, systemImage: "wand.and.stars.inverse")
+        .labelStyle(QuietToggleLabelStyle())
+    }
+    .toggleStyle(.switch)
+    .controlSize(.small)
   }
 }

@@ -10,6 +10,7 @@ struct PurposeRoutingPlan: Sendable {
   /// Present only when the mode itself already opted in to field context.
   let automaticContext: AutomaticRewriteContext?
   let includesFieldText: Bool
+  var destination: PasteContextCategory?
 }
 
 /// What the user sees after a routed run. The view maps this to German copy; it never promises
@@ -39,7 +40,8 @@ enum DecisionContextAdapter {
       dictatedText: dictatedText,
       selectedText: nonEmpty(plan.selection?.selectedText),
       appName: nonEmpty(plan.appName),
-      fieldText: plan.includesFieldText ? nonEmpty(plan.automaticContext?.text) : nil)
+      fieldText: plan.includesFieldText ? nonEmpty(plan.automaticContext?.text) : nil,
+      destination: plan.destination)
   }
 
   private static func nonEmpty(_ text: String?) -> String? {

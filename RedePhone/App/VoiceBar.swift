@@ -12,7 +12,8 @@ struct ModePicker: View {
             }
         } label: {
             HStack(spacing: 5) {
-                Text(studio.mode == .custom ? "eigener" : studio.mode.rawValue.lowercased())
+                if studio.library.cloudID != nil { Image(systemName: "cloud.fill").foregroundStyle(Ink.violet) }
+                Text(studio.mode.title)
                 Image(systemName: "chevron.up.chevron.down").font(.caption.bold())
             }
             .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.7)
@@ -30,10 +31,14 @@ struct VoiceBar: View {
     var body: some View {
         HStack(spacing: 10) {
             if voice.armed {
-                Label("mikrofon aktiv", systemImage: "waveform")
-                Text(voice.status.expires, style: .timer).monospacedDigit()
+                Label(voice.recording ? "diktat" : "tastatur-mikrofon", systemImage: "waveform")
+                if voice.recording {
+                    Text(voice.recordingSince, style: .timer).monospacedDigit()
+                } else if voice.status.expires > Date() {
+                    Text(voice.status.expires, style: .timer).monospacedDigit()
+                }
                 Spacer()
-                Button("stoppen") { voice.stop() }
+                Button("stoppen") { voice.interrupt() }
             } else if voice.recording || voice.phase == .preparing {
                 Label(voice.recording ? "aufnahme läuft" : "mikrofon startet …", systemImage: "waveform")
                 Spacer()
@@ -64,38 +69,5 @@ struct VoiceBar: View {
             .padding(.horizontal, 16)
             .glassEffect()
             .padding(.horizontal, 14)
-    }
-}
-
-struct RecordingMeter: View {
-    let voice: Dictation
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        VStack(spacing: 16) {
-            HStack(spacing: 8) {
-                Image(systemName: "mic.fill").foregroundStyle(Ink.lime)
-                Text(voice.recordingSince, style: .timer)
-                    .monospacedDigit().fixedSize()
-            }.font(.headline)
-            if !reduceMotion {
-                Canvas { context, size in
-                    let stride = size.width / 38
-                    for (index, level) in voice.levels.reversed().enumerated() {
-                        let height = max(4, level * size.height)
-                        let bar = CGRect(x: size.width - CGFloat(index + 1) * stride,
-                                         y: (size.height - height) / 2, width: stride * 0.6, height: height)
-                        context.fill(Path(roundedRect: bar, cornerRadius: 4), with: .color(Ink.lime))
-                    }
-                }.frame(height: 62).accessibilityHidden(true)
-            }
-            Text(voice.partial.isEmpty ? "ich höre zu …" : voice.partial)
-                .font(.title3).lineLimit(4).truncationMode(.head)
-                .multilineTextAlignment(.center)
-        }
-        .padding(22).foregroundStyle(.white)
-        .frame(maxWidth: 520)
-        .background(Ink.dark, in: .rect(cornerRadius: 34))
-        .padding(.horizontal, 18)
     }
 }

@@ -5,7 +5,7 @@ import os
 import Speech
 
 @MainActor
-final class VoiceAudioCapture {
+final class VoiceAudioCapture: SpeechStream {
     let id: UUID
     var isRunning: Bool { engine.isRunning }
 
@@ -34,6 +34,12 @@ final class VoiceAudioCapture {
             try session.setCategory(.playAndRecord, mode: .measurement, options: [
                 .mixWithOthers, .allowBluetoothHFP, .defaultToSpeaker
             ])
+            do {
+                try session.setAllowHapticsAndSystemSoundsDuringRecording(true)
+            } catch {
+                Logger(subsystem: Bundle.main.bundleIdentifier ?? "VoiceEngine", category: "Audio")
+                    .notice("Haptics during capture unavailable")
+            }
             try session.setActive(true)
         } catch {
             throw VoiceEngineError.audioSession
@@ -62,8 +68,12 @@ final class VoiceAudioCapture {
         }
     }
 
-    func beginForwarding(to request: SFSpeechAudioBufferRecognitionRequest) {
+    func beginForwarding(to request: SpeechSink) {
         gate.begin(request)
+    }
+
+    func switchForwarding(to request: SpeechSink) {
+        gate.swap(to: request)?.endAudio()
     }
 
     func finishForwarding() {
@@ -128,7 +138,7 @@ final class VoiceAudioCapture {
 /// append() is quiescent for that request and the caller can end or cancel it.
 nonisolated private final class VoiceAudioGate: @unchecked Sendable {
     private let lock = NSLock()
-    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var request: SpeechSink?
     private var startHostTime: UInt64 = 0
     private var peak: Float = 0
     var level: Float {
@@ -138,7 +148,7 @@ nonisolated private final class VoiceAudioGate: @unchecked Sendable {
         }
     }
 
-    func begin(_ request: SFSpeechAudioBufferRecognitionRequest) {
+    func begin(_ request: SpeechSink) {
         lock.withLock {
             startHostTime = mach_absolute_time()
             self.request = request
@@ -161,7 +171,16 @@ nonisolated private final class VoiceAudioGate: @unchecked Sendable {
         }
     }
 
-    func takeRequest() -> SFSpeechAudioBufferRecognitionRequest? {
+    // Keep the original start time so an in-flight buffer cannot fall between segments.
+    func swap(to next: SpeechSink) -> SpeechSink? {
+        lock.withLock {
+            let previous = request
+            if previous != nil { request = next }
+            return previous
+        }
+    }
+
+    func takeRequest() -> SpeechSink? {
         lock.withLock {
             let current = request
             request = nil

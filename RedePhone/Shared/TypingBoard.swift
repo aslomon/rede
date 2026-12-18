@@ -2,30 +2,95 @@ import SwiftUI
 
 struct TypingBoard: View {
     let typing: TypingSession
-    var recording = false
+    let speech: any SpeechSource
     var message = ""
     var offer = ""
-    var otherVersion: String?
+    var preview: SpeechPreview?
+    var assistance: MicrophoneGuide?
     var accept: (() -> Void)?
     var dismiss: (() -> Void)?
     var showOptions: (() -> Void)?
     var hide: (() -> Void)?
     @State private var choosing = false
+    @State private var quickSettings = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var active: Bool { speech.display != nil }
+    private var showingSpeech: Bool {
+        guard active && !typing.pressing else { return false }
+        // Keep the large surface under the original finger until it has swept away its neighbour.
+        return !typing.choosingInput || !typing.speechHeld || typing.speechDirection == -1
+    }
+    private var motion: Animation? { reduceMotion ? nil : .snappy(duration: 0.19) }
 
     var body: some View {
-        Group {
-            if typing.revision.visible {
+        ZStack {
+            // Keep only the original touch alive while held. Once released, remove
+            // the field completely so it cannot be focused behind the transcript.
+            if showingSpeech && !typing.speechHeld {
+                Color.clear
+            } else if let assistance, !typing.pressing {
+                MicrophoneHelp(guide: assistance, typing: typing, dismiss: dismiss)
+            } else if typing.showingModes && !active && offer.isEmpty {
+                KeyboardModeMenu(typing: typing)
+            } else if typing.revision.visible {
                 RevisionPanel(revision: typing.revision)
-            } else if typing.choosingInput {
-                InputChoice(typing: typing, recording: recording, message: message, offer: offer,
-                            otherVersion: otherVersion, startTyping: { typing.choosingInput = false }, dismiss: dismiss,
-                            accept: accept, hide: hide)
+                    .transition(.opacity)
+            } else if quickSettings {
+                QuickSettings(typing: typing) { quickSettings = false }
+                    .transition(.opacity)
+            } else if typing.choosingInput || !offer.isEmpty {
+                InputChoice(typing: typing, speech: speech, message: message, offer: offer,
+                            preview: preview, dismiss: dismiss, accept: accept, hide: hide)
+                    .opacity(showingSpeech ? 0 : 1)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityHidden(active)
+                    .transition(.opacity)
             } else {
                 letters
+                    .opacity(showingSpeech ? 0 : 1)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityHidden(active)
+                    .transition(reduceMotion ? .identity : .move(edge: .bottom).combined(with: .opacity))
             }
-        }.buttonStyle(.plain)
-            .onChange(of: recording, initial: true) { typing.voiceActive = recording }
-            .onDisappear { typing.revision.close() }
+        }
+        .overlay {
+            if showingSpeech {
+                SpeechPanel(source: speech, typing: typing)
+                    .transition(.opacity)
+            }
+        }
+        .clipped()
+        .buttonStyle(.plain)
+        .animation(motion, value: showingSpeech)
+        .animation(motion, value: typing.choosingInput)
+        .animation(motion, value: typing.revision.visible)
+        .animation(motion, value: quickSettings)
+        .animation(motion, value: typing.showingModes)
+        .sensoryFeedback(.impact(weight: .heavy, intensity: 1), trigger: typing.pressedChoice) { _, choice in
+            typing.options.feedback && choice != nil
+        }
+        .sensoryFeedback(.impact(weight: .medium), trigger: typing.speechDirection) { _, next in
+            typing.options.feedback && next != 0
+        }
+        .sensoryFeedback(.impact(flexibility: .rigid, intensity: 1), trigger: typing.speechLocked) { _, next in
+            typing.options.feedback && next
+        }
+        .sensoryFeedback(.selection, trigger: typing.showingModes) { _, _ in typing.options.feedback }
+        .onChange(of: active, initial: true) {
+            typing.voiceActive = active
+            if !active { typing.clearHold(); typing.showingModes = false }
+            if active { quickSettings = false; choosing = false }
+        }
+        .onChange(of: assistance != nil) { _, visible in
+            if visible { typing.clearHold() }
+        }
+        .onDisappear {
+            typing.revision.close()
+            typing.clearHold()
+            typing.endChoice()
+            typing.showingModes = false
+        }
     }
 
     private var letters: some View {
@@ -33,75 +98,71 @@ struct TypingBoard: View {
             let space = KeySpace(proxy)
             let oneHand = typing.options.layout == .left || typing.options.layout == .right
             let limit = space.divided ? (space.width - space.gutter) / 2 : space.width
-            let compactWidth = min(limit, max(306, min(370, space.width * 0.84)))
-            let width = oneHand ? min(space.width, compactWidth) : space.width
+            let width = oneHand ? min(limit, max(320, min(390, space.width * 0.86))) : space.width
             let split = !oneHand && space.width >= 560 &&
                 (typing.options.layout == .automatic || space.divided)
             VStack(spacing: 0) {
-                rail.frame(height: 38)
+                rail.frame(height: typing.options.railHeight)
                 field(split: split).zIndex(1)
             }
             .frame(width: width, height: proxy.size.height)
             .frame(width: space.width, alignment: typing.options.layout == .right ? .trailing : .leading)
             .offset(x: space.offset)
+            .animation(motion, value: typing.options.layout)
         }
-        .background(Ink.keyboard.ignoresSafeArea(edges: .bottom))
         .foregroundStyle(.primary)
         .fontDesign(.rounded)
-        .buttonStyle(.plain)
         .onChange(of: message) { choosing = false }
         .onChange(of: offer) { choosing = false }
     }
 
-    private var showingNotice: Bool { !offer.isEmpty || !message.isEmpty || recording }
-
     private func field(split: Bool) -> some View {
-        KeyField(uppercase: typing.uppercase, keyboardType: typing.keyboardType,
-                 returnKey: typing.returnKey, needsGlobe: typing.needsGlobe,
-                 split: split, recording: recording, feedback: typing.options.feedback, action: typing.handle)
+        let options = typing.options
+        return KeyField(uppercase: typing.uppercase, keyboardType: typing.keyboardType,
+                        returnKey: typing.returnKey, needsGlobe: typing.needsGlobe,
+                        split: split, recording: active, feedback: options.feedback,
+                        largerLetters: options.largerLetters, numberRow: options.numberRow && !typing.numeric,
+                        compactAlphabet: options.compactAlphabet, previews: options.previews, action: typing.handle)
     }
 
     @ViewBuilder private var rail: some View {
-        if showingNotice {
-            HStack(spacing: 4) {
-                Image(systemName: recording ? "waveform" : "text.bubble")
-                    .foregroundStyle(recording ? Ink.violet : Color.primary)
-                Text(offer.isEmpty ? message : offer)
-                    .lineLimit(1).truncationMode(.head).frame(maxWidth: .infinity, alignment: .leading)
-                if !offer.isEmpty, let accept {
-                    Button("einfügen", action: accept).fontWeight(.bold).foregroundStyle(Ink.violet)
-                }
+        HStack(spacing: 0) {
+            if !message.isEmpty {
+                Text(message).font(.subheadline).lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 10)
                 if let dismiss { tool("xmark", "schließen", dismiss) }
-            }
-            .font(.subheadline).padding(.leading, 12).foregroundStyle(.primary)
-        } else if choosing {
-            HStack(spacing: 0) {
-                ForEach(ThumbLayout.allCases, id: \.self) { position in
-                    Button(position.rawValue) { typing.options.layout = position; choosing = false }
-                        .frame(maxWidth: .infinity).font(.caption.bold()).lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                }
-                tool("xmark", "zurück") { choosing = false }
-            }
-        } else {
-            HStack(spacing: 0) {
+            } else if choosing {
+                ThumbLayoutPicker(selection: Bindable(typing).options.layout)
+                tool("checkmark", "fertig") { choosing = false }
+            } else {
                 tool("rectangle.split.2x1", "tastatur ausrichten") { choosing = true }
+                RevisionButtons(typing: typing)
                 if typing.suggestions.isEmpty {
-                    RevisionButtons(typing: typing)
-                } else {
-                    RevisionButtons(typing: typing, compact: true)
-                    ForEach(typing.suggestions, id: \.self) { word in
-                        Button { typing.choose(word) } label: {
-                            Text(word).font(.subheadline).lineLimit(1).minimumScaleFactor(0.75)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .contentShape(Rectangle())
-                        }
+                    ModeControl(typing: typing, compact: true)
+                    Spacer(minLength: 0)
+                    tool("slider.horizontal.3", "anpassen") {
+                        if let showOptions { showOptions() } else { quickSettings = true }
                     }
-                }
-                if let showOptions, typing.suggestions.isEmpty {
-                    tool("slider.horizontal.3", "anpassen", showOptions)
+                } else {
+                    suggestions
                 }
                 if let hide { tool("keyboard.chevron.compact.down", "tastatur ausblenden", hide) }
+            }
+        }
+        .padding(.horizontal, 4)
+        .animation(motion, value: choosing)
+    }
+
+    private var suggestions: some View {
+        GeometryReader { proxy in
+            HStack(spacing: 0) {
+                ForEach(typing.suggestions.prefix(max(1, Int(proxy.size.width / 74))), id: \.self) { word in
+                    Button { typing.choose(word) } label: {
+                        Text(word).font(.subheadline).lineLimit(1).minimumScaleFactor(0.75)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .contentShape(Rectangle())
+                    }
+                }
             }
         }
     }
@@ -109,13 +170,44 @@ struct TypingBoard: View {
     private func tool(_ image: String, _ label: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: image).font(.body.weight(.medium))
-                .frame(width: 44, height: 38).contentShape(Rectangle())
+                .frame(width: 44, height: 44).contentShape(Rectangle())
         }.accessibilityLabel(label)
     }
 }
 
+private struct QuickSettings: View {
+    @Bindable var typing: TypingSession
+    var dismiss: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("tastatur").font(.headline)
+                Spacer()
+                Button(action: dismiss) {
+                    Image(systemName: "checkmark").frame(width: 44, height: 44)
+                }.accessibilityLabel("fertig")
+            }
+            ScrollView {
+                VStack(spacing: 10) {
+                    Picker("größe", selection: $typing.options.size) {
+                        ForEach(KeySize.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }.pickerStyle(.segmented)
+                    Toggle("breitere tasten", isOn: $typing.options.compactAlphabet)
+                    Toggle("größere buchstaben", isOn: $typing.options.largerLetters)
+                    Toggle("zahlenreihe", isOn: $typing.options.numberRow)
+                    Toggle("tastenvorschau", isOn: $typing.options.previews)
+                    Toggle("haptik", isOn: $typing.options.feedback)
+                }.padding(.bottom, 10)
+            }
+        }
+        .padding(.horizontal, 16)
+        .tint(Ink.violet)
+    }
+}
+
 /// Keep the thumb clusters on either side of the actual fold, including asymmetric windows.
-struct KeySpace {
+struct KeySpace: Equatable {
     var width: CGFloat
     var offset: CGFloat = 0
     var divided = false

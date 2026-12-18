@@ -1,0 +1,54 @@
+import Foundation
+
+/// Only layout and dictation choices sync back. Vocabulary and app settings stay owned by rede.
+struct KeyboardAdjustments: Codable, Equatable {
+    let feedback: Bool?
+    let mode: WritingMode?
+    let variants: Bool?
+    let size: KeySize
+    let layout: ThumbLayout
+    let largerLetters: Bool
+    let compactAlphabet: Bool
+    let numberRow: Bool
+    let previews: Bool
+
+    init(_ options: KeyboardOptions) {
+        feedback = options.feedback
+        mode = options.mode
+        variants = options.variants
+        size = options.size
+        layout = options.layout
+        largerLetters = options.largerLetters
+        compactAlphabet = options.compactAlphabet
+        numberRow = options.numberRow
+        previews = options.previews
+    }
+
+    struct Pending: Codable {
+        let baseline: UUID?
+        let appearance: KeyboardAdjustments
+    }
+}
+
+extension KeyboardOptions {
+    /// An older extension session cannot overwrite a newer choice in the app.
+    mutating func adoptAdjustments() -> Bool {
+        guard let pending: KeyboardAdjustments.Pending = VoiceLink.read(.adjustments) else { return false }
+        return apply(pending)
+    }
+
+    mutating func apply(_ pending: KeyboardAdjustments.Pending) -> Bool {
+        guard pending.baseline == basis, pending.appearance != KeyboardAdjustments(self) else { return false }
+        let change = pending.appearance
+        feedback = change.feedback ?? feedback
+        mode = change.mode ?? mode
+        variants = change.variants ?? variants
+        size = change.size
+        layout = change.layout
+        largerLetters = change.largerLetters
+        compactAlphabet = change.compactAlphabet
+        numberRow = change.numberRow
+        previews = change.previews
+        return true
+    }
+}

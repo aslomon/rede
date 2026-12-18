@@ -5,19 +5,22 @@ import UIKit
 final class KeyboardController: UIInputViewController, TypingTarget {
     private let typing = TypingSession()
     private let remote = RemoteVoice()
+    private var remembered = KeyboardAdjustments(KeyboardOptions())
     private var height: NSLayoutConstraint?
+    private var horizontalInsets: [NSLayoutConstraint] = []
     private var hosting: UIHostingController<ExtensionBoard>?
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        hasDictationKey = true
         typing.target = self
-        typing.keyboardMode = .dictation
-        typing.chooseOriginal = { [weak self] in self?.remote.toggleOriginal() }
         typing.onEdit = { [weak self] in self?.remote.finishWhenReady() }
-        typing.onMic = { [weak self] in self?.mic() }
         typing.startVoice = { [weak self] in self?.mic() }
         typing.endVoice = { [weak self] in self?.remote.finishWhenReady() }
-        typing.cancelVoice = { [weak self] in self?.remote.leave() }
+        typing.cancelVoice = { [weak self] in
+            guard let self, remote.display != nil else { return }
+            remote.leave()
+        }
         remote.onResult = { [weak self] in self?.insertIfUnchanged() }
         remote.changed = { [weak self] in self?.sizeToFit() }
         let root = ExtensionBoard(typing: typing, remote: remote,
@@ -28,16 +31,17 @@ final class KeyboardController: UIInputViewController, TypingTarget {
         child.safeAreaRegions = []
         addChild(child)
         view.addSubview(child.view)
-        let guide = view.safeAreaLayoutGuide
-        NSLayoutConstraint.activate([
+        horizontalInsets = [
+            child.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: child.view.trailingAnchor)
+        ]
+        NSLayoutConstraint.activate(horizontalInsets + [
             child.view.topAnchor.constraint(equalTo: view.topAnchor),
-            child.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            child.view.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
-            child.view.trailingAnchor.constraint(equalTo: guide.trailingAnchor)
+            child.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
         child.didMove(toParent: self)
         hosting = child
-        let constraint = view.heightAnchor.constraint(equalToConstant: 206)
+        let constraint = view.heightAnchor.constraint(equalToConstant: 212)
         constraint.priority = .init(999)
         constraint.isActive = true
         height = constraint
@@ -45,14 +49,33 @@ final class KeyboardController: UIInputViewController, TypingTarget {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        typing.cloudID = hasFullAccess ? CloudPermit.currentID : nil
         typing.choosingInput = true
-        typing.options = VoiceLink.read(.keyboard) ?? KeyboardOptions()
+        var options: KeyboardOptions = VoiceLink.read(.keyboard) ?? typing.options
+        do {
+            if let local = try KeyboardAppearance.read(), local.baseline == options.basis {
+                _ = options.apply(local)
+            } else {
+                _ = options.adoptAdjustments()
+            }
+        } catch { remote.settingsUnavailable() }
+        remembered = KeyboardAdjustments(options)
+        typing.options = options
         refresh()
         sizeToFit()
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        // The system paints the entire backdrop. Keep only a small thumb margin
+        // inside wide keyboards. Preserve clearance for the camera on short phones.
+        let safe = view.safeAreaInsets
+        let short = traitCollection.verticalSizeClass == .compact
+        let limit: CGFloat = short ? 54 : 12
+        for (inset, edge) in zip(horizontalInsets, [safe.left, safe.right]) {
+            let margin = min(limit, edge)
+            if inset.constant != margin { inset.constant = margin }
+        }
         sizeToFit()
         if typing.needsGlobe != needsInputModeSwitchKey { typing.needsGlobe = needsInputModeSwitchKey }
     }
@@ -62,6 +85,7 @@ final class KeyboardController: UIInputViewController, TypingTarget {
         remote.detach()
         originalPrefix = nil
         originalSuffix = nil
+        originalSelection = ""
         super.viewWillDisappear(animated)
     }
 
@@ -77,41 +101,70 @@ final class KeyboardController: UIInputViewController, TypingTarget {
         typing.refresh()
     }
 
+    private func updatePreferences(to options: KeyboardOptions) {
+        sizeToFit()
+        let current = KeyboardAdjustments(options)
+        guard current != remembered else { return }
+        remembered = current
+        remote.configure(options)
+        do {
+            let change = KeyboardAdjustments.Pending(baseline: options.basis, appearance: current)
+            try KeyboardAppearance.save(change)
+            if hasFullAccess { try VoiceLink.write(change, to: .adjustments) }
+        } catch { remote.settingsUnavailable() }
+    }
+
     private func sizeToFit() {
         let short = traitCollection.verticalSizeClass == .compact
-        let rail: CGFloat = remote.visible || typing.choosingInput ? 38 : typing.options.railHeight
-        let size = typing.options.size.height(short: short) + rail
+        let choosing = typing.choosingInput || !remote.offer.isEmpty
+        let size = typing.options.height(short: short, choosing: choosing, numeric: typing.numeric)
         if height?.constant != size { height?.constant = size }
     }
 
     private var originalPrefix: String?
     private var originalSuffix: String?
-    private var originallySelected = false
+    private var originalSelection = ""
 
     private func insertIfUnchanged() {
-        guard !originallySelected, !hasSelection,
+        guard originalSelection.isEmpty, !hasSelection,
               beforeCursor == originalPrefix, afterCursor == originalSuffix else { return }
         insertOffer()
     }
 
     private func insertOffer() {
+        guard originalPrefix == beforeCursor, originalSuffix == afterCursor,
+              originalSelection == (textDocumentProxy.selectedText ?? "") else {
+            remote.moved()
+            return
+        }
         guard let text = remote.consume(in: textDocumentProxy.documentIdentifier) else { return }
         let left = beforeCursor?.last
         let right = afterCursor?.first
         let separated = left.map { !$0.isWhitespace && !"([„".contains($0) } ?? false
         let space = separated && text.first?.isWhitespace == false
         let trailing = right.map { $0.isLetter || $0.isNumber } ?? false
+        typing.voiceActive = false
         typing.handle(.insert((space ? " " : "") + text + (trailing ? " " : "")))
+    }
+
+    private func rememberField() {
+        originalPrefix = beforeCursor
+        originalSuffix = afterCursor
+        originalSelection = textDocumentProxy.selectedText ?? ""
+    }
+
+    private func restore() {
+        rememberField()
+        remote.restore(in: textDocumentProxy.documentIdentifier)
     }
 
     private func mic() {
         if !remote.recording {
-            originalPrefix = beforeCursor
-            originalSuffix = afterCursor
-            originallySelected = hasSelection
+            rememberField()
         }
         remote.toggle(access: hasFullAccess, document: textDocumentProxy.documentIdentifier,
-                      mode: typing.keyboardMode ?? .dictation)
+                      options: typing.options, cloudID: typing.cloudID,
+                      field: WritingDestination(type: typing.keyboardType, action: typing.returnKey))
     }
 
     var beforeCursor: String? { textDocumentProxy.documentContextBeforeInput }
@@ -155,11 +208,34 @@ final class KeyboardController: UIInputViewController, TypingTarget {
         let hide: () -> Void
 
         var body: some View {
-            TypingBoard(typing: typing, recording: remote.recording, message: remote.message,
-                        offer: remote.offer, otherVersion: remote.otherVersion,
+            TypingBoard(typing: typing, speech: remote, message: remote.message,
+                        offer: remote.offer, preview: remote.preview, assistance: remote.guide,
                         accept: accept, dismiss: remote.leave, hide: hide)
-                .background(Ink.keyboard)
-                .clipShape(.rect(topLeadingRadius: 18, topTrailingRadius: 18))
+                .background {
+                    if let stream = remote.inputStream {
+                        MicrophoneMeter(stream: stream)
+                            .id(ObjectIdentifier(stream))
+                            .allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
+                .task(id: remote.inputStream == nil && remote.display == nil) {
+                    guard remote.inputStream == nil, let owner = typing.target as? KeyboardController else { return }
+                    await Task.yield()
+                    guard !Task.isCancelled, owner.viewIfLoaded?.window != nil else { return }
+                    remote.prepareDirect(access: owner.hasFullAccess)
+                }
+                .overlay(alignment: .bottom) {
+                    if remote.hasDraft && typing.choosingInput && !typing.showingModes && remote.guide == nil {
+                        Button("letztes diktat prüfen", systemImage: "text.bubble") {
+                            (typing.target as? KeyboardController)?.restore()
+                        }
+                        .buttonStyle(.glass).controlSize(.large)
+                        .padding(.bottom, 46)
+                    }
+                }
+                .onChange(of: typing.options) { _, new in
+                    (typing.target as? KeyboardController)?.updatePreferences(to: new)
+                }
                 .onChange(of: typing.choosingInput) {
                     (typing.target as? KeyboardController)?.sizeToFit()
                 }

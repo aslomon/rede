@@ -8,6 +8,10 @@ struct KeyFieldConfig: Equatable {
   var needsGlobe: Bool
   var split: Bool
   var recording: Bool
+  var largerLetters = false
+  var numberRow = false
+  var compactAlphabet = false
+  var previews = true
 }
 
 /// One UIView owns every touch, so two thumbs, slides and gestures never fight a gesture-recognizer system.
@@ -48,8 +52,9 @@ final class KeyboardSurfaceView: UIView, UIInputViewAudioFeedback {
     addSubview(emojiPanel)
     popupPool = [KeyPopupView(), KeyPopupView()]
     emojiPanel.onSelect = { [weak self] emoji in
-      self?.feedback.tap()
-      self?.onAction(.insert(emoji))
+      guard let self, !self.config.recording else { return }
+      self.feedback.press(.letter)
+      self.onAction(.insert(emoji))
     }
     emojiPanel.onCategoryChange = { [weak self] index in
       self?.emojiCategory = index
@@ -70,12 +75,15 @@ final class KeyboardSurfaceView: UIView, UIInputViewAudioFeedback {
     }
   }
 
-  /// Diffing update: structure only rebuilds when the keyboard type, return key, globe, split or width class changes.
-  /// Case and recording changes just repaint, so a second thumb already down is never interrupted.
+  /// Diffing update: structure only rebuilds when the keyboard type, return key, globe, split, width class or
+  /// one of the layout options changes. Case and recording changes just repaint, so a finger already down —
+  /// above all the held waveform key — is never interrupted.
   func apply(_ new: KeyFieldConfig) {
     let old = config
     config = new
     guard old != new || builtContext == nil else { return }
+    // A recording started: nothing but the held waveform key may still be mid-gesture.
+    if new.recording, !old.recording { cancelSessions { $0.mode != .speaking } }
     if old.keyboardType != new.keyboardType {
       page = Self.initialPage(for: new.keyboardType)
       shift = ShiftState()
@@ -89,11 +97,13 @@ final class KeyboardSurfaceView: UIView, UIInputViewAudioFeedback {
 
   private func makeContext() -> KeyContext {
     let width = bounds.width
+    let alphabetic = page == .letters || page == .numbers || page == .symbols
     return KeyContext(
       keyboardType: config.keyboardType, returnKey: config.returnKey, needsGlobe: config.needsGlobe,
-      split: config.split && width >= KeyMetrics.splitWidth
-        && (page == .letters || page == .numbers || page == .symbols),
-      dedicatedUmlauts: width >= KeyMetrics.dedicatedUmlautWidth, page: page)
+      split: config.split && width >= KeyMetrics.splitWidth && alphabetic,
+      // Compact alphabet forces ten columns at any width; umlauts live behind hold / swipe-up.
+      dedicatedUmlauts: width >= KeyMetrics.dedicatedUmlautWidth && !config.compactAlphabet,
+      page: page, numberRow: config.numberRow && alphabetic, larger: config.largerLetters)
   }
 
   // MARK: Layout
@@ -104,19 +114,30 @@ final class KeyboardSurfaceView: UIView, UIInputViewAudioFeedback {
     let context = makeContext()
     let rebuilt = context != builtContext
     if rebuilt {
-      cancelAllSessions()
+      // The held waveform and a 123 slide outlive the rebuild; every other finger ends here.
+      cancelSessions { !$0.survivesRebuild }
       builtContext = context
       rows = KeyLayoutBuilder.rows(for: context)
     }
-    geometry = KeyGeometry(rows: rows, size: bounds.size, split: context.split)
+    geometry = KeyGeometry(
+      rows: rows, size: bounds.size, split: context.split,
+      metrics: context.larger ? .large : .standard)
     if rebuilt || keyViews.count != geometry.keys.count { rebuildViews() }
     UIView.performWithoutAnimation {
-      for (view, placed) in zip(keyViews, geometry.keys) { view.frame = placed.visual }
+      for (view, placed) in zip(keyViews, geometry.keys) {
+        view.cornerRadiusValue = geometry.metrics.cornerRadius
+        // bounds + center, not frame: a key mid-press carries a scale transform.
+        view.bounds = CGRect(origin: .zero, size: placed.visual.size)
+        view.center = CGPoint(x: placed.visual.midX, y: placed.visual.midY)
+      }
       layoutEmojiPanel()
     }
     if rebuilt {
+      remapSurvivingSessions()
       refreshContent()
-      if UIAccessibility.isVoiceOverRunning { UIAccessibility.post(notification: .layoutChanged, argument: nil) }
+      if UIAccessibility.isVoiceOverRunning {
+        UIAccessibility.post(notification: .layoutChanged, argument: nil)
+      }
     } else {
       refreshAccessibilityFrames()
     }
@@ -132,56 +153,13 @@ final class KeyboardSurfaceView: UIView, UIInputViewAudioFeedback {
     let showing = page == .emoji
     emojiPanel.isHidden = !showing
     guard showing else { return }
-    let rowHeight = (bounds.height - KeyMetrics.topInset - KeyMetrics.bottomInset) / 4
+    let rowHeight =
+      (bounds.height - KeyMetrics.topInset - KeyMetrics.bottomInset) / CGFloat(max(rows.count, 1))
     emojiPanel.frame = CGRect(
       x: 0, y: KeyMetrics.topInset, width: bounds.width, height: rowHeight * 3)
   }
 
-  // MARK: Content
-
-  func refreshContent() {
-    guard geometry.keys.count == keyViews.count else { return }
-    let uppercase = shift.isUppercase(parent: config.uppercase)
-    contents = geometry.keys.map { resolveContent($0.spec, uppercase: uppercase) }
-    for index in keyViews.indices {
-      keyViews[index].configure(style: geometry.keys[index].spec.style, content: contents[index])
-      keyViews[index].isHidden = geometry.keys[index].spec.isInert
-    }
-    refreshAccessibility()
-  }
-
-  private func resolveContent(_ spec: KeySpec, uppercase: Bool) -> KeyContent {
-    let rowHeight = bounds.height / 4
-    let letterSize = page == .pad ? 26 : min(max(rowHeight * 0.52, 20), 25)
-    var content = KeyContent(font: KeyFont.rounded(letterSize, .medium))
-    switch spec.kind {
-    case .character(let base):
-      content.text = spec.isCased ? KeyAlternates.cased(base, uppercase: uppercase) : base
-    case .shift:
-      content.symbol = shift.isCapsLock ? "capslock.fill" : (uppercase ? "shift.fill" : "shift")
-      content.isOn = uppercase
-    case .microphone:
-      content.symbol = config.recording ? "stop.fill" : "waveform"
-      content.isRecording = config.recording
-      content.symbolSize = 19
-    case .category(let index):
-      content.text = EmojiCatalog.categories[index].icon
-      content.font = .systemFont(ofSize: 21)
-      content.isOn = index == emojiCategory
-    case .space:
-      content.symbol = "space"
-      content.symbolSize = 21
-    case .spacer, .blank:
-      break
-    default:
-      content.text = spec.label
-      content.symbol = spec.symbol
-      content.font = KeyFont.rounded(15, spec.style == .action ? .semibold : .medium)
-    }
-    return content
-  }
-
-  // MARK: Touch entry points (logic lives in KeyboardSurfaceView+Touch)
+  // MARK: Touch entry points (logic lives in the +Touch extensions)
 
   override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { handleBegan(touches) }
   override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { handleMoved(touches) }

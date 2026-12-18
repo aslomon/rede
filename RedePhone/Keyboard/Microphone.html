@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<script>
+"use strict";
+const send = value => window.webkit.messageHandlers.microphone.postMessage(value);
+let ended = false, started = false, audio, input, stream, processor;
+function endMeter() {
+    ended = true;
+    stream?.getTracks().forEach(track => track.stop());
+    input?.disconnect();
+    if (processor) processor.onaudioprocess = null;
+    processor?.disconnect();
+    if (audio && audio.state !== "closed") audio.close();
+}
+window.addEventListener("pagehide", endMeter);
+function fail() {
+    if (!ended) send("failed");
+    endMeter();
+}
+// Parsing this page never opens the microphone. Only native touch-down calls beginCapture.
+function beginCapture() {
+    if (started || ended) return;
+    started = true;
+    start().catch(fail);
+}
+async function start() {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    if (ended) return endMeter();
+    stream.getAudioTracks()[0].onended = fail;
+    audio = new AudioContext();
+    input = audio.createMediaStreamSource(stream);
+    // A file origin cannot import a separate worklet on iOS. Stay entirely in this document.
+    processor = audio.createScriptProcessor(2048, 1, 1);
+    processor.onaudioprocess = event => {
+        event.outputBuffer.getChannelData(0).fill(0);
+        if (ended) return;
+        const samples = event.inputBuffer.getChannelData(0);
+        let peak = 0;
+        for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
+        const bytes = new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength);
+        send({rate: audio.sampleRate, peak, pcm: btoa(String.fromCharCode(...bytes))});
+    };
+    input.connect(processor);
+    processor.connect(audio.destination);
+    await audio.resume();
+}
+</script>

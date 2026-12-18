@@ -117,9 +117,16 @@ struct RewritePreview: View {
                         }
                     }
                 }
+                if result.request.dictated {
+                    Section("original") {
+                        Text(result.request.input).textSelection(.enabled)
+                        Button("original einfügen") { studio.apply(result.request.input, from: result) }
+                            .buttonStyle(.glass)
+                    }
+                }
             }
             .redeSheet()
-            .navigationTitle(studio.mode.rawValue).navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(result.request.mode.rawValue).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) {
                 Button("abbrechen") { dismiss() }
             } }

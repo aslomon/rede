@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Per-mode controls for the online rewrite model: reasoning effort and the Automatik switch.
+// Per-mode controls for reasoning effort and Automatik.
 // They render `ModelPickerModel` / `PurposeRoutingSettingsModel`; no decisions are made here.
 
 extension ModelPickerOption {
@@ -67,10 +67,7 @@ struct RewriteEffortControl: View {
   }
 }
 
-/// Per-mode Automatik switch. Visible for rewriting modes only, and only under the online
-/// processing path (`ModeCardView` hides it under secure-local; the mode's stored value is kept).
-/// Disabled (with the reason) whenever the global switch is off, the key is missing, or the rewrite
-/// runs locally; the secure-local state below is defence in depth.
+/// Per-mode Automatik switch for both processing paths.
 struct AutomatikModeToggle: View {
   let routing: PurposeRoutingSettingsModel
   let config: ModeConfig
@@ -82,10 +79,11 @@ struct AutomatikModeToggle: View {
       VStack(alignment: .leading, spacing: 4) {
         Toggle(
           isOn: Binding(
-            get: { config.rewrite.purposeRouting.isAutomatic },
+            get: { routing.modeIsAutomatic(config) },
             set: { onChange($0 ? .automatic : .off) })
         ) {
-          Label("zweck automatisch erkennen", systemImage: "wand.and.stars.inverse")
+          Label(routing.isLocal ? "zweck lokal erkennen" : "zweck mit OpenAI erkennen",
+                systemImage: "wand.and.stars.inverse")
             .labelStyle(QuietToggleLabelStyle())
         }
         .toggleStyle(.switch)
@@ -104,9 +102,14 @@ struct AutomatikModeToggle: View {
 
   /// Why the switch cannot be used right now; nil when it is usable.
   private var disabledReason: String? {
-    if let block = routing.block, block == .secureLocal { return block.copy }
-    if rewriteBackend != .openai { return "automatik braucht das online-modell." }
-    if !routing.isEnabled { return "erst unter modelle → online-extras einschalten." }
+    if config.rewrite.replyContextMode == .editSelection {
+      return "bei „auswahl bearbeiten“ gilt deine bearbeitungsanweisung."
+    }
+    if !routing.isEnabled {
+      return routing.isLocal
+        ? "erst unter modelle → automatik · lokal einschalten."
+        : "erst unter modelle → online-extras einschalten."
+    }
     return routing.block?.copy
   }
 }

@@ -1,6 +1,7 @@
 import Foundation
 
 enum WritingMode: String, CaseIterable, Codable, Identifiable {
+    case automatic = "Automatisch"
     case dictation = "Diktat"
     case mail = "E-Mail"
     case prompt = "Prompt"
@@ -9,8 +10,17 @@ enum WritingMode: String, CaseIterable, Codable, Identifiable {
 
     var id: String { rawValue }
 
+    var title: String {
+        switch self {
+        case .automatic: "auto"
+        case .custom: "eigener"
+        default: rawValue.lowercased()
+        }
+    }
+
     var symbol: String {
         switch self {
+        case .automatic: "a.circle"
         case .dictation: "mic"
         case .mail: "envelope"
         case .prompt: "text.bubble"
@@ -21,10 +31,14 @@ enum WritingMode: String, CaseIterable, Codable, Identifiable {
 
     var instruction: String {
         switch self {
-        case .dictation: ""
-        case .mail: "Schreibe eine klare, freundliche E-Mail mit kurzen Absätzen. Kein Betreff. Erfinde keine Anrede."
-        case .prompt: "Formuliere eine präzise Anweisung an einen KI-Assistenten. Beantworte die Aufgabe nicht."
-        case .social: "Schreibe einen kompakten, persönlichen Beitrag. Keine zusätzlichen Hashtags."
+        case .automatic, .dictation: ""
+        case .mail:
+            "Kurze E-Mail. Ein einfacher Satz je Aussage. Kein Kommentar, kein Betreff, keine Signatur."
+        case .prompt:
+            "Erstelle aus dem Rohtext einen direkt nutzbaren KI-Prompt. Beginne mit „Hilf mir“. " +
+            "Übernimm alle Fakten und Bedingungen."
+        case .social:
+            "Ein öffentlicher Social-Media-Post in ein bis zwei Sätzen. Keine Mail, keine Grußformel, keine Hashtags."
         case .custom: "Verbessere Stil, Grammatik und Lesbarkeit, ohne den Ton zu verändern."
         }
     }

@@ -34,12 +34,23 @@ struct KeySpec: Equatable, Sendable {
 
   var isSpacer: Bool { kind == .spacer }
   var isInert: Bool { kind == .blank }
+
+  var haptic: KeyHaptic {
+    switch kind {
+    case .character: .letter
+    case .space: .space
+    case .microphone: .anchor
+    default: .control
+    }
+  }
 }
 
 struct RowSpec: Equatable, Sendable {
   var items: [KeySpec]
   /// Number of leading items that form the left thumb cluster when the layout is split.
   var splitAfter: Int?
+  /// Minimum cluster weight keeps split keys equally wide across rows.
+  var unitFloor: CGFloat = 0
 }
 
 /// Everything that changes the *structure* of the keyboard. Content changes (case, recording) are not part of it.
@@ -50,6 +61,10 @@ struct KeyContext: Equatable, Sendable {
   var split: Bool
   var dedicatedUmlauts: Bool
   var page: KeyPage
+  /// A row of digits on the alphabet page (the owner supplies the extra row height).
+  var numberRow: Bool
+  /// Larger key faces and glyphs.
+  var larger: Bool
 }
 
 /// Local shift state. The parent supplies auto-capitalization; the user can override it.
@@ -102,23 +117,8 @@ enum KeyCopy {
     }
   }
 
-  private static let punctuationNames: [String: String] = [
-    ",": "komma", ".": "punkt", "!": "ausrufezeichen", "?": "fragezeichen", ":": "doppelpunkt",
-    ";": "semikolon", "-": "bindestrich", "/": "schrägstrich", "@": "at-zeichen",
-    "&": "und-zeichen",
-    "(": "klammer auf", ")": "klammer zu", "\"": "anführungszeichen", "'": "apostroph", "€": "euro",
-    "#": "raute", "+": "plus", "=": "gleich", "_": "unterstrich", "*": "stern", "%": "prozent",
-    "[": "eckige klammer auf", "]": "eckige klammer zu", "{": "geschweifte klammer auf",
-    "}": "geschweifte klammer zu", "^": "zirkumflex", "\\": "umgekehrter schrägstrich",
-    "|": "senkrechter strich",
-    "~": "tilde", "<": "kleiner als", ">": "größer als", "$": "dollar", "£": "pfund", "¥": "yen",
-    "•": "aufzählungspunkt", "„": "anführungszeichen unten", "“": "anführungszeichen oben",
-    "…": "auslassungspunkte", "ß": "eszett", ".com": "punkt com", ".de": "punkt de",
-    ".org": "punkt org", ".net": "punkt net", "°": "grad"
-  ]
-
   static func name(forCharacter value: String) -> String {
-    punctuationNames[value] ?? value
+    names[value] ?? value
   }
 
   static func name(for spec: KeySpec, content: KeyContent, shift: ShiftState) -> String {

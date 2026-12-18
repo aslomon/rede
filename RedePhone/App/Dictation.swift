@@ -5,13 +5,21 @@ import Observation
 final class Dictation {
     enum Phase { case idle, preparing, listening, finishing, importing }
     private(set) var phase: Phase = .idle
+    private var requestedStandby = false
+    private var started = ContinuousClock.now
+    var resultGrace: Date?
+    static let maximumDuration: Duration = .seconds(15 * 60)
     private(set) var partial = ""
-    private(set) var levels: [CGFloat] = []
+    private(set) var level: CGFloat = 0
+    var currentInstructions: (() -> [String: String])?
     private(set) var status = VoiceStatus()
     private(set) var recordingSince = Date()
     var problem: String?
-    var onResult: (String) -> Void = { _ in }
-    private let voice = VoiceEngine()
+    var onResult: (String, CloudPermit?) -> Void = { _, _ in }
+    private var cloud: CloudPermit?
+    private var field = WritingDestination.standard
+    let voice = VoiceEngine()
+    let handoff = VoiceHandoff()
     private var preferences = WritingPreferences()
     private var job: Task<Void, Never>?
     private var watch: Task<Void, Never>?
@@ -23,27 +31,29 @@ final class Dictation {
     var armed: Bool { status.phase != .off }
     var dedicated: Bool { !armed && phase != .idle }
     var recording: Bool { phase == .listening }
+    var preparingStandby: Bool { phase == .preparing && requestedStandby }
 
     init() {
         voice.onPartial = { [weak self] text in
             guard let self, recording else { return }
             partial = text
             if armed {
-                status.text = String(text.suffix(100))
+                status.text = text
                 publish()
             }
         }
         voice.onFailure = { [weak self] message in self?.fail(message) }
         publish()
     }
-
-    func prepare(_ settings: WritingPreferences, forKeyboard: Bool) {
+    func prepare(_ settings: WritingPreferences, forKeyboard: Bool, cloudID: UUID? = nil) {
         guard !armed, phase == .idle else { return }
+        requestedStandby = forKeyboard
         preferences = settings
         problem = nil
         phase = .preparing
         launch { [self] in
-            try await voice.prepare(language: settings.keyboard.language, words: settings.keyboard.terms)
+            try await voice.prepare(language: settings.keyboard.language, words: settings.keyboard.terms,
+                                    local: cloudID == nil)
             try Task.checkCancellation()
             if forKeyboard {
                 phase = .idle
@@ -51,38 +61,39 @@ final class Dictation {
                     TimeInterval(settings.readinessMinutes * 60)))
                 publish()
             } else {
-                try begin()
+                try begin(cloudID, field: .standard)
             }
             startMonitoring()
         }
     }
-
-    func transcribe(_ file: URL, settings: WritingPreferences) {
+    func transcribe(_ file: URL, settings: WritingPreferences, cloudID: UUID?) {
         guard !armed, phase == .idle else { return }
         phase = .importing
         launch { [self] in
             let granted = file.startAccessingSecurityScopedResource()
             defer { if granted { file.stopAccessingSecurityScopedResource() } }
-            let text = try await voice.transcribe(file: file, language: settings.keyboard.language,
-                                                  words: settings.keyboard.terms)
+            let provider = try CloudPermit.resolve(cloudID)
+            let text = try await voice.importAudio(file, settings: settings, cloud: provider)
             try Task.checkCancellation()
             phase = .idle
-            onResult(settings.applyDictionary(text))
+            onResult(settings.applyDictionary(text), provider)
         }
     }
-
-    func begin() throws {
-        try voice.start()
+    func begin(_ cloudID: UUID?, field: WritingDestination) throws {
+        self.field = field
+        cloud = try CloudPermit.resolve(cloudID)
+        try voice.start(cloud: cloud)
         partial = ""
-        levels = []
+        level = 0
         recordingSince = Date()
+        started = .now
         phase = .listening
         if armed {
+            status.startedAt = recordingSince
             status.phase = .listening
             publish()
         }
     }
-
     func finish() {
         guard recording else { return }
         phase = .finishing
@@ -94,59 +105,48 @@ final class Dictation {
             let text = try await voice.finish()
             try Task.checkCancellation()
             let corrected = preferences.applyDictionary(text)
+            partial = corrected
             if armed, status.request != nil {
                 try await deliver(corrected)
             } else {
+                let provider = cloud
                 stop()
-                onResult(corrected)
+                onResult(corrected, provider)
             }
         }
     }
-
-    /// A keyboard command can request a local rewrite of its own speech, never a network request.
     private func deliver(_ transcript: String) async throws {
-        let mode = status.mode
-        var output = transcript
-        if mode != .dictation {
-            var local = preferences
-            local.online = false
-            let instruction = local.instruction(for: mode)
-            let service = RewriteService(preferences: local)
-            do {
-                let draft = try await service.rewrite(transcript, instruction: instruction, alternate: false)
-                output = draft.text
-            } catch {
-                try Task.checkCancellation()
-                // If the local model is unavailable, the keyboard offers the transcript explicitly.
-                output = transcript
-            }
-        }
+        if let currentInstructions { preferences.instructions = currentInstructions() }
+        let result = try await KeyboardResult.make(transcript, status: status, settings: preferences,
+                                                   cloud: cloud, field: field)
         try Task.checkCancellation()
         phase = .idle
         status.phase = .result
-        status.text = output
-        status.original = output == transcript ? nil : transcript
+        status.mode = result.mode
+        status.text = result.text
+        status.original = result.original
+        status.alternate = result.alternate
+        status.notice = result.notice
         partial = ""
-        if recoverInApp || status.expires <= Date() {
-            completeKeyboardResult(recover: true)
-        } else {
-            publish()
-        }
+        if recoverInApp { completeKeyboardResult(recover: true); return }
+        if status.expires <= Date() { drainResult() }
+        publish()
     }
-
     func stop() {
         recoverInApp = false
+        cloud = nil
         activeID = UUID()
+        resultGrace = nil
         watch?.cancel()
         job?.cancel()
+        handoff.end()
         voice.close()
         partial = ""
-        levels = []
+        level = 0
         phase = .idle
         status = VoiceStatus()
         publish()
     }
-
     private func launch(_ work: @escaping @MainActor () async throws -> Void) {
         let id = UUID()
         activeID = id
@@ -157,25 +157,36 @@ final class Dictation {
             }
         }
     }
-
+    func interrupt() {
+        let draft = status.phase == .result ? status.text : partial
+        let mode = status.phase == .result ? status.mode : .dictation
+        let consumed = acknowledged
+        stop()
+        if !consumed && !draft.isEmpty { onKeyboardText(draft, mode, true) }
+    }
     private func fail(_ message: String) {
         let failed = status
+        let draft = partial
         stop()
-        problem = message
+        if !draft.isEmpty { onKeyboardText(draft, .dictation, true) }
+        problem = draft.isEmpty ? message : message + " der bisherige text liegt in rede."
         if let request = failed.request {
             let error = VoiceStatus(session: failed.session, request: request, phase: .failed,
                                     text: message, expires: Date().addingTimeInterval(3), heartbeat: Date())
             do { try VoiceLink.write(error, to: .status) } catch { problem = "verbindung zur tastatur fehlgeschlagen." }
         }
     }
-
     private func publish() {
         status.heartbeat = Date()
         do { try VoiceLink.write(status, to: .status) } catch {
-            if armed { stop(); problem = "gemeinsamer speicher nicht verfügbar." }
+            if armed { interrupt(); problem = "gemeinsamer speicher nicht verfügbar." }
         }
     }
 
+}
+
+@MainActor
+extension Dictation {
     private func startMonitoring() {
         watch?.cancel()
         watch = Task { [weak self] in
@@ -183,39 +194,47 @@ final class Dictation {
                 try? await Task.sleep(for: .milliseconds(130))
                 guard !Task.isCancelled, let self else { return }
                 if recording {
-                    if !armed {
-                        levels = Array(levels.suffix(37)) + [CGFloat(voice.level)]
+                    if started.duration(to: .now) >= Self.maximumDuration {
+                        finish()
+                    } else {
+                        level = voice.sample()
+                        if armed { status.level = level }
                     }
-                    if -recordingSince.timeIntervalSinceNow >= 55 { finish() }
                 }
                 guard armed else { continue }
                 if let control: VoiceControl = VoiceLink.read(.control) { receive(control) }
                 guard armed else { return }
                 if status.expires <= Date() { expireReadiness() }
-                if armed && -status.heartbeat.timeIntervalSinceNow >= 1 { publish() }
+                let interval = recording ? 0.24 : 1.0
+                if armed && -status.heartbeat.timeIntervalSinceNow >= interval { publish() }
             }
         }
     }
-
     private func receive(_ control: VoiceControl) {
         guard control.session == status.session, control.created != previous,
-              abs(control.created.timeIntervalSinceNow) < 3 else { return }
+              abs(control.created.timeIntervalSinceNow) < 3 || isAcknowledgement(control) else { return }
         previous = control.created
         if control.operation == .start {
             guard status.phase == .ready, phase == .idle, status.expires > Date() else { return }
             status.mode = control.mode
+            status.wantsVariants = control.variants
             status.request = control.id
-            do { try begin() } catch { fail(error.localizedDescription) }
+            do {
+                try begin(control.cloudID, field: control.destination ?? .standard)
+            } catch { fail(error.localizedDescription) }
             return
         }
         guard control.id == status.request else { return }
-        execute(control.operation)
+        if recording && (control.operation == .configure || control.operation == .finish) {
+            status.mode = control.mode
+            status.wantsVariants = control.variants
+        }
+        execute(control)
     }
-
-    private func execute(_ operation: VoiceControl.Operation) {
-        switch operation {
+    private func execute(_ control: VoiceControl) {
+        switch control.operation {
         case .finish: finish()
-        case .consume: completeKeyboardResult(recover: false)
+        case .consume: completeKeyboardResult(recover: false, selected: control.selected)
         case .recover:
             recoverInApp = true
             if recording { finish() }
@@ -226,25 +245,20 @@ final class Dictation {
             job?.cancel()
             voice.cancelUtterance()
             if voice.isReady { readyAgain() } else { stop() }
-        case .start: break
+        case .start, .configure: break
         }
     }
-
     private func expireReadiness() {
-        if recording { finish() }
         switch status.phase {
-        case .finishing:
-            voice.endCapture()
-        case .result:
-            completeKeyboardResult(recover: true)
+        case .listening: return
+        case .finishing, .result: drainResult()
         default:
             stop()
         }
     }
-
-    private func completeKeyboardResult(recover: Bool) {
+    func completeKeyboardResult(recover: Bool, selected: SpeechVersion? = nil) {
         guard status.phase == .result else { return }
-        onKeyboardText(status.text, status.mode, recover)
+        onKeyboardText(status.value(for: selected), selected == .original ? .dictation : status.mode, recover)
         guard status.expires <= Date() else { readyAgain(); return }
         let completed = status
         stop()
@@ -254,14 +268,21 @@ final class Dictation {
             do { try VoiceLink.write(response, to: .status) } catch { problem = "tastatur nicht erreichbar." }
         }
     }
-
     private func readyAgain() {
+        handoff.end()
+        resultGrace = nil
         recoverInApp = false
+        cloud = nil
         phase = .idle
         partial = ""
+        status.startedAt = nil
         status.request = nil
         status.mode = .dictation
         status.original = nil
+        status.notice = nil
+        status.level = nil
+        status.alternate = nil
+        status.wantsVariants = nil
         status.text = ""
         status.phase = .ready
         publish()

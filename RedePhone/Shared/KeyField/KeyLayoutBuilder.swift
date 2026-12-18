@@ -1,7 +1,8 @@
 import UIKit
 
-/// Builds the four rows of every page. Weights inside a row sum to the page's reference width
+/// Builds the rows of every page. Weights inside a row sum to the page's reference width
 /// (11 wide letters, 10 narrow letters / punctuation, 4 pad) so the key unit stays equal across rows.
+/// Four rows normally; five on the alphabet and the two symbol pages when the number row is on.
 enum KeyLayoutBuilder {
   static func rows(for context: KeyContext) -> [RowSpec] {
     switch context.page {
@@ -20,6 +21,8 @@ enum KeyLayoutBuilder {
     let top = Array("qwertzuiop" + (wide ? "ü" : "")).map(String.init)
     let middle = Array("asdfghjkl" + (wide ? "öä" : "")).map(String.init)
     let lower = Array("yxcvbnm").map(String.init)
+    // Ten column layouts that are split keep one key size across all rows.
+    let unitFloor: CGFloat = context.split && !wide ? 5.5 : 0
 
     let row1 = top.map { letter($0, context) }
     var row2 = middle.map { letter($0, context) }
@@ -30,14 +33,27 @@ enum KeyLayoutBuilder {
 
     let total: CGFloat = wide ? 11 : 10
     let (left, right) = bottomPunctuation(context)
-    let bottom = bottomRow(
+    var bottom = bottomRow(
       context, total: total, lead: pageKey(.numbers, "123"), left: left, right: right)
-    return [
-      RowSpec(items: row1, splitAfter: 5),
-      RowSpec(items: row2, splitAfter: 5),
-      RowSpec(items: row3, splitAfter: 6),
+    bottom.unitFloor = unitFloor
+    var rows = [
+      RowSpec(items: row1, splitAfter: 5, unitFloor: unitFloor),
+      RowSpec(items: row2, splitAfter: wide ? 5 : 6, unitFloor: unitFloor),
+      RowSpec(items: row3, splitAfter: 5, unitFloor: unitFloor),
       bottom
     ]
+    if context.numberRow { rows.insert(digitRow(context), at: 0) }
+    return rows
+  }
+
+  /// Ten digits above the letters. On the wide layout they are staggered by half a key, like the home row.
+  private static func digitRow(_ context: KeyContext) -> RowSpec {
+    let digits = Array("1234567890").map { punct(String($0)) }
+    guard context.dedicatedUmlauts else {
+      return RowSpec(items: digits, splitAfter: 5, unitFloor: context.split ? 5.5 : 0)
+    }
+    return RowSpec(
+      items: [spacer(0.5)] + digits + [spacer(0.5)], splitAfter: 6, unitFloor: 6)
   }
 
   /// Comma / period slots, adapted to the field type.
@@ -70,29 +86,10 @@ enum KeyLayoutBuilder {
     }
   }
 
-  // MARK: Numbers and symbols
-
-  private static func punctuation(_ context: KeyContext, symbols: Bool) -> [RowSpec] {
-    let row1Characters = symbols ? "[]{}#%^*+=" : "1234567890"
-    let row2Characters = symbols ? "_\\|~<>$£¥•" : "-/:;()€&@\""
-    let row1 = Array(row1Characters).map { punct(String($0)) }
-    let row2 = Array(row2Characters).map { punct(String($0)) }
-    let toggle =
-      symbols ? pageKey(.numbers, "123", weight: 1.5) : pageKey(.symbols, "#+=", weight: 1.5)
-    let row3 = [toggle] + Array(".,?!'").map { punct(String($0), weight: 1.4) } + [delete(1.5)]
-    let bottom = bottomRow(
-      context, total: 10, lead: pageKey(.letters, "abc"), left: nil, right: nil)
-    return [
-      RowSpec(items: row1, splitAfter: 5),
-      RowSpec(items: row2, splitAfter: 5),
-      RowSpec(items: row3, splitAfter: 3),
-      bottom
-    ]
-  }
-
   // MARK: Numeric pad
 
   private static func pad(_ context: KeyContext) -> [RowSpec] {
+    let separator = Locale.current.decimalSeparator ?? ","
     let digit = { (value: String) in
       character(value, alternates: value == "0" && context.keyboardType == .phonePad ? ["+"] : [])
     }
@@ -101,7 +98,8 @@ enum KeyLayoutBuilder {
     let trailing: KeySpec
     switch context.keyboardType {
     case .decimalPad:
-      leading = character(Locale.current.decimalSeparator ?? ",")
+      // The locale's separator is the key; the other one waits behind a hold.
+      leading = character(separator, alternates: KeyAlternates.otherDecimalSeparator(than: separator))
       trailing = side
     case .phonePad:
       leading = character("*")
@@ -137,7 +135,7 @@ enum KeyLayoutBuilder {
 
   // MARK: Bottom row
 
-  private static func bottomRow(
+  static func bottomRow(
     _ context: KeyContext, total: CGFloat, lead: KeySpec,
     left: KeySpec?, right: KeySpec?
   ) -> RowSpec {
@@ -162,51 +160,5 @@ enum KeyLayoutBuilder {
     return RowSpec(
       items: leftItems + [space(max(1.5, total - leftWeight - rightWeight))] + rightItems,
       splitAfter: nil)
-  }
-
-  // MARK: Key factories
-
-  private static func letter(_ value: String, _ context: KeyContext) -> KeySpec {
-    KeySpec(
-      kind: .character(value), weight: 1, style: .letter,
-      alternates: KeyAlternates.options(for: value, dedicatedUmlauts: context.dedicatedUmlauts),
-      isCased: true)
-  }
-
-  private static func character(_ value: String, weight: CGFloat = 1, alternates: [String] = [])
-    -> KeySpec {
-    KeySpec(kind: .character(value), weight: weight, style: .letter, alternates: alternates)
-  }
-
-  private static func punct(_ value: String, weight: CGFloat = 1) -> KeySpec {
-    character(
-      value, weight: weight, alternates: KeyAlternates.options(for: value, dedicatedUmlauts: true))
-  }
-
-  private static func pageKey(_ page: KeyPage, _ label: String, weight: CGFloat = 1.2) -> KeySpec {
-    KeySpec(kind: .page(page), weight: weight, style: .function, label: label)
-  }
-
-  private static var shift: KeySpec {
-    KeySpec(kind: .shift, weight: 1.5, style: .function, symbol: "shift")
-  }
-  private static func delete(_ weight: CGFloat) -> KeySpec {
-    KeySpec(kind: .delete, weight: weight, style: .function, symbol: "delete.left")
-  }
-  private static func spacer(_ weight: CGFloat) -> KeySpec {
-    KeySpec(kind: .spacer, weight: weight)
-  }
-  private static func space(_ weight: CGFloat) -> KeySpec {
-    KeySpec(kind: .space, weight: weight, style: .function)
-  }
-  private static func microphone(_ weight: CGFloat) -> KeySpec {
-    KeySpec(kind: .microphone, weight: weight, style: .mic, symbol: "mic.fill")
-  }
-
-  private static func returnKey(_ context: KeyContext, weight: CGFloat) -> KeySpec {
-    guard let label = KeyCopy.returnLabel(context.returnKey) else {
-      return KeySpec(kind: .returnKey, weight: weight, style: .function, symbol: "return")
-    }
-    return KeySpec(kind: .returnKey, weight: weight, style: .action, label: label)
   }
 }

@@ -47,14 +47,15 @@ extension AppState {
   /// It only reuses the context the mode already captured; it never reads anything itself.
   func purposeRoutingPlan(
     for config: ModeConfig, targetIsSecureField: Bool, appName: String?,
-    selection: SelectionContext?, automaticContext: AutomaticRewriteContext?
+    selection: SelectionContext?, automaticContext: AutomaticRewriteContext?,
+    destination: PasteContextCategory? = nil
   ) -> PurposeRoutingPlan? {
     PurposeRoutingPlanner.plan(
       PurposeRoutingPlanner.Inputs(
         settings: appSettings, config: config,
         rewriteBackend: resolvedRewriteBackend(for: config), hasAPIKey: hasOpenAIKey,
         targetIsSecureField: targetIsSecureField, appName: appName,
-        selection: selection, automaticContext: automaticContext),
+        selection: selection, automaticContext: automaticContext, destination: destination),
       router: Self.makePurposeRouter(isRemoteAllowed: remoteGate.allowsRemote))
   }
 

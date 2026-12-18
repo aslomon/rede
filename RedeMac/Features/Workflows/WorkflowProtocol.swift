@@ -325,10 +325,14 @@ struct AppSettings: Codable, Sendable {
   /// Opt-in live transcript: audio is streamed to OpenAI WHILE you speak and shown in the pill.
   /// Default OFF. Stays stored but inert while `secureLocalModeEnabled` is on.
   var liveTranscriptionEnabled: Bool = false
-  /// Opt-in master for "Automatik" (purpose routing). Default OFF; each mode also needs
-  /// `RewriteConfig.purposeRouting == .automatic`. Stays stored but inert under secure-local.
+  /// Existing OpenAI Decisions opt-in.
   var purposeRoutingEnabled: Bool = false
-  /// Automatik may send the bounded text of the focused field (user-approved scope). Disclosed and
+  /// Independent opt-in so enabling local routing cannot grant future OpenAI access.
+  var localPurposeRoutingEnabled: Bool = false
+  var activePurposeRoutingEnabled: Bool {
+    secureLocalModeEnabled ? localPurposeRoutingEnabled : purposeRoutingEnabled
+  }
+  /// Online Automatik may send bounded text from the focused field. Disclosed and
   /// switchable; it can only narrow what Automatik sends, never turn another privacy setting on.
   var purposeRoutingIncludesFieldText: Bool = true
   /// Model offers the user dismissed (e.g. the "Luna für Rewrite-Modi" hint), so they stay gone.
@@ -366,6 +370,7 @@ struct AppSettings: Codable, Sendable {
     dismissedImprovementSuggestionKeys: [String] = [],
     liveTranscriptionEnabled: Bool = false,
     purposeRoutingEnabled: Bool = false,
+    localPurposeRoutingEnabled: Bool = false,
     purposeRoutingIncludesFieldText: Bool = true,
     dismissedModelOffers: [String] = []
   ) {
@@ -395,6 +400,7 @@ struct AppSettings: Codable, Sendable {
     self.dismissedImprovementSuggestionKeys = dismissedImprovementSuggestionKeys
     self.liveTranscriptionEnabled = liveTranscriptionEnabled
     self.purposeRoutingEnabled = purposeRoutingEnabled
+    self.localPurposeRoutingEnabled = localPurposeRoutingEnabled
     self.purposeRoutingIncludesFieldText = purposeRoutingIncludesFieldText
     self.dismissedModelOffers = dismissedModelOffers
   }
@@ -431,6 +437,7 @@ struct AppSettings: Codable, Sendable {
     case dismissedImprovementSuggestionKeys
     case liveTranscriptionEnabled
     case purposeRoutingEnabled
+    case localPurposeRoutingEnabled
     case purposeRoutingIncludesFieldText
     case dismissedModelOffers
   }
@@ -524,6 +531,8 @@ struct AppSettings: Codable, Sendable {
       try container.decodeIfPresent(Bool.self, forKey: .liveTranscriptionEnabled) ?? false
     purposeRoutingEnabled =
       try container.decodeIfPresent(Bool.self, forKey: .purposeRoutingEnabled) ?? false
+    localPurposeRoutingEnabled =
+      try container.decodeIfPresent(Bool.self, forKey: .localPurposeRoutingEnabled) ?? false
     purposeRoutingIncludesFieldText =
       try container.decodeIfPresent(Bool.self, forKey: .purposeRoutingIncludesFieldText) ?? true
     dismissedModelOffers =

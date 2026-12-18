@@ -8,7 +8,8 @@ final class VoiceRecognition {
     let isLive: Bool
     var task: SFSpeechRecognitionTask?
     var isFinishing = false
-    var lastPartial = ""
+    var transcript = SpeechTranscript()
+    var lastPartial: String { transcript.text }
     private(set) var outcome: Result<String, Error>?
     private var waiter: CheckedContinuation<String, Error>?
     private var deadline: Task<Void, Never>?
@@ -47,7 +48,7 @@ final class VoiceRecognition {
         complete(with: .failure(CancellationError()), cancelTask: true)
     }
 
-    func complete(with result: Result<String, Error>, cancelTask: Bool) {
+    func complete(with result: Result<String, Error>, cancelTask: Bool = false) {
         guard outcome == nil else { return }
         outcome = result
         deadline?.cancel()
@@ -62,11 +63,21 @@ final class VoiceRecognition {
 
 nonisolated struct VoiceSpeechUpdate: Sendable {
     let text: String?
+    let stamps: [SpeechTranscript.Stamp]
     let isFinal: Bool
     let failure: VoiceEngineError?
 
     init(result: SFSpeechRecognitionResult?, error: Error?) {
-        text = result?.bestTranscription.formattedString.trimmingCharacters(in: .whitespacesAndNewlines)
+        let best = result?.bestTranscription
+        let formatted = best?.formattedString ?? ""
+        let leading = formatted.prefix(while: \.isWhitespace).utf16.count
+        text = formatted.trimmingCharacters(in: .whitespacesAndNewlines)
+        stamps = best?.segments.compactMap { part in
+            guard part.timestamp.isFinite, part.duration.isFinite, part.duration > 0,
+                  part.substringRange.location != NSNotFound else { return nil }
+            return SpeechTranscript.Stamp(start: part.timestamp, end: part.timestamp + part.duration,
+                                          utf16Offset: max(0, part.substringRange.location - leading))
+        } ?? []
         isFinal = result?.isFinal == true
         failure = error.map(VoiceEngineError.recognitionFailure)
     }

@@ -1,16 +1,20 @@
 import Foundation
 
-enum DictationPurpose: String, CaseIterable, Sendable { case email, aiPrompt = "ai_prompt", other }
+enum DictationPurpose: String, CaseIterable, Sendable {
+    case email, aiPrompt = "ai_prompt", social, other
+}
 
 struct DecisionContext: Equatable, Sendable {
     var dictatedText: String
     var selectedText: String?
     var appName: String?
     var fieldText: String?
+    // Local only. The OpenAI request deliberately keeps its existing field allowlist.
+    var destination: PasteContextCategory?
 }
 
 enum NeutralReason: String, Sendable {
-    case notEligible, remoteNotAllowed, noAPIKey, tooShort, timeout, transport
+    case notEligible, remoteNotAllowed, noAPIKey, tooShort, tooLong, timeout, transport
     case refusal, invalidChoice, lowConfidence, lowMargin, cancelled
 }
 
@@ -42,8 +46,10 @@ enum PurposeRoutingEligibility {
     // swiftlint:disable:next function_parameter_count inclusive_language
     static func resolve(masterEnabled: Bool, modeAutomatic: Bool, secureLocal: Bool,
                         rewriteIsOpenAI: Bool, kindRewrites: Bool, hasAPIKey: Bool) -> NeutralReason? {
-        if secureLocal { return .remoteNotAllowed }
-        if !masterEnabled || !modeAutomatic || !rewriteIsOpenAI || !kindRewrites { return .notEligible }
+        if secureLocal && rewriteIsOpenAI { return .remoteNotAllowed }
+        guard masterEnabled, modeAutomatic, kindRewrites else { return .notEligible }
+        if secureLocal { return nil }
+        guard rewriteIsOpenAI else { return .notEligible }
         return hasAPIKey ? nil : .noAPIKey
     }
 }

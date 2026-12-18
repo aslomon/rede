@@ -6,18 +6,60 @@ struct WritingPreferences: Codable {
     var dictionary = DictationDictionary()
     var name = ""
     var instructions: [String: String] = [:]
-    var mode = WritingMode.dictation
-    var variants = false
+    // Build 1 and 2 stored these outside the keyboard preferences.
+    private var legacyMode: WritingMode?
+    private var legacyVariants: Bool?
+    enum CodingKeys: String, CodingKey {
+        case keyboard, dictionary, name, instructions, online, model, effort, rememberHistory, useStyle, style
+        case readinessMinutes, inputVersion
+        case legacyMode = "mode"
+        case legacyVariants = "variants"
+    }
+
+    var mode: WritingMode {
+        get { keyboard.mode }
+        set { keyboard.mode = newValue }
+    }
+    var variants: Bool {
+        get { keyboard.variants }
+        set { keyboard.variants = newValue }
+    }
+
+    mutating func upgradeInput() {
+        if inputVersion == nil {
+            if readinessMinutes == 5 { readinessMinutes = 15 }
+            if keyboard.size == .compact { keyboard.size = .regular }
+        }
+        if let legacyMode { mode = legacyMode }
+        if let legacyVariants { variants = legacyVariants }
+        inputVersion = 3
+    }
+
+    // Keep a Build 2 downgrade from discarding all preferences when it sees an unknown mode.
+    var compatibleSnapshot: Self {
+        var copy = self
+        copy.legacyMode = mode == .automatic ? .dictation : mode
+        copy.legacyVariants = variants
+        return copy
+    }
+
     var online = false
     var model = RewriteModelRegistry.recommendedModelID
     var effort: RewriteReasoningEffort?
     var rememberHistory = false
     var useStyle = false
     var style = ""
-    var readinessMinutes = 5
+    var readinessMinutes = 15
+    var inputVersion: Int? = 3
 
     func instruction(for mode: WritingMode) -> String {
-        instructions[mode.rawValue] ?? mode.instruction
+        ModeInstructions(instructions).instruction(for: mode)
+    }
+
+    var authorStyle: String {
+        let identity = name.isEmpty ? "" : "Author's name: \(name)"
+        let hints = useStyle && !style.isEmpty ? "\nWriting preferences: \(style)" : ""
+        return identity + hints
     }
 
     func applyDictionary(_ original: String) -> String {
@@ -36,8 +78,15 @@ struct Entry: Identifiable, Codable, Equatable {
 final class WritingLibrary {
     var preferences = WritingPreferences() {
         didSet {
-            persist(preferences, key: "preferences")
+            if KeyboardAdjustments(preferences.keyboard) != KeyboardAdjustments(oldValue.keyboard) {
+                preferences.keyboard.basis = UUID()
+            }
+            persist(preferences.compatibleSnapshot, key: "preferences")
             if preferences.keyboard != oldValue.keyboard { publish() }
+            if preferences.instructions != oldValue.instructions { publishInstructions() }
+            if preferences.online, preferences.model != oldValue.model || preferences.effort != oldValue.effort {
+                updateCloudModel()
+            }
         }
     }
     private(set) var history: [Entry] = []
@@ -48,11 +97,73 @@ final class WritingLibrary {
     init() {
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            preferences = try load("preferences") ?? WritingPreferences()
+            var saved: WritingPreferences = try load("preferences") ?? WritingPreferences()
+            let migrating = (saved.inputVersion ?? 1) < 3
+            if migrating { saved.upgradeInput() }
+            let adjusted = saved.keyboard.adoptAdjustments()
+            if adjusted { saved.keyboard.basis = UUID() }
+            saved.online = false // A legacy text-only toggle does not authorize audio.
+            preferences = saved
+            if migrating || adjusted { persist(saved.compatibleSnapshot, key: "preferences") }
             history = try load("history") ?? []
             expireEntries()
         } catch { problem = "gespeicherte daten konnten nicht geladen werden." }
+        refreshProvider()
         publish()
+        publishInstructions()
+    }
+
+    private func publishInstructions() {
+        do {
+            try VoiceLink.write(ModeInstructions(preferences.instructions), to: .instructions)
+        } catch { problem = "modusanweisungen konnten nicht mit der tastatur geteilt werden." }
+    }
+
+    private(set) var cloudID: UUID?
+    var onProviderChange: (UUID?) -> Void = { _ in }
+
+    func refreshProvider() {
+        let permit = try? CloudPermit.resolve(CloudPermit.currentID)
+        cloudID = permit?.id
+        if preferences.online != (cloudID != nil) { preferences.online = cloudID != nil }
+        onProviderChange(cloudID)
+    }
+
+    private func updateCloudModel() {
+        guard let cloudID, CloudPermit.currentID == cloudID else { return refreshProvider() }
+        do {
+            try VoiceLink.write(CloudPermit.Reference(id: cloudID, model: preferences.model,
+                                                      effort: preferences.effort), to: .provider)
+        } catch { problem = "modellauswahl konnte nicht gespeichert werden." }
+    }
+
+    func activateOpenAI() {
+        guard let key = KeychainService.load(key: .openAIAPIKey) else {
+            problem = "sichere zuerst deinen OpenAI-schlüssel."
+            return
+        }
+        do {
+            try CloudPermit.enable(key: key, model: preferences.model, effort: preferences.effort)
+        } catch { problem = "die gemeinsame freigabe ist fehlgeschlagen. prüfe deinen schlüsselbund." }
+        refreshProvider()
+    }
+
+    @discardableResult
+    func deactivateOpenAI() -> Bool {
+        defer { refreshProvider() }
+        do {
+            try CloudPermit.revoke()
+            return true
+        } catch {
+            problem = "die gemeinsame freigabe konnte nicht vollständig entfernt werden."
+            return false
+        }
+    }
+
+    func refreshKeyboard() {
+        refreshProvider()
+        var keyboard = preferences.keyboard
+        if keyboard.adoptAdjustments() { preferences.keyboard = keyboard }
     }
 
     func publish() {
@@ -65,7 +176,7 @@ final class WritingLibrary {
     func save(_ text: String, mode: WritingMode) {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         if history.first?.text == text { return }
-        history.insert(Entry(text: text, mode: mode), at: 0)
+        history.insert(Entry(text: text, mode: mode == .automatic ? .dictation : mode), at: 0)
         expireEntries()
         persist(history, key: "history")
     }

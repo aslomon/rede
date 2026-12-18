@@ -1442,6 +1442,12 @@ final class AppState {
     )
 
     let transcriptionBackend = resolvedTranscriptionBackend(for: config)
+    let routingPlan = purposeRoutingPlan(
+      for: config, targetIsSecureField: activePasteTarget?.isSecureField ?? false,
+      appName: activePasteTarget?.appName,
+      selection: config.slot == .textImprover ? selection : nil,
+      automaticContext: config.slot == .emojiText ? nil : automaticContext,
+      destination: localRoutingDestination)
     switch config.slot {
     case .transcription, .localTranscription:
       let remote = trackedRemoteContext(backend: transcriptionBackend)
@@ -1461,10 +1467,6 @@ final class AppState {
 
     case .textImprover:
       let remote = trackedRemoteContext(backend: transcriptionBackend)
-      let routingPlan = purposeRoutingPlan(
-        for: config, targetIsSecureField: activePasteTarget?.isSecureField ?? false,
-        appName: activePasteTarget?.appName, selection: selection,
-        automaticContext: automaticContext)
       let workflow = TextImprovementWorkflow(
         rewrite: config.rewrite,
         provider: rewriteProvider(for: config),
@@ -1495,10 +1497,6 @@ final class AppState {
 
     case .dampfAblassen:
       let remote = trackedRemoteContext(backend: transcriptionBackend)
-      let routingPlan = purposeRoutingPlan(
-        for: config, targetIsSecureField: activePasteTarget?.isSecureField ?? false,
-        appName: activePasteTarget?.appName, selection: nil,
-        automaticContext: automaticContext)
       let workflow = DampfAblassenWorkflow(
         rewrite: config.rewrite,
         provider: rewriteProvider(for: config),
@@ -1527,10 +1525,6 @@ final class AppState {
 
     case .emojiText:
       let remote = trackedRemoteContext(backend: transcriptionBackend)
-      // Social reads no selection or field text for its rewrite, so routing sends none either.
-      let routingPlan = purposeRoutingPlan(
-        for: config, targetIsSecureField: activePasteTarget?.isSecureField ?? false,
-        appName: activePasteTarget?.appName, selection: nil, automaticContext: nil)
       let workflow = EmojiTextWorkflow(
         rewrite: config.rewrite,
         provider: rewriteProvider(for: config),
@@ -1562,6 +1556,13 @@ final class AppState {
     }
     page = source.presentsWorkflowPage ? .workflow : .main
     return true
+  }
+
+  /// Reduces the existing paste target to a category inside the local route.
+  private var localRoutingDestination: PasteContextCategory? {
+    guard appSettings.secureLocalModeEnabled, let target = activePasteTarget, !target.isSecureField
+    else { return nil }
+    return PasteContextCategory.categorize(bundleID: target.bundleIdentifier, role: nil)
   }
 
   /// Builds the remote wiring for one run and remembers its live session so quitting can close it.

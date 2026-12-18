@@ -20,9 +20,11 @@ extension PurposeRoutingNote {
     switch self {
     case .detected(.email): return "als e-mail erkannt — umschreiben darauf abgestimmt."
     case .detected(.aiPrompt): return "als ki-prompt erkannt — umschreiben darauf abgestimmt."
+    case .detected(.social): return "als social-media-beitrag erkannt — umschreiben darauf abgestimmt."
     case .detected(.other), .noSpecialPurpose:
       return "kein besonderer zweck erkannt — wie gewohnt umgeschrieben."
     case .fellBack(.tooShort): return "zu kurz für automatik — wie gewohnt umgeschrieben."
+    case .fellBack(.tooLong): return "zu lang für automatik — wie gewohnt umgeschrieben."
     case .fellBack: return "automatik war unsicher — wie gewohnt umgeschrieben."
     }
   }
@@ -31,6 +33,7 @@ extension PurposeRoutingNote {
     switch self {
     case .detected(.email): return "envelope"
     case .detected(.aiPrompt): return "wand.and.stars.inverse"
+    case .detected(.social): return "at"
     default: return "equal.circle"
     }
   }

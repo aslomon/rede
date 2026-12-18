@@ -3,13 +3,18 @@ import UIKit
 extension KeyboardSurfaceView {
   /// Fires the key's action on release.
   func perform(_ spec: KeySpec) {
+    // During a recording only the microphone key may act (it stops the dictation).
+    guard !config.recording || spec.kind == .microphone else { return }
     switch spec.kind {
     case .character(let base):
       let uppercase = shift.isUppercase(parent: config.uppercase)
       emitInsert(spec.isCased ? KeyAlternates.cased(base, uppercase: uppercase) : base)
     case .space:
       emitInsert(" ")
-      if page == .numbers || page == .symbols { switchPage(.letters) }
+      // A numeric-and-punctuation field stays on its page; everywhere else a space ends the symbol detour.
+      if (page == .numbers || page == .symbols) && config.keyboardType != .numbersAndPunctuation {
+        switchPage(.letters)
+      }
     case .returnKey:
       emitInsert("\n")
     case .delete:

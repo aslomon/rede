@@ -14,26 +14,28 @@ public final class VoiceEngine {
 
     /// Whether a new live dictation can start now.
     public var isReady: Bool {
-        setup == nil && recognition == nil && capture?.isRunning == true
-            && liveRecognizer?.supportsOnDeviceRecognition == true
-            && liveRecognizer?.isAvailable == true
+        setup == nil && live == nil && recognition == nil && capture?.isRunning == true
+            && liveLanguage != nil
     }
 
     private var setup: VoicePermissionSetup?
     private var capture: VoiceAudioCapture?
-    private var liveRecognizer: SFSpeechRecognizer?
+    private var liveLanguage: String?
     private var liveWords: [String] = []
     private var recognition: VoiceRecognition?
+    private var live: LiveSpeech?
 
     public init() {}
 
-    var level: Float { capture?.level ?? 0 }
+    func sample() -> CGFloat {
+        let level = capture?.level ?? 0
+        live?.monitor(level: level)
+        return CGFloat(level)
+    }
 
     func cancelUtterance() {
-        guard let recognition, recognition.isLive else { return }
-        capture?.stopForwarding()
-        self.recognition = nil
-        recognition.cancel()
+        live?.cancel()
+        live = nil
     }
 
     isolated deinit {
@@ -41,12 +43,11 @@ public final class VoiceEngine {
     }
 
     /// Opens the microphone. The tap discards data until start() begins a dictation.
-    public func prepare(language: String, words: [String]) async throws {
+    public func prepare(language: String, words: [String], local: Bool = true) async throws {
         let setup = try beginSetup()
         defer { endSetup(setup) }
         releaseCapture()
-        try await setup.authorizeSpeech()
-        let recognizer = try VoiceSpeech.recognizer(language: language)
+        if local { try await setup.authorizeSpeech() }
         try await setup.authorizeMicrophone()
         try setup.checkCancellation()
 
@@ -61,42 +62,35 @@ public final class VoiceEngine {
             throw error
         }
         self.capture = capture
-        liveRecognizer = recognizer
+        liveLanguage = language
         liveWords = words
     }
 
-    public func start() throws {
-        guard setup == nil, recognition == nil else { throw VoiceEngineError.busy }
-        guard let capture, capture.isRunning, let liveRecognizer else {
+    func start(cloud: CloudPermit?) throws {
+        guard setup == nil, recognition == nil, live == nil else { throw VoiceEngineError.busy }
+        guard let capture, capture.isRunning, let liveLanguage else {
             throw VoiceEngineError.notReady
         }
         guard AVAudioApplication.shared.recordPermission == .granted else {
             releaseCapture()
             throw VoiceEngineError.microphonePermission
         }
-        guard SFSpeechRecognizer.authorizationStatus() == .authorized else {
+        guard cloud != nil || SFSpeechRecognizer.authorizationStatus() == .authorized else {
             releaseCapture()
             throw VoiceEngineError.speechPermission
         }
-        try VoiceSpeech.checkAvailability(liveRecognizer)
-        let request = SFSpeechAudioBufferRecognitionRequest()
-        VoiceSpeech.configure(request, words: liveWords, partials: true)
-        beginRecognition(request, with: liveRecognizer, live: true)
-        capture.beginForwarding(to: request)
+        live = LiveSpeech(language: liveLanguage, words: liveWords, cloud: cloud, capture: capture,
+                                partial: onPartial, failure: onFailure)
     }
 
-    /// Stops forwarding audio and waits up to three seconds for a final result.
-    /// A final result or a recognition error may already be available when called.
     public func finish() async throws -> String {
-        guard let recognition, recognition.isLive else { throw VoiceEngineError.notRecording }
-        guard !recognition.isFinishing else { throw VoiceEngineError.busy }
-        recognition.isFinishing = true
-        defer { releaseRecognition(recognition) }
-        if recognition.outcome == nil {
-            capture?.finishForwarding()
-            recognition.task?.finish()
+        guard let live else { throw VoiceEngineError.notRecording }
+        defer {
+            if self.live === live { self.live = nil }
         }
-        return try await wait(for: recognition, upTo: .seconds(3))
+        let result = try await live.finish()
+        guard self.live === live else { throw CancellationError() }
+        return result
     }
 
     /// Stop hardware at the readiness deadline while Speech finishes the submitted buffers.
@@ -107,6 +101,7 @@ public final class VoiceEngine {
 
     /// Cancels pending work and releases the microphone. Safe to call repeatedly.
     public func close() {
+        cancelUtterance()
         let pendingSetup = setup
         setup = nil
         pendingSetup?.cancel()
@@ -128,20 +123,15 @@ public final class VoiceEngine {
 
         let request = SFSpeechURLRecognitionRequest(url: file)
         VoiceSpeech.configure(request, words: words, partials: false)
-        let recognition = beginRecognition(request, with: recognizer, live: false)
+        let recognition = beginRecognition(request, with: recognizer)
         endSetup(setup)
         defer { releaseRecognition(recognition) }
         return try await wait(for: recognition, upTo: .seconds(60))
     }
 
     private func beginSetup() throws -> VoicePermissionSetup {
-        guard setup == nil else { throw VoiceEngineError.busy }
+        guard setup == nil, live == nil, recognition == nil else { throw VoiceEngineError.busy }
         try Task.checkCancellation()
-        if let recognition {
-            guard recognition.isLive, !recognition.isFinishing,
-                  case .failure? = recognition.outcome else { throw VoiceEngineError.busy }
-            self.recognition = nil
-        }
         let setup = VoicePermissionSetup()
         self.setup = setup
         return setup
@@ -164,9 +154,9 @@ public final class VoiceEngine {
 
     @discardableResult
     private func beginRecognition(
-        _ request: SFSpeechRecognitionRequest, with recognizer: SFSpeechRecognizer, live: Bool
+        _ request: SFSpeechRecognitionRequest, with recognizer: SFSpeechRecognizer
     ) -> VoiceRecognition {
-        let recognition = VoiceRecognition(recognizer: recognizer, isLive: live)
+        let recognition = VoiceRecognition(recognizer: recognizer, isLive: false)
         self.recognition = recognition
         recognizer.queue = .main
         recognition.task = recognizer.recognitionTask(
@@ -184,42 +174,22 @@ public final class VoiceEngine {
     private func receive(_ update: VoiceSpeechUpdate, from recognition: VoiceRecognition) {
         guard self.recognition === recognition, recognition.outcome == nil else { return }
         if update.isFinal, let text = update.text, !text.isEmpty {
-            complete(recognition, with: .success(text))
-            if recognition.isLive, recognition.lastPartial != text { onPartial(text) }
-            return
+            recognition.complete(with: .success(text))
+        } else if let failure = update.failure ?? (update.isFinal ? .noSpeech : nil) {
+            recognition.complete(with: .failure(failure), cancelTask: true)
         }
-        if let failure = update.failure ?? (update.isFinal ? .noSpeech : nil) {
-            complete(recognition, with: .failure(failure), cancelTask: true)
-            if recognition.isLive, !recognition.isFinishing { onFailure(failure.localizedDescription) }
-            return
-        }
-        guard recognition.isLive, let text = update.text, !text.isEmpty,
-              recognition.lastPartial != text else { return }
-        recognition.lastPartial = text
-        onPartial(text)
-    }
-
-    private func complete(
-        _ recognition: VoiceRecognition, with result: Result<String, Error>, cancelTask: Bool = false
-    ) {
-        if recognition.isLive { capture?.stopForwarding() }
-        recognition.complete(with: result, cancelTask: cancelTask)
     }
 
     private func audioFailed(_ error: VoiceEngineError, captureID: UUID) {
         guard capture?.id == captureID else { return }
         releaseCapture()
-        if let recognition, recognition.isLive, recognition.outcome == nil {
-            recognition.complete(with: .failure(error), cancelTask: true)
-            if recognition.isFinishing { return }
-        }
         onFailure(error.localizedDescription)
     }
 
     private func releaseCapture() {
         let previous = capture
         capture = nil
-        liveRecognizer = nil
+        liveLanguage = nil
         liveWords = []
         previous?.stop()
     }

@@ -265,10 +265,11 @@ rendern sie nur und halten die deutsche Copy.
   Diktat (kein Umschreiben, nichts zu formatieren). Standard AUS, pro Modus bewusst einzuschalten.
   Bei Social hängt das Overlay HINTER dem ganzen Emoji-Prompt („Ton und Emoji-Einstellungen des
   Modus bleiben“); Auswahl und Feldtext gehen dort nie mit, weil der Social-Rewrite sie selbst
-  nicht liest. Im Pfad „lokal · sicher“ ist der Schalter **ausgeblendet** (der gespeicherte Wert
-  bleibt); online ist er deaktiviert mit Grund, solange der globale Schalter aus ist oder der
-  OpenAI-Key fehlt. Automatik schaltet NIE einen anderen Datenschutz-Schalter (Feldkontext,
-  Memory, E-Mail-Memory) ein.
+  nicht liest.
+  The Mac shows a separate “automatik · lokal” switch under “modelle” in secure local mode.
+  The per-mode toggle explains which permission is missing. Both paths use the final transcript.
+  Apple Intelligence and local fallback rules may use a coarse destination category. The online
+  switch and API key stay independent. Neither path enables field context or memory.
 - **Ergebnis-Zeile** (`PurposeRoutingNoteView`): eine leise 10.5pt-Zeile unter „sitzt.“ — „als
   e-mail erkannt — umschreiben angepasst.“ / „kein besonderer zweck erkannt — wie gewohnt
   umgeschrieben.“ / „automatik war unsicher — wie gewohnt umgeschrieben.“ Nie ein Perfektions-
@@ -931,7 +932,14 @@ Use native Liquid Glass for floating controls and navigation. Place reading and 
 
 ### iPhone and iPhone Duo
 
-- Start with two large targets for typing and speech. Leave space under the thumb for the editing actions. Keep the system keyboard light in light appearance. In dark appearance use a neutral dark key field. Use the same input surface in the editor and extension.
-- The two revision buttons use text.badge.checkmark and pencil.line. Show the labels when there is space. When completions occupy the rail, keep both symbols in separate buttons. The preview has a mode switch, original comparison, explicit replacement and close.
-- The default key field is 168 pt in portrait with a 38 pt rail. It shrinks to 156 pt in short windows. Use the measured width for the 380 pt umlaut threshold and the 560 pt two-thumb threshold. Keep the folding region free, preserve the draft on resize and use both lower edges even where the top status area is asymmetric.
-- Use 44 pt targets for the surrounding controls. Letter hit areas meet their neighbours. Holding the speech side starts a dictation. Releasing commits, a leftward drag cancels and a rightward drag locks hands-free. The globe, compact waveform, return and delete keys stay recognisable at small widths.
+- Start with two large targets for typing and speech. Only show essential input and dismissal controls underneath. The revision icons belong in the typing rail. Keep the system keyboard light in light appearance. In dark appearance use a neutral dark key field. Use the same input surface in the editor and extension.
+- Use one icon group for proofreading and rephrasing (text.badge.checkmark and pencil.line). Keep VoiceOver labels and the explicit preview, original comparison, replacement and close actions. The four alignment icons share a sliding selection highlight in the keyboard and settings.
+- Give the default key field 192 pt in portrait and 156 pt in short windows, plus a 44 pt rail. Offer compact, normal, large and XL heights. Adjust letter size, wider ten-column typing, number row and previews independently. Render the real field in the settings preview. Use measured width for the 380 pt umlaut and 560 pt two-thumb thresholds. Keep the folding region free, preserve the draft on resize and use both lower edges even where the top status area is asymmetric.
+- Give controls around the keys at least 44 pt of touch area. Letter hit areas meet their neighbours. Press and hold to speak. A quick tap shows a hint. Release in place to finish, slide left and release to lock or right to discard. Offer an explicit VoiceOver action for hands-free recording. Let the microphone follow the finger between the lock and cancel targets. Use five fixed-width lime marks on ink, driven by measured input. Silence settles to dots. Never use a horizontal level bar. Pause transcript following on manual scroll and offer a jump back to the latest words. Leave the existing document visible. During dictation, keep the keys out of touch and accessibility navigation.
+- Use short 150–190 ms transitions to show the relationship between the selection, keys and dictation. With Reduce Motion, switch directly. Keep live controls in place and use the lime check on ink for finishing a dictation.
+- A tap on 123 or #+= stays on that page. Slide directly to one character and release to return to the previous page. Keep German punctuation accessible on both pages. Maintain the first touch target through small finger drift. Press feedback starts in 50 ms and settles in 160 ms. Use a 110 ms preview rise. Respect Reduce Motion for all three.
+- Let the system supply the extension background, including the home indicator and outside margins. Keep the editor board on the same surface as the document. Avoid a second inset rectangle, a differently tinted backing under the letters or an inner corner mask. Use the full available keyboard width with a 12 pt maximum side inset on tall displays. On short phones respect the camera. Keep the split centrally aligned with both space keys within thumb reach.
+- Both input targets yield on press. Keep their hit frames fixed. Flatten the pressed glass toward its neighbour by up to 3 pt and let the peer recoil. Use a firm press impact, a lighter threshold impact and a distinct lock confirmation when haptics are enabled. Preserve 115 ms of press feedback for typing. While held, slide the entire violet microphone surface over the shrinking keyboard surface. Reveal the transcript at the lock threshold and latch only on left release. Release within 190 ms. With Reduce Motion, change tint only.
+- Show a named dictation mode below the chooser and in the hands-free controls. Keep the two-variant switch in the same chooser. In the result, let the user compare distinct versions with the original without editing the destination until they explicitly accept. Plain dictation can insert immediately at an unchanged cursor.
+- Treat microphone permission as one-time setup. Preload only the bundled local page after authorization. Begin foreground-only audio capture on a microphone press. Keep the app-backed keyboard microphone as an explicit fallback under the ellipsis. Never silently substitute the system dictation key.
+- Show the active cloud provider with the mode before a press. Provide a one-tap return to local processing. Ask before switching to online speech, sending an existing selection or uploading a file. Show the complete transcript independently of its scroll position.

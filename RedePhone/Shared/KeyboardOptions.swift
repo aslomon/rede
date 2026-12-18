@@ -1,16 +1,17 @@
-import Foundation
 import SwiftUI
 
 enum KeySize: String, CaseIterable, Codable {
     case compact = "kompakt"
     case regular = "normal"
     case large = "groß"
+    case extraLarge = "XL"
 
     func height(short: Bool) -> CGFloat {
         switch self {
-        case .compact: short ? 156 : 168
-        case .regular: short ? 168 : 184
-        case .large: short ? 180 : 196
+        case .compact: short ? 144 : 164
+        case .regular: short ? 156 : 192
+        case .large: short ? 176 : 216
+        case .extraLarge: short ? 192 : 240
         }
     }
 }
@@ -20,10 +21,22 @@ enum ThumbLayout: String, CaseIterable, Codable {
     case full = "durchgehend"
     case left = "links"
     case right = "rechts"
+
+    var symbol: String {
+        switch self {
+        case .automatic: "a.circle"
+        case .full: "arrow.left.and.right"
+        case .left: "rectangle.lefthalf.filled"
+        case .right: "rectangle.righthalf.filled"
+        }
+    }
 }
 
 struct KeyboardOptions: Codable, Equatable {
-    var size = KeySize.compact
+    var basis: UUID?
+    var mode = WritingMode.automatic
+    var variants = false
+    var size = KeySize.regular
     var layout = ThumbLayout.automatic
     var suggestions = true
     var capitals = true
@@ -31,8 +44,75 @@ struct KeyboardOptions: Codable, Equatable {
     var feedback = true
     var terms: [String] = []
     var language = "de-DE"
+    var largerLetters = false
+    var compactAlphabet = false
+    var numberRow = false
+    var previews = true
 
-    var railHeight: CGFloat { 38 }
+    var railHeight: CGFloat { 44 }
+
+    func height(short: Bool, choosing: Bool, numeric: Bool = false) -> CGFloat {
+        let base = size.height(short: short)
+        if choosing { return (short ? 144 : 168) + railHeight }
+        let extra = numberRow && !numeric ? min(short ? 32 : 46, base / 4) : 0
+        return base + extra + railHeight
+    }
+
+    init() {}
+
+    // Build 1 persisted the entire dictionary. Decode its values without losing custom vocabulary.
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        basis = try values.decodeIfPresent(UUID.self, forKey: .basis)
+        mode = try values.decodeIfPresent(WritingMode.self, forKey: .mode) ?? .automatic
+        variants = try values.decodeIfPresent(Bool.self, forKey: .variants) ?? false
+        size = try values.decode(KeySize.self, forKey: .size)
+        layout = try values.decode(ThumbLayout.self, forKey: .layout)
+        suggestions = try values.decode(Bool.self, forKey: .suggestions)
+        capitals = try values.decode(Bool.self, forKey: .capitals)
+        doubleSpace = try values.decode(Bool.self, forKey: .doubleSpace)
+        feedback = try values.decode(Bool.self, forKey: .feedback)
+        terms = try values.decode([String].self, forKey: .terms)
+        language = try values.decode(String.self, forKey: .language)
+        largerLetters = try values.decodeIfPresent(Bool.self, forKey: .largerLetters) ?? false
+        compactAlphabet = try values.decodeIfPresent(Bool.self, forKey: .compactAlphabet) ?? false
+        numberRow = try values.decodeIfPresent(Bool.self, forKey: .numberRow) ?? false
+        previews = try values.decodeIfPresent(Bool.self, forKey: .previews) ?? true
+    }
+}
+
+struct ThumbLayoutPicker: View {
+    @Binding var selection: ThumbLayout
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var highlight
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(ThumbLayout.allCases, id: \.self) { position in
+                let selected = selection == position
+                Button {
+                    selection = position
+                } label: {
+                    Image(systemName: position.symbol)
+                        .font(.system(size: 19, weight: .medium))
+                        .environment(\.layoutDirection, .leftToRight)
+                        .foregroundStyle(selected ? Ink.violet : Color.primary)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background {
+                            if selected {
+                                Capsule().fill(Ink.violet.opacity(0.13)).padding(.vertical, 4)
+                                    .matchedGeometryEffect(id: "selection", in: highlight)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(position.rawValue)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: selection)
+    }
 }
 
 enum Ink {

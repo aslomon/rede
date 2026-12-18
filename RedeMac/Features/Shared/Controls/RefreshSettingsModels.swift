@@ -60,26 +60,35 @@ struct PurposeRoutingSettingsModel {
   let settings: AppSettings
   let hasAPIKey: Bool
 
-  var isEnabled: Bool { settings.purposeRoutingEnabled }
+  var isEnabled: Bool { settings.activePurposeRoutingEnabled }
   var includesFieldText: Bool { settings.purposeRoutingIncludesFieldText }
-  var canToggle: Bool { !settings.secureLocalModeEnabled }
+  var isLocal: Bool { settings.secureLocalModeEnabled }
+  var isReady: Bool { isLocal || hasAPIKey }
 
   var block: NetworkFeatureBlock? {
-    if settings.secureLocalModeEnabled { return .secureLocal }
-    return hasAPIKey ? nil : .noAPIKey
+    isReady ? nil : .noAPIKey
   }
 
   /// Only modes with a rewrite step offer Automatik (E-Mail, Prompt, Social, custom rewrites);
   /// plain dictation has nothing to format.
   func offersMode(_ config: ModeConfig) -> Bool { config.kind.rewritesText }
 
+  func modeIsAutomatic(_ config: ModeConfig) -> Bool {
+    config.rewrite.purposeRoutingMode(secureLocal: isLocal).isAutomatic
+  }
+
   func modeToggleEnabled(_ config: ModeConfig, rewriteBackend: RewriteBackend) -> Bool {
-    offersMode(config) && isEnabled && canToggle && rewriteBackend == .openai
+    offersMode(config) && isEnabled && isReady && config.rewrite.replyContextMode != .editSelection
+      && rewriteBackend == (isLocal ? .local : .openai)
   }
 
   func settingEnabled(_ enabled: Bool) -> AppSettings {
     var updated = settings
-    updated.purposeRoutingEnabled = enabled
+    if isLocal {
+      updated.localPurposeRoutingEnabled = enabled
+    } else {
+      updated.purposeRoutingEnabled = enabled
+    }
     return updated
   }
 
@@ -91,7 +100,11 @@ struct PurposeRoutingSettingsModel {
 
   func settingMode(_ mode: PurposeRoutingMode, on config: ModeConfig) -> ModeConfig {
     var updated = config
-    updated.rewrite.purposeRouting = mode
+    if isLocal {
+      updated.rewrite.localPurposeRouting = mode
+    } else {
+      updated.rewrite.purposeRouting = mode
+    }
     return updated
   }
 }

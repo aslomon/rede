@@ -35,8 +35,9 @@ enum MailMemoryCopy {
       + "dienen, unterhalb von feld und thread. im lokalmodus geht nichts an OpenAI; beim "
       + "online-umschreiben kann der erlaubte kontext an OpenAI gehen — wie lange OpenAI anfragen "
       + "aufbewahrt, steuert rede nicht.",
-    "die automatische zweck-erkennung sieht weiter nur diktat, auswahl, app und aktuelles feld — "
-      + "nicht den mail-verlauf.",
+    "die lokale zweckerkennung nutzt diktat und ggf. die art der ziel-app. online kann rede auch "
+      + "freigegebenen text aus auswahl und feld für die erkennung nutzen. der mail-verlauf bleibt "
+      + "beim umschreiben ein eigener kontext.",
     "bei 2 GB oder 20.000 threads pausiert das speichern. rede löscht oder verdichtet "
       + "nichts von selbst, und nichts läuft ab.",
     "ausschalten stoppt das speichern und das nutzen: rede legt nichts mehr ab und liest beim "

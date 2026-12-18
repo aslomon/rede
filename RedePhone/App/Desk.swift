@@ -5,8 +5,11 @@ struct Desk: View {
     @Bindable var studio: Studio
     @Environment(\.colorScheme) private var scheme
     @Environment(\.verticalSizeClass) private var vertical
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showing: Panel?
     @State private var importing = false
+    @State private var selectedFile: URL?
+    @State private var confirmUpload = false
     @State private var clear = false
     @State private var landscape = false
     private var pad: WritingPad { studio.pad }
@@ -22,13 +25,19 @@ struct Desk: View {
 
     var body: some View {
         VStack(spacing: compact ? 2 : 8) {
-            header
+            header.disabled(voice.display != nil)
             paper
-            if !pad.boardVisible || voice.armed || studio.working || voice.phase == .importing {
+            if !pad.boardVisible || voice.armed || voice.preparingStandby
+                || studio.working || voice.phase == .importing {
                 VoiceBar(studio: studio)
             }
-            if pad.boardVisible { board.ignoresSafeArea(.container, edges: sideStatus) }
+            if pad.boardVisible {
+                board.ignoresSafeArea(.container, edges: sideStatus)
+                    .transition(reduceMotion ? .identity : .move(edge: .bottom).combined(with: .opacity))
+            }
         }
+        .animation(reduceMotion ? nil : .smooth(duration: 0.19), value: pad.boardVisible)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.19), value: pad.typing.choosingInput)
         .background(Color(uiColor: .systemBackground).ignoresSafeArea())
         .onGeometryChange(for: Edge.Set.self) { proxy in
             let safe = proxy.safeAreaInsets
@@ -40,7 +49,7 @@ struct Desk: View {
         .sheet(item: $showing) { panel in
             SettingsSheet(studio: studio, panel: panel)
         }
-        .sheet(item: $studio.proposal) { result in
+        .sheet(item: $studio.proposal, onDismiss: studio.recoverProposal) { result in
             RewritePreview(studio: studio, result: result)
         }
         .alert("rede", isPresented: problemBinding) {
@@ -50,10 +59,21 @@ struct Desk: View {
             Button("text leeren", role: .destructive) { pad.replaceAll("") }
         }
         .confirmationDialog("an OpenAI senden?", isPresented: $studio.showOnlineConsent, titleVisibility: .visible) {
-            Button("jetzt umschreiben") { studio.rewrite() }
+            Button(studio.library.preferences.variants ? "zwei varianten anfordern" : "jetzt umschreiben") {
+                studio.rewrite()
+            }
+            Button("abbrechen", role: .cancel) { studio.offerOriginal() }
         } message: {
             Text("rede sendet text, anweisung, name und ggf. stilhinweise an OpenAI. API-kosten sind möglich.")
         }
+        .onChange(of: studio.showOnlineConsent) { studio.consentClosed() }
+        .confirmationDialog("audiodatei an OpenAI senden?", isPresented: $confirmUpload, titleVisibility: .visible) {
+            Button("datei senden") {
+                if let selectedFile { beginImport(selectedFile) }
+                selectedFile = nil
+            }
+            Button("abbrechen", role: .cancel) { selectedFile = nil }
+        } message: { Text("die ganze datei wird zur transkription hochgeladen. API-kosten möglich.") }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.audio], onCompletion: handleImport)
     }
 
@@ -68,11 +88,10 @@ struct Desk: View {
                 .tracking(-1.25)
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
-                if pad.boardVisible {
-                    ModePicker(studio: studio)
-                        .tint(.primary)
-                        .padding(.horizontal, 15)
-                        .glassEffect(.regular.interactive())
+                if !studio.microphoneApproved && !voice.armed && (compact || !pad.text.isEmpty || pad.canRedo) {
+                    icon("mic", "mikrofon freigeben", studio.askForMicrophone)
+                        .disabled(voice.phase != .idle || studio.working)
+                        .glassEffect(.regular.interactive(), in: Circle())
                 }
                 HStack(spacing: 0) {
                     icon("clock.arrow.circlepath", "verlauf") { showing = .history }
@@ -90,17 +109,16 @@ struct Desk: View {
             ZStack {
                 PadEditor(pad: pad)
                     .padding(.horizontal, 6)
-                if voice.recording && !voice.armed && !compact {
-                    RecordingMeter(voice: voice).allowsHitTesting(false)
-                } else if pad.text.isEmpty {
-                    Text(voice.phase == .preparing ? "mikrofon startet …" : "dein text …")
+                    .allowsHitTesting(voice.display == nil)
+                if pad.text.isEmpty && voice.display == nil {
+                    Text("dein text …")
                         .font(.title3).foregroundStyle(.secondary)
                         .padding(.leading, 23).padding(.top, 14)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         .allowsHitTesting(false)
                 }
             }
-            if !compact || !pad.boardVisible {
+            if (!compact || !pad.boardVisible) && voice.display == nil {
                 Group {
                     if pad.text.isEmpty && !pad.canRedo { shortcuts } else { editTools }
                 }.ignoresSafeArea(.container, edges: sideStatus)
@@ -111,15 +129,18 @@ struct Desk: View {
     private var shortcuts: some View {
         GlassEffectContainer {
             HStack(spacing: 12) {
-                Button(action: studio.arm) {
-                    Label("für andere apps · \(studio.library.preferences.readinessMinutes) min",
-                          systemImage: "waveform")
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 14).frame(minHeight: 44)
+                if !studio.microphoneApproved && !voice.armed {
+                    Button(action: studio.askForMicrophone) {
+                        Label("mikrofon freigeben", systemImage: "mic")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 14).frame(minHeight: 44)
+                    }
+                    .accessibilityHint("einmalige erlaubnis für diktat in der tastatur")
+                    .disabled(voice.phase != .idle || studio.approving)
+                    .glassEffect(.regular.interactive())
+                } else if let notice = studio.notice {
+                    Text(notice).font(.footnote.weight(.medium))
                 }
-                .accessibilityHint("aktiviert das mikrofon für die tastatur in anderen apps")
-                .disabled(voice.phase != .idle || voice.armed)
-                .glassEffect(.regular.interactive())
                 Spacer()
                 more.glassEffect(.regular.interactive(), in: Circle())
             }
@@ -154,10 +175,9 @@ struct Desk: View {
 
     private var more: some View {
         Menu {
-            if !pad.text.isEmpty || compact {
-                Button("für andere apps bereit", systemImage: "waveform", action: studio.arm)
-                    .disabled(voice.phase != .idle || voice.armed)
-            }
+            Button("tastatur-mikrofon · \(studio.library.preferences.readinessMinutes) min",
+                   systemImage: "waveform", action: studio.arm)
+                .disabled(voice.phase != .idle || voice.armed || studio.working)
             Button("im verlauf sichern", systemImage: "bookmark") {
                 studio.library.save(pad.text, mode: studio.mode)
                 studio.show("gesichert")
@@ -176,20 +196,19 @@ struct Desk: View {
 
     private var board: some View {
         let options = pad.typing.options
-        let live = voice.recording && !voice.armed
-        let visible = live || pad.typing.choosingInput || !studio.deferredText.isEmpty
-        let rail: CGFloat = visible ? 38 : options.railHeight
-        return TypingBoard(typing: pad.typing, recording: live,
-                           message: live ? voice.partial : voice.phase == .finishing ? "wird eingefügt …" : "",
+        let choosing = pad.typing.choosingInput || !studio.deferredText.isEmpty
+        return TypingBoard(typing: pad.typing, speech: voice,
                            offer: studio.deferredText, accept: studio.insertDeferred,
                            dismiss: {
                                if studio.deferredText.isEmpty { voice.stop() } else { studio.deferredText = "" }
                            },
                            showOptions: { showing = .keyboard }, hide: pad.hide)
-            .disabled(voice.phase == .importing || voice.phase == .finishing)
-            .frame(height: options.size.height(short: compact) + rail)
-            .onChange(of: options.layout) {
-                studio.library.preferences.keyboard.layout = options.layout
+            .disabled(voice.phase == .importing || voice.preparingStandby || studio.working || studio.approving)
+            .frame(height: options.height(short: compact, choosing: choosing))
+            .onChange(of: options) {
+                if studio.library.preferences.keyboard != options {
+                    studio.library.preferences.keyboard = options
+                }
             }
     }
 
@@ -206,10 +225,17 @@ struct Desk: View {
         })
     }
 
+    private func beginImport(_ file: URL) {
+        studio.prepareInsertion()
+        voice.transcribe(file, settings: studio.library.preferences, cloudID: studio.library.cloudID)
+    }
+
     private func handleImport(_ result: Result<URL, Error>) {
         do {
-            studio.prepareInsertion()
-            voice.transcribe(try result.get(), settings: studio.library.preferences)
+            let file = try result.get()
+            guard studio.library.cloudID != nil else { return beginImport(file) }
+            selectedFile = file
+            confirmUpload = true
         } catch { studio.problem = error.localizedDescription }
     }
 }

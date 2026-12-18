@@ -38,10 +38,12 @@ extension KeyboardSurfaceView {
   }
 
   func refreshAccessibilityFrames() {
+    accessibilityElementsHidden = config.recording
+    guard !config.recording else { accessibilityElements = []; return }
     guard accessibilityKeyElements.count == geometry.keys.count else { return }
     for (element, placed) in zip(accessibilityKeyElements, geometry.keys) {
       element.accessibilityFrameInContainerSpace = placed.visual.insetBy(
-        dx: -KeyMetrics.horizontalGap / 2, dy: -KeyMetrics.verticalGap / 2)
+        dx: -geometry.metrics.gap / 2, dy: -geometry.metrics.verticalGap / 2)
     }
     let panel: [Any] = page == .emoji ? [emojiPanel] : []
     let keys = zip(accessibilityKeyElements, geometry.keys).filter { !$1.spec.isInert }.map { $0.0 }
@@ -51,6 +53,7 @@ extension KeyboardSurfaceView {
   private func activateFromVoiceOver(_ index: Int) {
     guard geometry.keys.indices.contains(index) else { return }
     let spec = geometry.keys[index].spec
+    guard !config.recording || spec.kind == .microphone else { return }
     if spec.kind == .shift {
       shiftFromVoiceOver()
     } else {
@@ -76,21 +79,24 @@ extension KeyboardSurfaceView {
       return spec.alternates.map { alternate in
         let value = spec.isCased ? KeyAlternates.cased(alternate, uppercase: uppercase) : alternate
         return UIAccessibilityCustomAction(name: KeyCopy.name(forCharacter: value)) { [weak self] _ in
-          self?.emitInsert(value)
+          guard let self, !self.config.recording else { return false }
+          self.emitInsert(value)
           return true
         }
       }
     case .delete:
       return [
         UIAccessibilityCustomAction(name: "wort löschen") { [weak self] _ in
-          self?.onAction(.deleteWord)
+          guard let self, !self.config.recording else { return false }
+          self.onAction(.deleteWord)
           return true
         }
       ]
     case .space:
       return [(-1, "cursor nach links"), (1, "cursor nach rechts")].map { step, name in
         UIAccessibilityCustomAction(name: name) { [weak self] _ in
-          self?.onAction(.move(step))
+          guard let self, !self.config.recording else { return false }
+          self.onAction(.move(step))
           return true
         }
       }

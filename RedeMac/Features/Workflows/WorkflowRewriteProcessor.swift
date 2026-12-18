@@ -57,7 +57,8 @@ enum WorkflowRewriteProcessor {
     ) { writingExamples = $0 }
     // Allowlisted purposes append a short overlay after the mode prompt; `.other` changes nothing.
     let systemPrompt = PreparedRewritePrompt(
-      text: PurposeOverlay.apply(purpose, to: basePrompt), writingExamples: writingExamples)
+      text: PurposeOverlay.apply(purpose, to: basePrompt, usingModePrompt: rewrite.systemPrompt),
+      writingExamples: writingExamples)
     try SelectionRewriteContext.validateEdit(
       mode: rewrite.replyContextMode, selection: selection, systemPrompt: systemPrompt.text,
       dictatedText: cleanedRawText, budget: contextBudget)
@@ -136,7 +137,8 @@ enum WorkflowRewriteProcessor {
       contextBudget: contextBudget, forActualRewrite: true
     ) { writingExamples = $0 }
     let systemPrompt = PreparedRewritePrompt(
-      text: PurposeOverlay.apply(purpose, to: basePrompt), writingExamples: writingExamples)
+      text: PurposeOverlay.apply(purpose, to: basePrompt, usingModePrompt: rewrite.systemPrompt),
+      writingExamples: writingExamples)
     WorkflowLatencyDiagnostics.logStage(
       .promptConstruction,
       mode: mode, backend: backend,
@@ -201,7 +203,8 @@ enum WorkflowRewriteProcessor {
       contextBudget: contextBudget, forActualRewrite: true
     ) { writingExamples = $0 }
     let systemPrompt = PreparedRewritePrompt(
-      text: PurposeOverlay.apply(purpose, to: basePrompt), writingExamples: writingExamples)
+      text: PurposeOverlay.apply(purpose, to: basePrompt, usingModePrompt: rewrite.systemPrompt),
+      writingExamples: writingExamples)
     WorkflowLatencyDiagnostics.logStage(
       .promptConstruction,
       mode: mode, backend: backend,

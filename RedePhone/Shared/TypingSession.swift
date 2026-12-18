@@ -18,6 +18,16 @@ final class TypingSession {
     weak var target: TypingTarget?
     let revision = TextRevision()
     var options = KeyboardOptions()
+    var cloudID: UUID?
+    var onLocal: () -> Void = {}
+    func useLocal() {
+        do {
+            try CloudPermit.revoke()
+            cloudID = nil
+            onLocal()
+            showingModes = false
+        } catch { UINotificationFeedbackGenerator().notificationOccurred(.error) }
+    }
     var keyboardType = UIKeyboardType.default
     var returnKey = UIReturnKeyType.default
     var capitalization = UITextAutocapitalizationType.sentences
@@ -26,14 +36,100 @@ final class TypingSession {
     var uppercase = false
     var suggestions: [String] = []
     var choosingInput = true
-    var keyboardMode: WritingMode?
-    var chooseOriginal: (() -> Void)?
+    var showingModes = false
+    var pressedChoice: Bool?
+    var choiceTravel: CGFloat = 0
+    var pressing = false
+    private var response: Task<Void, Never>?
+    private var pendingTyping = false
+
+    func pressChoice(voice: Bool) {
+        response?.cancel()
+        pressedChoice = voice
+        pressing = true
+        pendingTyping = false
+        choiceTravel = 0
+        response = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(voice ? 80 : 115))
+            guard !Task.isCancelled, let self else { return }
+            pressing = false
+            if pendingTyping { choosingInput = false }
+            if pendingTyping || (voice && !speechHeld) {
+                pressedChoice = nil
+                choiceTravel = 0
+            }
+        }
+        if voice { beginHold() }
+    }
+
+    func releaseChoice(type: Bool) {
+        pendingTyping = type
+        guard !pressing else { return }
+        pressedChoice = nil
+        choiceTravel = 0
+        if type { choosingInput = false }
+    }
+
+    func endChoice() {
+        response?.cancel()
+        choiceTravel = 0
+        pressing = false
+        pressedChoice = nil
+        pendingTyping = false
+    }
     var startVoice: () -> Void = {}
     var endVoice: () -> Void = {}
     var cancelVoice: () -> Void = {}
-    var onMic: () -> Void = {}
     var onEdit: () -> Void = {}
     var voiceActive = false
+    var speechHeld = false
+    var speechDirection = 0
+    var speechTravel: CGFloat = 0
+    var speechLocked = false
+    var holdHint = false
+    private var hintTask: Task<Void, Never>?
+
+    func hintToHold() {
+        holdHint = true
+        hintTask?.cancel()
+        hintTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(1500))
+            if !Task.isCancelled { self?.holdHint = false }
+        }
+    }
+
+    func lockSpeech() {
+        guard speechHeld else { return }
+        clearHold()
+        speechLocked = true
+    }
+
+    func accessibleLock() {
+        guard !voiceActive else { return }
+        beginHold()
+        lockSpeech()
+    }
+
+    var numeric: Bool {
+        [.numberPad, .decimalPad, .phonePad, .asciiCapableNumberPad].contains(keyboardType)
+    }
+
+    func beginHold() {
+        guard !voiceActive, !speechHeld else { return }
+        holdHint = false
+        speechLocked = false
+        speechTravel = 0
+        speechHeld = true
+        speechDirection = 0
+        startVoice()
+    }
+
+    func clearHold() {
+        speechHeld = false
+        speechDirection = 0
+        speechTravel = 0
+        speechLocked = false
+    }
     private var fragment = ""
     private let checker = UITextChecker()
     private var previousSpace: Date?
@@ -86,6 +182,7 @@ final class TypingSession {
     }
 
     func choose(_ candidate: String) {
+        guard !voiceActive else { return }
         guard let target, !target.hasSelection, suggestions.contains(candidate),
               target.beforeCursor?.hasSuffix(fragment) == true, target.afterCursor?.first?.isLetter != true else {
             refresh()
@@ -108,14 +205,28 @@ final class TypingSession {
         previousSpace = nil
         switch action {
         case .microphone: tapMicrophone(); return
-        case .startSpeech: startVoice(); return
-        case .finishSpeech: endVoice(); return
-        case .cancelSpeech: cancelVoice(); return
+        case .startSpeech: beginHold(); return
+        case .lockSpeech: lockSpeech(); return
+        case .speechDrag(let direction, let travel):
+            speechDirection = direction
+            speechTravel = travel
+            return
+        case .finishSpeech: clearHold(); endVoice(); return
+        case .cancelSpeech: clearHold(); cancelVoice(); return
         case .nextKeyboard: switchKeyboard(target); return
+        default: break
+        }
+        guard !voiceActive else { return }
+        edit(action, target: target, last: last)
+    }
+
+    private func edit(_ action: KeyAction, target: TypingTarget, last: Date?) {
+        switch action {
         case .insert(let string): insert(string, last: last, into: target)
         case .delete: target.erase()
         case .deleteWord: eraseWord(in: target)
         case .move(let count): target.move(count)
+        default: return
         }
         onEdit()
         refresh()

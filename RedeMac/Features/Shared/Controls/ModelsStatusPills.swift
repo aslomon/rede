@@ -13,7 +13,7 @@ enum ModelsStatusPills {
       microphoneAuthorized: MicrophonePermissionService.currentStatus.isGranted)
     let routing = PurposeRoutingSettingsModel(
       settings: appState.appSettings, hasAPIKey: appState.hasOpenAIKey)
-    let active = live.isEffective || (routing.isEnabled && routing.canToggle)
+    let active = live.isEffective || (routing.isEnabled && routing.isReady)
     return RedeStatusPill(state: active ? .online : .muted, label: active ? "an" : "aus")
   }
 
@@ -24,6 +24,10 @@ enum ModelsStatusPills {
   }
 
   // MARK: Local path
+
+  static func localAutomatik(enabled: Bool) -> RedeStatusPill {
+    RedeStatusPill(state: enabled ? .local : .muted, label: enabled ? "an" : "aus")
+  }
 
   static func whisper(_ appState: AppState) -> RedeStatusPill {
     let installed = !LocalTranscriptionService.installedModels().isEmpty

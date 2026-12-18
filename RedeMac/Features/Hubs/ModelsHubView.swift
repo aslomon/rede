@@ -78,6 +78,7 @@ struct ModelsHubView: View {
     switch card {
     case .processing: ProcessingPathCard(appState: appState)
     case .onlineExtras: OnlineExtrasSection(appState: appState)
+    case .localAutomatik: LocalPurposeRoutingSection(appState: appState)
     case .openAIKey:
       OpenAIKeySection(appState: appState, showsStatusPill: true)
         .settingsGroupBackground()

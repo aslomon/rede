@@ -10,17 +10,26 @@ final class KeyView: UIView {
   private var isOn = false
   private var isRecording = false
 
+  var cornerRadiusValue: CGFloat = KeyMetrics.cornerRadius {
+    didSet { layer.cornerRadius = cornerRadiusValue }
+  }
+
+  /// Press-in is a short, interruptible dip; release settles back. Reduce Motion keeps only the fill change.
   var isPressed = false {
     didSet {
       guard isPressed != oldValue else { return }
-      if isPressed {
-        refreshFill()
-      } else {
-        UIView.animate(
-          withDuration: 0.1, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]
-        ) {
-          self.refreshFill()
-        }
+      let reduced = KeyMotion.reduced
+      let scale: CGFloat = isPressed && !reduced ? 0.92 : 1
+      let duration = reduced ? 0 : (isPressed ? KeyMotion.pressIn : KeyMotion.release)
+      if isPressed { refreshFill() }
+      UIView.animate(
+        withDuration: duration, delay: 0,
+        usingSpringWithDamping: isPressed ? 1 : 0.72, initialSpringVelocity: 0,
+        options: [.allowUserInteraction, .beginFromCurrentState]
+      ) {
+        if !self.isPressed { self.refreshFill() }
+        self.transform = CGAffineTransform(scaleX: scale, y: scale)
+          .translatedBy(x: 0, y: self.isPressed && !reduced ? 1.5 : 0)
       }
     }
   }
@@ -81,7 +90,7 @@ final class KeyView: UIView {
   /// Fades glyphs while the space bar acts as a trackpad.
   func setDimmed(_ dimmed: Bool) {
     UIView.animate(
-      withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.15, delay: 0,
+      withDuration: KeyMotion.reduced ? 0 : 0.15, delay: 0,
       options: [.allowUserInteraction, .beginFromCurrentState]
     ) {
       self.label.alpha = dimmed ? 0.25 : 1
@@ -126,7 +135,7 @@ final class KeyView: UIView {
     isRecording = recording
     ring.isHidden = !recording
     ring.removeAllAnimations()
-    guard recording, !UIAccessibility.isReduceMotionEnabled else { return }
+    guard recording, !KeyMotion.reduced else { return }
     let pulse = CABasicAnimation(keyPath: "opacity")
     pulse.fromValue = 1
     pulse.toValue = 0.25

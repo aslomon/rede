@@ -12,10 +12,14 @@ public enum KeyAction: Equatable, Sendable {
   case nextKeyboard
   /// Return to the choice of typing or speaking.
   case microphone
-  case startSpeech, finishSpeech, cancelSpeech
+  case startSpeech, finishSpeech, cancelSpeech, lockSpeech
+  /// Horizontal drag of the held waveform key: -1 left (lock on release), 0 neutral, 1 right (cancel on release).
+  /// The second value is normalized horizontal travel within the two thresholds.
+  case speechDrag(Int, CGFloat)
 }
 
-/// The shared key field: fills the proposed width, height is fixed per width (156…196 pt, four rows).
+/// The shared key field: fills the proposed width, height is fixed per width (156…196 pt, four rows;
+/// one more row's worth when `numberRow` is on — see `height(forWidth:numberRow:)`).
 public struct KeyField: View {
   public let uppercase: Bool
   public let keyboardType: UIKeyboardType
@@ -24,6 +28,14 @@ public struct KeyField: View {
   public let split: Bool
   public let recording: Bool
   public let feedback: Bool
+  /// Larger glyphs and key faces.
+  public let largerLetters: Bool
+  /// A digit row on top of the alphabet. The owner adds the extra row of height.
+  public let numberRow: Bool
+  /// Ten columns at any width, umlauts and ß behind hold / swipe-up.
+  public let compactAlphabet: Bool
+  /// Key preview balloons while a key is down.
+  public let previews: Bool
   public let action: (KeyAction) -> Void
 
   public init(
@@ -34,6 +46,10 @@ public struct KeyField: View {
     split: Bool,
     recording: Bool,
     feedback: Bool = true,
+    largerLetters: Bool = false,
+    numberRow: Bool = false,
+    compactAlphabet: Bool = false,
+    previews: Bool = true,
     action: @escaping (KeyAction) -> Void
   ) {
     self.uppercase = uppercase
@@ -43,19 +59,31 @@ public struct KeyField: View {
     self.split = split
     self.recording = recording
     self.feedback = feedback
+    self.largerLetters = largerLetters
+    self.numberRow = numberRow
+    self.compactAlphabet = compactAlphabet
+    self.previews = previews
     self.action = action
   }
 
   /// Height the field takes at a given width, for owners that need to reserve it up front.
-  public static func height(forWidth width: CGFloat) -> CGFloat {
-    KeyMetrics.height(forWidth: width)
+  /// With `numberRow` it is the four-row height plus one row.
+  public static func height(forWidth width: CGFloat, numberRow: Bool = false) -> CGFloat {
+    KeyMetrics.height(forWidth: width, numberRow: numberRow)
+  }
+
+  /// Height of one row at a given width: the extra height an owner adds for the number row.
+  public static func rowHeight(forWidth width: CGFloat) -> CGFloat {
+    KeyMetrics.rowHeight(forWidth: width)
   }
 
   public var body: some View {
     KeyFieldRepresentable(
       config: KeyFieldConfig(
         uppercase: uppercase, keyboardType: keyboardType, returnKey: returnKey,
-        needsGlobe: needsGlobe, split: split, recording: recording),
+        needsGlobe: needsGlobe, split: split, recording: recording,
+        largerLetters: largerLetters, numberRow: numberRow, compactAlphabet: compactAlphabet,
+        previews: previews),
       feedback: feedback, action: action)
   }
 }
@@ -84,7 +112,9 @@ struct KeyFieldRepresentable: UIViewRepresentable {
     -> CGSize? {
     let proposed = proposal.width ?? uiView.bounds.width
     let width = proposed.isFinite && proposed > 0 ? proposed : 390
-    return CGSize(width: width, height: proposal.height ?? KeyMetrics.height(forWidth: width))
+    return CGSize(
+      width: width,
+      height: proposal.height ?? KeyMetrics.height(forWidth: width, numberRow: config.numberRow))
   }
 
   static func dismantleUIView(_ view: KeyboardSurfaceView, coordinator: ()) {
