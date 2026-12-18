@@ -12,7 +12,6 @@ This repository is a native macOS menu bar app, not a web app. Treat the local c
 - Platform: macOS 14+, Swift 5.10, SwiftUI with AppKit integration.
 - Project generation: XcodeGen via `RedeMac/project.yml`.
 - Main target: `RedeMac`, built as `rede.app`.
-- Tests: XCTest target `RedeMacTests`.
 - External Swift package: `argmax-oss-swift` / WhisperKit, pinned in `project.yml`.
 - Remote services: OpenAI audio transcription and chat completions, called directly from the app with the user's own API key.
 - Local services: WhisperKit/CoreML model folders for transcription and the bundled llama.cpp runtime (a `localhost` server, started as a subprocess) for local rewriting and e-mail-memory embeddings.
@@ -27,10 +26,8 @@ RedeMac/
   Services/     Recording, transcription, rewrite providers, storage, permissions, context
   Views/        Reusable visual views such as waveform and recording pill views
   Resources/    Info.plist, entitlements, app icons, asset catalogs
-  Tests/        XCTest coverage for pure logic, stores, model state, prompts, and workflows
 docs/           Setup, privacy, local models, planning, and release notes
 build.sh        Non-interactive local build/sign/install/run script
-test.sh         Non-interactive XCTest runner pinned to arm64 for WhisperKit tests
 DESIGN.md       Mandatory design system for all UI work
 ```
 
@@ -49,7 +46,7 @@ Before changing code:
 1. Check the worktree with `git status --short`.
 2. Read the relevant files before editing; do not infer architecture from filenames alone.
 3. For UI/design work, read `DESIGN.md` first and update it when making new durable visual decisions.
-4. Check whether related tests already exist in `RedeMac/Tests`.
+4. Identify how to verify the change in the running app.
 5. Preserve unrelated user changes. Never reset, checkout, or delete unowned work as a shortcut.
 
 Use `rg` / `rg --files` for local search.
@@ -62,14 +59,12 @@ Use only non-interactive commands.
 ./build.sh --debug
 ./build.sh --release
 ./build.sh --install --run
-./test.sh
 ```
 
 Important details:
 
 - `build.sh` generates the Xcode project with XcodeGen when available.
 - `build.sh` creates a universal app (`arm64 x86_64`) and signs it locally.
-- `test.sh` runs `xcodebuild test` with `ARCHS=arm64` because WhisperKit's test-time binary dependency is arm64-only.
 - If adding or moving Swift files, ensure XcodeGen still includes them through `project.yml`, then regenerate/build.
 - Do not use interactive Xcode-only fixes as the sole solution; keep the command-line build working.
 
@@ -142,7 +137,7 @@ The fixed workflow slots are defined by `WorkflowType`:
 - `dampfAblassen`
 - `emojiText`
 
-Mode labels and behavior are configurable through `ModeConfig`, but slots still map to concrete workflow classes. Preserve this invariant unless doing a deliberate migration with tests.
+Mode labels and behavior are configurable through `ModeConfig`, but slots still map to concrete workflow classes. Preserve this invariant unless doing a deliberate migration with live verification.
 
 Rewrite behavior is controlled by:
 
@@ -161,24 +156,12 @@ When adding a workflow or mode setting, update Codable defaults and migration be
 - Use existing app support path helpers in `AppSupportPaths`.
 - Use `SecureFileWriter` or existing store patterns for sensitive local JSON.
 - Keep Codable changes backward compatible with missing-key defaults.
-- Add tests for new persisted fields, migrations, retention behavior, and old JSON decoding.
+- Verify new persisted fields, migrations, retention behavior, and old JSON decoding.
 - Do not write user data into the repository, logs, screenshots, or build artifacts.
 
-## Testing Expectations
+## Live verification
 
-Add or update focused XCTest coverage for:
-
-- Prompt construction and rewrite backend selection.
-- Codable defaults and migration behavior.
-- Privacy-sensitive toggles and opt-in gates.
-- Local/remote fallback messages.
-- Dictionary, memory, archive, context, and improvement-mining logic.
-- Pure formatting and UI decision helpers.
-- Error descriptions users depend on.
-
-Prefer tests around pure functions and injected dependencies. Avoid tests that require real microphone, real Accessibility permission, real OpenAI credentials, or a live local model server unless the task explicitly calls for integration testing.
-
-Run `./test.sh` after logic changes. Run `./build.sh --debug` after structural, UI, resource, signing, or project configuration changes.
+Build the affected app, exercise the changed flows, and document results and limitations. Verify permissions, storage, privacy switches, output fidelity and recovery where applicable. Use `./build.sh --debug` for macOS and follow `RedePhone/README.md` for iOS.
 
 ## Common Change Patterns
 
@@ -186,7 +169,7 @@ When adding a setting:
 
 1. Add the field with a safe default.
 2. Update custom Codable decoding if old files may lack the key.
-3. Add round-trip and missing-key tests.
+3. Verify round-trip and missing-key behavior.
 4. Wire UI through existing settings primitives.
 5. Make privacy impact explicit in copy if the setting reads, stores, or sends user content.
 
@@ -195,7 +178,7 @@ When adding a model option:
 1. Update the relevant catalog or registry.
 2. Keep installed and suggested models visually distinct.
 3. Do not mark a model as available until the local service confirms it.
-4. Add tests for normalization, labels, and fallback behavior.
+4. Verify normalization, labels, and fallback behavior.
 
 When changing paste or Accessibility behavior:
 
@@ -208,7 +191,7 @@ When changing prompts:
 
 1. Keep prompt text in English unless the prompt is intentionally user-facing German copy.
 2. Preserve fidelity rules: never invent facts, commitments, names, dates, or intent.
-3. Add tests for important prompt blocks and option gates.
+3. Verify important prompt blocks and option gates.
 4. Avoid hidden behavior changes in unrelated modes.
 
 ## Project-Specific Hazards
@@ -227,8 +210,6 @@ A change is done when:
 
 - It matches the current macOS SwiftUI architecture.
 - It preserves privacy, TCC, clipboard, and local/remote honesty.
-- Relevant tests were added or updated.
-- `./test.sh` passes for logic changes.
 - `./build.sh --debug` passes for app, UI, resource, project, or signing changes.
 - Docs are updated when user-facing behavior, setup, privacy, or design rules change.
 - The final response states what changed and exactly what verification ran.

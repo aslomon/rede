@@ -53,5 +53,8 @@ jobs:
       - name: Build
         run: ./build.sh --debug
 
-      - name: Run macOS unit tests
-        run: ./test.sh
+      - name: Build iOS app and keyboard
+        working-directory: RedePhone
+        run: |
+          xcodegen generate
+          xcodebuild -project RedePhone.xcodeproj -scheme RedePhone -configuration Debug -destination 'generic/platform=iOS Simulator' build

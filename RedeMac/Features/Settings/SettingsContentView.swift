@@ -23,9 +23,9 @@ struct SettingsContentView: View {
         ]
       )
       .accessibilityLabel("einstellungen")
-      .padding(.horizontal, 12)
-      .padding(.top, 10)
-      .padding(.bottom, 6)
+      .padding(.horizontal, 14)
+      .padding(.top, 8)
+      .padding(.bottom, 8)
 
       ScrollViewReader { proxy in
         // One ScrollView per tab, identified by the tab: a switch never inherits another tab's
@@ -82,59 +82,44 @@ struct SettingsContentView: View {
 
   /// Empty-state nudge: while rede is unconfigured, point the user at the guided wizard.
   private var setupNudgeBanner: some View {
-    HStack(alignment: .top, spacing: 10) {
-      Image(systemName: "sparkles")
-        .font(.system(size: 12, weight: .semibold))
-        .foregroundStyle(.blue)
-        .frame(width: 18, height: 18)
-        .accessibilityHidden(true)
-
-      VStack(alignment: .leading, spacing: 3) {
-        Text("richte rede ein")
-          .font(.system(size: 11.5, weight: .semibold))
-          .foregroundStyle(.primary)
-        Text(
-          "die geführte einrichtung erledigt rechte, verarbeitung und modi in wenigen schritten."
-        )
-        .font(.system(size: 10.5))
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
-      }
-
-      Spacer(minLength: 0)
-
-      Button("öffnen") {
+    HStack {
+      Label("erstes diktat", systemImage: "waveform")
+        .font(.system(size: 13, weight: .medium))
+      Spacer()
+      Button("einrichten") {
         NotificationCenter.default.post(name: .openOnboardingWindow, object: nil)
       }
       .buttonStyle(PopoverActionButtonStyle(.primary))
-      .accessibilityLabel("einrichtung öffnen")
+      .accessibilityLabel("diktat einrichten")
     }
-    .padding(10)
-    .liquidGlassInfoBanner(accent: .blue, cornerRadius: 10)
   }
 }
 
 // MARK: - Section Label (quiet style)
 
-/// The app-wide section heading: optional concept icon + uppercase label. The icon comes from the
-/// rede icon language (one SF Symbol per concept, DESIGN.md) and stays quiet — same secondary
-/// colour and near-text size as the label itself.
+/// The app-wide section heading: optional concept icon + lowercase label in the rede voice (the
+/// same lowercase as every other line of copy, like the iPhone app — no shouting caps). The icon
+/// comes from the rede icon language (one SF Symbol per concept, DESIGN.md) and stays quiet — same
+/// secondary colour as the label, never louder than the text.
 struct SectionLabel: View {
   let text: String
   var icon: String? = nil
 
   var body: some View {
-    HStack(spacing: 5) {
+    HStack(spacing: 6) {
       if let icon {
         Image(systemName: icon)
-          .font(.system(size: 10, weight: .semibold))
+          .font(.system(size: 10.5, weight: .semibold))
           .foregroundStyle(.secondary)
+          .frame(width: 14)
           .accessibilityHidden(true)
       }
-      Text(text.uppercased())
-        .font(.system(size: 11, weight: .medium))
+      Text(text)
+        .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(.secondary)
     }
+    .accessibilityElement(children: .combine)
+    .accessibilityAddTraits(.isHeader)
   }
 }
 // MARK: - Flow Layout (for term tags)
@@ -163,24 +148,24 @@ struct FlowLayout: Layout {
   ) {
     let maxWidth = proposal.width ?? .infinity
     var positions: [CGPoint] = []
-    var x: CGFloat = 0
-    var y: CGFloat = 0
+    var columnOrigin: CGFloat = 0
+    var rowOrigin: CGFloat = 0
     var rowHeight: CGFloat = 0
     var maxX: CGFloat = 0
 
     for subview in subviews {
       let size = subview.sizeThatFits(.unspecified)
-      if x + size.width > maxWidth && x > 0 {
-        x = 0
-        y += rowHeight + spacing
+      if columnOrigin + size.width > maxWidth && columnOrigin > 0 {
+        columnOrigin = 0
+        rowOrigin += rowHeight + spacing
         rowHeight = 0
       }
-      positions.append(CGPoint(x: x, y: y))
+      positions.append(CGPoint(x: columnOrigin, y: rowOrigin))
       rowHeight = max(rowHeight, size.height)
-      x += size.width + spacing
-      maxX = max(maxX, x)
+      columnOrigin += size.width + spacing
+      maxX = max(maxX, columnOrigin)
     }
 
-    return (positions, CGSize(width: maxX, height: y + rowHeight))
+    return (positions, CGSize(width: maxX, height: rowOrigin + rowHeight))
   }
 }

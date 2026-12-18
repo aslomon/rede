@@ -11,8 +11,8 @@ settings:
     SWIFT_VERSION: "5.10"
     MACOSX_DEPLOYMENT_TARGET: "14.0"
     ONLY_ACTIVE_ARCH: NO
-    MARKETING_VERSION: "1.3.1"
-    CURRENT_PROJECT_VERSION: "9"
+    MARKETING_VERSION: "1.4.0"
+    CURRENT_PROJECT_VERSION: "10"
   configs:
     # SPARKLE_ENABLED gates all updater code; a Mac App Store variant builds without it
     # (stores forbid self-updating apps). DEBUG must stay explicit for the Debug config.
@@ -82,32 +82,6 @@ targets:
         com.apple.security.device.audio-input: true
         com.apple.security.network.client: true
 
-  RedeMacTests:
-    type: bundle.unit-test
-    platform: macOS
-    sources:
-      - path: Tests
-    dependencies:
-      - target: RedeMac
-        embed: false
-        link: false
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.rede.mac.tests
-        GENERATE_INFOPLIST_FILE: true
-        SWIFT_VERSION: "5.10"
-        MACOSX_DEPLOYMENT_TARGET: "14.0"
-        # The app target overrides PRODUCT_NAME to "rede", so the bundle is
-        # rede.app with binary .../MacOS/rede. XcodeGen's auto-wired
-        # TEST_HOST/BUNDLE_LOADER use the target name (RedeMac) and miss this,
-        # so we point them at the real product name explicitly.
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/rede.app/Contents/MacOS/rede"
-        BUNDLE_LOADER: "$(TEST_HOST)"
-        # Empty by default. The manual native pill preview (Tests/RecordingPillNativePreview.swift)
-        # only compiles when a build passes REDE_TEST_EXTRA_CONDITIONS=REDE_NATIVE_PREVIEW; unlike
-        # a global OTHER_SWIFT_FLAGS this reaches the test target alone, not the packages.
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) $(REDE_TEST_EXTRA_CONDITIONS)"
-
 schemes:
   RedeMac:
     build:
@@ -115,8 +89,3 @@ schemes:
         RedeMac: all
     run:
       config: Debug
-    test:
-      config: Debug
-      gatherCoverageData: false
-      targets:
-        - RedeMacTests

@@ -139,7 +139,9 @@ struct ModeCardView: View {
           RedeStatusPill(
             state: backendPillState, label: effectiveBackend == .local ? "lokal" : "online")
         } else {
-          RedeStatusPill(state: .online, label: "freitext")
+          Label("freitext", systemImage: "text.alignleft")
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(.secondary)
         }
         if isAdvancedNonDefault {
           // A custom prompt is a choice, not a problem: neutral, never the warning semantic.

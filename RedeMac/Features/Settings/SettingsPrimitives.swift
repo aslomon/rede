@@ -35,7 +35,7 @@ struct SettingsSection<Content: View, Trailing: View>: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
+    VStack(alignment: .leading, spacing: 11) {
       HStack(spacing: 8) {
         SectionLabel(text: label, icon: icon)
         // Status pill sits in the section header (DESIGN.md), right next to the label.
@@ -111,7 +111,7 @@ struct EmptyStateCard: View {
           .font(.system(size: 11, weight: .semibold))
           .accessibilityHidden(true)
         Text(title)
-          .font(.system(size: 11.5, weight: .semibold))
+          .font(.system(size: 12, weight: .semibold))
       }
       .foregroundStyle(accent)
 
@@ -129,11 +129,11 @@ struct EmptyStateCard: View {
         .buttonStyle(PopoverActionButtonStyle(.secondary))
       }
     }
-    .padding(10)
+    .padding(12)
     .frame(maxWidth: .infinity, alignment: .leading)
     // Flat tint surface (DESIGN.md Flächen-Hierarchie): this card nests inside SettingsSection,
     // so it must not introduce a glass layer.
-    .tintBanner(accent)
+    .tintBanner(accent, cornerRadius: 12)
   }
 }
 
@@ -150,9 +150,9 @@ struct ModelSelectRow: View {
 
   var body: some View {
     HStack(spacing: 10) {
-      Image(systemName: isActive ? "checkmark.circle.fill" : "circle")
+      Image(systemName: isActive ? "largecircle.fill.circle" : "circle")
         .font(.system(size: 13, weight: .semibold))
-        .foregroundStyle(isActive ? AnyShapeStyle(.green) : AnyShapeStyle(.tertiary))
+        .foregroundStyle(isActive ? AnyShapeStyle(RedeBrand.violet) : AnyShapeStyle(.tertiary))
         .accessibilityHidden(true)
 
       VStack(alignment: .leading, spacing: 1) {
@@ -175,9 +175,10 @@ struct ModelSelectRow: View {
           .accessibilityLabel("\(title) nutzen")
       }
     }
-    .padding(8)
+    .padding(.horizontal, 10)
+    .padding(.vertical, 8)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .tokenCard(cornerRadius: 8)
+    .tokenCard(cornerRadius: 10)
   }
 }
 
@@ -273,21 +274,30 @@ struct DestructiveClearButton: View {
 
 // MARK: - Section background
 
-extension View {
-  /// Wraps a settings section in a subtle background "div" (DESIGN.md card fill) so each group reads
-  /// as a clearly separated block — light enough to group without a heavy box. The single section
-  /// surface across ALL settings tabs (used directly by the System tab and via `SettingsSection`).
-  func settingsGroupBackground() -> some View {
-    self
+/// The single section surface across ALL settings tabs and hub windows: a 14 pt grouped sheet
+/// (`MenuBarTokens.sectionFill/sectionStroke`, near-white in light mode, a faint veil in dark mode),
+/// hairline only, no shadow. Flat on every macOS version — glass stays on floating chrome
+/// (DESIGN.md Flächen-Hierarchie).
+private struct SettingsGroupBackground: ViewModifier {
+  @Environment(\.colorScheme) private var colorScheme
+
+  func body(content: Content) -> some View {
+    let shape = RoundedRectangle(cornerRadius: MenuBarTokens.sectionCornerRadius, style: .continuous)
+    content
       .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(12)
-      .background(
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
-          .fill(Color.primary.opacity(0.03))
-      )
+      .padding(14)
+      .background(shape.fill(MenuBarTokens.sectionFill(colorScheme: colorScheme)))
       .overlay(
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
-          .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5)
+        shape.strokeBorder(MenuBarTokens.sectionStroke(colorScheme: colorScheme), lineWidth: 0.5)
       )
+  }
+}
+
+extension View {
+  /// Wraps a settings section in its card so each group reads as a clearly separated block. The
+  /// single section surface across ALL settings tabs (used directly by the app tab and via
+  /// `SettingsSection`).
+  func settingsGroupBackground() -> some View {
+    modifier(SettingsGroupBackground())
   }
 }

@@ -127,8 +127,8 @@ struct ArchiveEntryRow: View {
 
   private func labelledText(label: String, text: String) -> some View {
     VStack(alignment: .leading, spacing: 2) {
-      Text(label.uppercased())
-        .font(.system(size: 10, weight: .medium))
+      Text(label)
+        .font(.system(size: 10.5, weight: .semibold))
         .foregroundStyle(.tertiary)
       Text(text.isEmpty ? "—" : text)
         .font(.system(size: 11))

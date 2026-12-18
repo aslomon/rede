@@ -13,7 +13,7 @@ struct InstallLocationStepView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: OnboardingChrome.contentSpacing) {
-      OnboardingCard(accent: isInApplications ? nil : .orange) {
+      OnboardingCard {
         VStack(alignment: .leading, spacing: 10) {
           HStack(spacing: 8) {
             RedeStatusPill(
@@ -60,7 +60,7 @@ struct InstallLocationStepView: View {
       }
 
       if !RedeInstallLocationService.otherInstalledBundleURLs.isEmpty {
-        OnboardingCard(accent: .orange) {
+        OnboardingCard {
           VStack(alignment: .leading, spacing: 8) {
             RedeStatusPill(state: .warning, label: "mehrere kopien")
             Text("weitere rede-kopien können doppelte login-items auslösen.")

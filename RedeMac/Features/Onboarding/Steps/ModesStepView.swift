@@ -12,7 +12,7 @@ struct ModesStepView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: OnboardingChrome.contentSpacing) {
       promptCard(
-        accent: .purple,
+        accent: .secondary,
         modeSymbol: WorkflowType.textImprover.systemImageForOnboarding,
         title: "E-Mail",
         helpText: "was rede aus deinem diktat machen soll.",
@@ -23,7 +23,7 @@ struct ModesStepView: View {
       }
 
       promptCard(
-        accent: .orange,
+        accent: .secondary,
         modeSymbol: WorkflowType.dampfAblassen.systemImageForOnboarding,
         title: "Prompt",
         helpText: "für KI-coding-agenten wie Claude Code oder Codex.",
@@ -104,10 +104,10 @@ struct ModesStepView: View {
     OnboardingCard {
       VStack(alignment: .leading, spacing: 8) {
         HStack(spacing: 6) {
-          // Canonical SF Symbol for emoji/social mode, colour-tinted (change 13)
+          // Canonical SF Symbol for emoji/social mode, monochrome like every mode glyph.
           Image(systemName: WorkflowType.emojiText.systemImageForOnboarding)
             .font(.system(size: 10, weight: .semibold))
-            .foregroundStyle(.cyan)
+            .foregroundStyle(.secondary)
             .accessibilityHidden(true)
           SectionLabel(text: "Social")
           Spacer()

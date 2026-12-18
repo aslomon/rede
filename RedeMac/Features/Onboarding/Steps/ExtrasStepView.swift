@@ -93,7 +93,7 @@ struct ExtrasStepView: View {
   // MARK: - Archive & memory (privacy-sensitive opt-in)
 
   private var memoryCard: some View {
-    OnboardingCard(accent: appState.isUnifiedMemoryEnabled ? .green : nil) {
+    OnboardingCard {
       VStack(alignment: .leading, spacing: 6) {
         HStack(spacing: 8) {
           SectionLabel(text: "verlauf & memory", icon: "brain")

@@ -25,47 +25,22 @@ final class OnboardingViewModel {
 
     var id: Int { rawValue }
 
-    /// 1-based position for the "schritt n von N" indicator.
-    var displayIndex: Int { rawValue + 1 }
-
     var title: String {
       switch self {
-      case .welcome: return "start"
+      case .welcome:
+        return "start"
       case .installLocation: return "speicherort"
-      case .permissions: return "rechte"
+      case .permissions:
+        return "rechte"
       case .processing: return "verarbeitung"
-      case .models: return "modelle"
+      case .models:
+        return "modelle"
       case .modes: return "modi"
       case .hotkeys: return "hotkeys"
-      case .dictationTest: return "test"
+      case .dictationTest:
+        return "test"
       case .extras: return "extras"
       case .finish: return "fertig"
-      }
-    }
-
-    var systemImage: String {
-      switch self {
-      case .welcome: return "sparkles"
-      case .installLocation: return "arrow.down.app"
-      case .permissions: return "hand.raised.fill"
-      case .processing: return "cpu"
-      case .models: return "shippingbox"
-      case .modes: return "text.badge.checkmark"
-      case .hotkeys: return "keyboard"
-      case .dictationTest: return "mic.circle.fill"
-      case .extras: return "slider.horizontal.3"
-      case .finish: return "checkmark.circle.fill"
-      }
-    }
-
-    var accent: Color {
-      switch self {
-      case .welcome, .processing: return .blue
-      case .installLocation, .permissions: return .orange
-      case .models, .finish: return .green
-      case .modes: return .purple
-      case .hotkeys, .dictationTest: return RedeBrand.violet
-      case .extras: return .cyan
       }
     }
 
@@ -76,53 +51,58 @@ final class OnboardingViewModel {
       }
     }
 
-    /// Centered hero headline shown by the wizard chrome — the step views render only their
-    /// controls. rede voice: short, lowercase, may show character.
     var headline: String {
       switch self {
-      case .welcome: return "lass uns reden."
-      case .installLocation: return "der richtige ort."
-      case .permissions: return "zwei freigaben."
-      case .processing: return "wo soll's laufen?"
-      case .models: return "deine modelle."
-      case .modes: return "deine modi."
-      case .hotkeys: return "von überall."
-      case .dictationTest: return "einmal testen."
-      case .extras: return "noch ein feinschliff?"
-      case .finish: return "sitzt."
+      case .welcome:
+        return "dein erstes diktat"
+      case .installLocation: return "rede in den programme-ordner legen"
+      case .permissions:
+        return "mikrofon und direktes einfügen"
+      case .processing: return "wo soll rede dein diktat verarbeiten?"
+      case .models:
+        return "spracherkennung einrichten"
+      case .modes: return "schreibstil je modus"
+      case .hotkeys: return "aufnahme über die tastatur"
+      case .dictationTest:
+        return "probiere ein diktat aus"
+      case .extras: return "weitere einstellungen"
+      case .finish: return "deine einrichtung"
       }
     }
 
-    /// One-line supporting sentence under the headline (centered, secondary).
     var subheadline: String {
       switch self {
       case .welcome:
-        return "einmal einrichten — danach: sprechen, loslassen, text sitzt im feld."
-      case .installLocation:
-        return "eine kopie in /Applications hält start, updates und hotkeys stabil."
+        return "rede schreibt, wo dein cursor steht. richte zuerst die aufnahme und die spracherkennung ein."
+      case .installLocation: return "so finden automatische updates und der anmeldestart dieselbe app."
       case .permissions:
-        return "mikrofon nimmt auf, bedienungshilfen fügen direkt ein."
-      case .processing:
-        return "online-leistung oder alles lokal — du entscheidest."
+        return "das mikrofon nimmt deine stimme auf. ohne bedienungshilfen kannst du den text selbst einfügen."
+      case .processing: return "du kannst die auswahl später in der menüleiste ändern."
       case .models:
-        return "online nutzt OpenAI; lokal brauchst du eine spracherkennung und ein sprachmodell."
-      case .modes:
-        return "E-Mail, Prompt und Social sind vorbereitet — pass die anweisungen an."
-      case .hotkeys:
-        return "ein hotkey pro modus — halten oder umschalten."
+        return "zum diktieren reicht die spracherkennung. für neue formulierungen brauchst du ein sprachmodell."
+      case .modes: return "ändere die anweisungen oder behalte die vorlagen für E-Mail, Prompt und Social."
+      case .hotkeys: return "wähle, wie du die aufnahme startest und beendest."
       case .dictationTest:
-        return "teste sprache zu text im wizard — ohne automatisches einfügen."
-      case .extras:
-        return "alles optional, alles später änderbar."
-      case .finish:
-        return "dein setup im überblick — mit \u{201E}fertig\u{201C} legst du los."
+        return "dein text erscheint nur hier. rede fügt ihn nirgendwo ein und speichert ihn nicht im verlauf."
+      case .extras: return "du kannst diese optionen auch später in den einstellungen ändern."
+      case .finish: return "nach dem schließen findest du rede oben in der menüleiste."
       }
     }
   }
 
-  static let stepCount = OnboardingStep.allCases.count
-
   var step: OnboardingStep = .welcome
+  var customize = false
+  private let showInstall = RedeInstallLocationService.shouldOfferMoveToApplications
+
+  var steps: [OnboardingStep] {
+    var path: [OnboardingStep] = [.welcome]
+    if showInstall { path.append(.installLocation) }
+    path += [.permissions, .processing, .models, .dictationTest]
+    if customize { path += [.modes, .hotkeys, .extras] }
+    return path + [.finish]
+  }
+
+  var position: Int { (steps.firstIndex(of: step) ?? 0) + 1 }
 
   /// Editable drafts for the curated example prompts, seeded from the live mode config so a
   /// returning user sees their own prompt, and a fresh user sees the `ModeDefaults` example.
@@ -136,6 +116,7 @@ final class OnboardingViewModel {
     isOpenAIKeyConfigured: @escaping () -> Bool = { KeychainService.isConfigured }
   ) {
     self.isOpenAIKeyConfigured = isOpenAIKeyConfigured
+    customize = appState.appSettings.hasCompletedOnboarding
     emailPrompt = Self.seededPrompt(for: .textImprover, appState: appState)
     promptPrompt = Self.seededPrompt(for: .dampfAblassen, appState: appState)
     socialPrompt = Self.seededPrompt(for: .emojiText, appState: appState)
@@ -151,30 +132,27 @@ final class OnboardingViewModel {
   // MARK: - Navigation
 
   func back() {
-    guard let index = OnboardingStep.allCases.firstIndex(of: step), index > 0 else { return }
-    step = OnboardingStep.allCases[index - 1]
+    guard let index = steps.firstIndex(of: step), index > 0 else { return }
+    step = steps[index - 1]
   }
 
   func next() {
-    guard let index = OnboardingStep.allCases.firstIndex(of: step),
-      index < OnboardingStep.allCases.count - 1
+    guard let index = steps.firstIndex(of: step),
+      index < steps.count - 1
     else { return }
-    step = OnboardingStep.allCases[index + 1]
+    step = steps[index + 1]
   }
 
   var isFirstStep: Bool { step == .welcome }
   var isLastStep: Bool { step == .finish }
 
   /// Soft gating: only the steps that would otherwise leave the app unusable block the primary
-  /// button. Permissions are intentionally soft-warned (always advanceable). The welcome step asks
-  /// for the name (writing perspective) and blocks until it is non-empty.
+  /// button. Both the optional name and system permissions can be set later.
   func canAdvance(_ appState: AppState) -> Bool {
     switch step {
     case .installLocation, .permissions, .modes, .hotkeys, .dictationTest, .extras, .finish:
       return true
-    case .welcome:
-      return !appState.appSettings.userDisplayName.trimmingCharacters(in: .whitespacesAndNewlines)
-        .isEmpty
+    case .welcome: return true
     case .processing:
       return appState.appSettings.secureLocalModeEnabled || isOpenAIKeyConfigured()
     case .models:
@@ -190,8 +168,6 @@ final class OnboardingViewModel {
   func blockedReason(_ appState: AppState) -> String? {
     guard !canAdvance(appState) else { return nil }
     switch step {
-    case .welcome:
-      return "trag deinen namen ein, dann geht's weiter."
     case .processing:
       return "für „online · OpenAI“ fehlt der API-Key."
     case .models:
@@ -229,7 +205,7 @@ final class OnboardingViewModel {
 
   /// Wizard completion: persist drafts, flip the launch-gating flag, and mark onboarding seen.
   func finish(_ appState: AppState) {
-    persistPrompts(appState)
+    if customize { persistPrompts(appState) }
     appState.appSettings.hasCompletedOnboarding = true
     appState.markOnboardingSeen()
   }

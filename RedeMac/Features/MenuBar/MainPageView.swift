@@ -1,17 +1,13 @@
 import SwiftUI
 
-// MARK: - Main Page
-
 struct MainPageView: View {
   @Bindable var appState: AppState
-  @Environment(\.colorScheme) private var colorScheme
-
-  // MARK: Namespace for workflow row glass morphing (spec change #6)
   @Namespace private var rowNamespace
+  @State private var showSetup = false
 
   var body: some View {
     VStack(spacing: 0) {
-      headerBand
+      header
       WorkflowActivityStatus(
         appState: appState,
         lockNote: ProcessingPath.selectorIsLocked(during: appState.currentPhase)
@@ -19,18 +15,9 @@ struct MainPageView: View {
         inset: MenuBarTokens.pageGutter)
       ScrollView {
         VStack(spacing: 0) {
-          if !appState.isConfigured {
-            unconfiguredStatusLine
-              .padding(.vertical, 12)
-              .frame(maxWidth: .infinity)
-              .background(MenuBarTokens.headerBand(colorScheme: colorScheme))
-          }
-
-          notices
-
+          if !appState.isConfigured { setup }
           workflowList
-            .padding(.vertical, 2)
-
+          if appState.isConfigured { setup }
           RecentDictationsSection(appState: appState)
         }
       }
@@ -38,240 +25,136 @@ struct MainPageView: View {
     }
   }
 
-  @ViewBuilder
-  private var notices: some View {
-    if RedeInstallLocationService.shouldOfferMoveToApplications {
-      installHintBanner
-        .padding(.horizontal, 16)
-        .padding(.top, 12)
-        .padding(.bottom, 6)
-    }
-
-    if !appState.accessibilityPermissionGranted {
-      accessibilityHintBanner
-        .padding(.horizontal, 16)
-        .padding(.top, 12)
-        .padding(.bottom, 6)
-    }
-
-    let issues = appState.mainPageReadinessIssues
-    if !issues.isEmpty {
-      readinessHintBanner(issues: issues)
-        .padding(.horizontal, 16)
-        .padding(.top, 12)
-        .padding(.bottom, 6)
-    }
-  }
-
-  // MARK: Header
-
-  /// Brand on the left, the one global provider choice and the settings gear on the right. The
-  /// brand mark and the gear sit on the same column as the mode tiles and keycaps below, so header
-  /// and modes read as one surface; nothing between header and modes competes with them.
-  private var headerBand: some View {
-    HStack(spacing: 7) {
-      BrandMark()
-      Wordmark(size: 16)
-
+  private var header: some View {
+    HStack(spacing: 12) {
+      Wordmark(size: 23)
       Spacer(minLength: 8)
-
-      // Same binding and lock as the models hub; a locked workflow explains itself in the
-      // activity line below.
       ProcessingPathPicker(appState: appState, style: .compact)
-
-      Button {
-        appState.openSettings()
-      } label: {
-        ZStack(alignment: .topTrailing) {
-          // gearshape (not "gear") — one symbol per concept, matches the system tab icon.
-          Image(systemName: "gearshape")
-            .accessibilityHidden(true)
-
-          if !appState.accessibilityPermissionGranted {
-            Circle()
-              .fill(Color.orange)
-              .frame(width: 6, height: 6)
-              .offset(x: -4, y: 4)
-          } else if appState.updateService.availableUpdateVersion != nil {
-            // Quiet update cue on the gear (blue = download, per design tokens).
-            Circle()
-              .fill(Color.blue)
-              .frame(width: 6, height: 6)
-              .offset(x: -4, y: 4)
+      Button { appState.openSettings() } label: {
+        Image(systemName: "gearshape")
+          .font(.system(size: 16, weight: .medium))
+          .overlay(alignment: .topTrailing) {
+            if appState.updateService.availableUpdateVersion != nil {
+              Circle().fill(.blue).frame(width: 6, height: 6)
+            }
           }
-        }
       }
       .buttonStyle(PopoverIconButtonStyle(.quiet))
-      .help(gearHelp)
-      .accessibilityLabel(gearHelp)
+      .accessibilityLabel("einstellungen")
+      .help(appState.updateService.availableUpdateVersion == nil ? "einstellungen" : "update verfügbar")
     }
     .padding(.horizontal, MenuBarTokens.pageGutter)
-    .padding(.top, 12)
+    .padding(.top, 14)
     .padding(.bottom, 12)
-    .background(MenuBarTokens.headerBand(colorScheme: colorScheme))
   }
-
-  /// Names every cue the gear dot can carry — the dot itself shows only the most urgent one
-  /// (rights, orange, before an update, blue).
-  private var gearHelp: String {
-    var parts = ["einstellungen"]
-    if !appState.accessibilityPermissionGranted { parts.append("bedienungshilfen fehlen") }
-    if appState.updateService.availableUpdateVersion != nil { parts.append("update verfügbar") }
-    return parts.joined(separator: " — ")
-  }
-
-  // MARK: Status lines
-
-  // Spec change #5: Remove the three-line body Text paragraph; keep icon circle, headline, button
-  private var unconfiguredStatusLine: some View {
-    VStack(spacing: 10) {
-      ZStack {
-        Circle()
-          .fill(MenuBarTokens.tintFill(.orange, colorScheme: colorScheme))
-          .frame(width: 40, height: 40)
-        Image(systemName: "key.fill")
-          .font(.system(size: 16, weight: .medium))
-          .foregroundStyle(.orange)
-          .accessibilityHidden(true)
-      }
-
-      Text("einrichtung nötig")
-        .font(.system(size: 14, weight: .semibold))
-        .foregroundStyle(.primary)
-
-      Button {
-        NotificationCenter.default.post(name: .openOnboardingWindow, object: nil)
-      } label: {
-        Label("einrichten", systemImage: "sparkles")
-      }
-      .buttonStyle(PopoverActionButtonStyle(.primary))
-    }
-  }
-
-  // MARK: Banners
-
-  // Spec change #3: .liquidGlassInfoBanner(accent: .orange) replaces manual tintFill + strokeBorder
-  private var accessibilityHintBanner: some View {
-    HStack(alignment: .top, spacing: 10) {
-      Image(systemName: "hand.raised.fill")
-        .font(.system(size: 12, weight: .semibold))
-        .foregroundStyle(.orange)
-        .frame(width: 18, height: 18)
-        .accessibilityHidden(true)
-
-      VStack(alignment: .leading, spacing: 3) {
-        Text("einfügen braucht bedienungshilfen.")
-          .font(.system(size: 11.5, weight: .semibold))
-          .foregroundStyle(.primary)
-
-        Text("nach updates kann macOS die freigabe neu verlangen.")
-          .font(.system(size: 10.5))
-          .foregroundStyle(.secondary)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-
-      Spacer(minLength: 0)
-
-      Button("öffnen") {
-        appState.requestAccessibilityPermission()
-      }
-      .buttonStyle(PopoverActionButtonStyle(.warning))
-      .accessibilityLabel("bedienungshilfen öffnen")
-    }
-    .padding(10)
-    .liquidGlassInfoBanner(accent: .orange)
-  }
-
-  // Spec change #3: same treatment for installHintBanner
-  private var installHintBanner: some View {
-    HStack(alignment: .top, spacing: 10) {
-      Image(systemName: "externaldrive.badge.plus")
-        .font(.system(size: 12, weight: .semibold))
-        .foregroundStyle(.orange)
-        .frame(width: 18, height: 18)
-        .accessibilityHidden(true)
-
-      VStack(alignment: .leading, spacing: 3) {
-        Text("für sauberen anmeldestart nach /Applications verschieben.")
-          .font(.system(size: 11.5, weight: .semibold))
-          .foregroundStyle(.primary)
-
-        Text("sonst entstehen leichter doppelte login-items oder uneinheitliche updates.")
-          .font(.system(size: 10.5))
-          .foregroundStyle(.secondary)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-
-      Spacer(minLength: 0)
-
-      Button("prüfen") {
-        appState.openSettings(tab: 4)
-      }
-      .buttonStyle(PopoverActionButtonStyle(.warning))
-      .accessibilityLabel("installation prüfen")
-    }
-    .padding(10)
-    .liquidGlassInfoBanner(accent: .orange)
-  }
-
-  private func readinessHintBanner(issues: [MainPageReadinessIssue]) -> some View {
-    HStack(alignment: .top, spacing: 10) {
-      Image(systemName: "exclamationmark.triangle.fill")
-        .font(.system(size: 12, weight: .semibold))
-        .foregroundStyle(.orange)
-        .frame(width: 18, height: 18)
-        .accessibilityHidden(true)
-
-      VStack(alignment: .leading, spacing: 4) {
-        Text("modell oder zugang fehlt.")
-          .font(.system(size: 11.5, weight: .semibold))
-          .foregroundStyle(.primary)
-
-        ForEach(issues.prefix(2)) { issue in
-          Text(issue.message)
-            .font(.system(size: 10.5))
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-
-        if issues.count > 2 {
-          Text("+ \(issues.count - 2) weitere hinweise")
-            .font(.system(size: 10.5))
-            .foregroundStyle(.secondary)
-        }
-      }
-
-      Spacer(minLength: 0)
-
-      Button("modelle") {
-        appState.openSettings(tab: 1)
-      }
-      .buttonStyle(PopoverActionButtonStyle(.warning))
-    }
-    .padding(10)
-    .liquidGlassInfoBanner(accent: .orange)
-  }
-
-  // MARK: Workflow list (spec change #6)
-  //
-  // ForEach wrapped in GlassEffectContainerView for adjacent-row morphing on macOS 26.
-  // rowNamespace is passed down so .glassEffectID works across all rows.
 
   private var workflowList: some View {
     GlassEffectContainerView(spacing: 0, axis: .vertical) {
       ForEach(appState.mainMenuModeConfigs) { config in
-        let enabled = appState.isWorkflowAvailable(config)
+        let available = appState.isWorkflowAvailable(config)
         WorkflowRowView(
-          type: config.slot,
-          enabled: enabled,
-          customName: appState.displayName(for: config),
-          subtitle: appState.workflowSubtitle(for: config),
-          hotkeyLabel: appState.hotkeyLabel(for: config.id),
+          config: config, name: appState.displayName(for: config),
+          available: available, configured: appState.isConfigured,
+          hotkey: appState.hotkeyLabel(for: config.id),
+          detail: appState.workflowSubtitle(for: config),
           namespace: rowNamespace
         ) {
-          appState.startModeFromPopover(config.id)
+          if !config.isEnabled {
+            appState.openSettings(tab: 0)
+          } else if available {
+            appState.startModeFromPopover(config.id)
+          } else if !appState.isConfigured {
+            beginSetup()
+          } else {
+            NotificationCenter.default.post(name: .openLocalModelsWindow, object: nil)
+          }
         }
       }
     }
+    .padding(.bottom, 6)
+  }
+
+  @ViewBuilder private var setup: some View {
+    let issues = appState.mainPageReadinessIssues
+    let needsInstall = RedeInstallLocationService.shouldOfferMoveToApplications
+    let needsAccess = !appState.accessibilityPermissionGranted
+    let count = (needsAccess ? 1 : 0) + (needsInstall ? 1 : 0) + (issues.isEmpty ? 0 : 1)
+    if count > 0 || !appState.isConfigured {
+      VStack(spacing: 10) {
+        if appState.isConfigured { Divider() }
+        HStack(spacing: 8) {
+          if count > 0 {
+            Button {
+              withRedeAnimation(.easeOut(duration: 0.15)) { showSetup.toggle() }
+            } label: {
+              Label(setupTitle(count), systemImage: showSetup ? "chevron.down" : "chevron.right")
+                .font(.system(size: 12, weight: .medium))
+                .frame(minHeight: 28)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(showSetup ? "geöffnet" : "geschlossen")
+          }
+          Spacer()
+          if !appState.isConfigured {
+            Button("diktat einrichten", action: beginSetup)
+              .buttonStyle(PopoverActionButtonStyle(.primary))
+          } else if !issues.isEmpty {
+            Button("modelle öffnen") {
+              NotificationCenter.default.post(name: .openLocalModelsWindow, object: nil)
+            }
+            .buttonStyle(PopoverActionButtonStyle(.secondary))
+          }
+        }
+        if showSetup { setupDetails(issues, needsInstall: needsInstall, needsAccess: needsAccess) }
+        if !appState.isConfigured { Divider() }
+      }
+      .padding(.horizontal, MenuBarTokens.pageGutter)
+      .padding(.vertical, 6)
+    }
+  }
+
+  private func setupTitle(_ count: Int) -> String {
+    if !appState.mainPageReadinessIssues.isEmpty && appState.isConfigured {
+      return appState.appSettings.secureLocalModeEnabled ? "modell fehlt" : "OpenAI-Key fehlt"
+    }
+    if count == 1 {
+      if !appState.accessibilityPermissionGranted { return "direktes einfügen freigeben" }
+      if RedeInstallLocationService.shouldOfferMoveToApplications { return "installation prüfen" }
+    }
+    return "\(count) hinweise zur einrichtung"
+  }
+
+  @ViewBuilder
+  private func setupDetails(_ issues: [MainPageReadinessIssue], needsInstall: Bool, needsAccess: Bool) -> some View {
+    if !issues.isEmpty {
+      setupRow("waveform", issues.map(\.message).joined(separator: "\n"), "modelle") {
+        NotificationCenter.default.post(name: .openLocalModelsWindow, object: nil)
+      }
+    }
+    if needsAccess {
+      setupRow("hand.raised", "für direktes einfügen braucht rede zugriff auf die bedienungshilfen.", "öffnen") {
+        appState.requestAccessibilityPermission()
+      }
+    }
+    if needsInstall {
+      setupRow("folder", "für updates und den anmeldestart gehört rede in den programme-ordner.", "prüfen") {
+        appState.openSettings(tab: 4)
+      }
+    }
+  }
+
+  private func setupRow(_ icon: String, _ detail: String, _ label: String, action: @escaping () -> Void) -> some View {
+    HStack(spacing: 10) {
+      Image(systemName: icon).frame(width: 18).accessibilityHidden(true)
+      Text(detail).font(.system(size: 11.5)).fixedSize(horizontal: false, vertical: true)
+      Spacer(minLength: 0)
+      Button(label, action: action).buttonStyle(PopoverActionButtonStyle(.secondary))
+    }
+    .padding(.vertical, 3)
+  }
+
+  private func beginSetup() {
+    NotificationCenter.default.post(name: .openOnboardingWindow, object: nil)
   }
 }

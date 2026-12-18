@@ -9,7 +9,7 @@ This repository is intentionally a preview. Contributions should make it easier 
 - improve build instructions
 - fix confusing UI text
 - improve error messages
-- add tests around parsing or quality filters
+- verify parsing or quality filters in the app
 - document local model experiments
 - simplify setup
 
@@ -41,10 +41,10 @@ Keep changes small when possible. Avoid unrelated cleanup in the same PR.
 
 This preview currently does not include:
 
-- other platforms
+- platforms other than macOS and iOS
 - a hosted backend
 - packaged releases
 - bundled local model files
 - local text rewriting
 
-Those can be discussed in issues, but please keep PRs focused on the current macOS preview unless a maintainer agrees on a larger direction first.
+Those can be discussed in issues, but please keep PRs focused on the current apps unless a maintainer agrees on a larger direction first.

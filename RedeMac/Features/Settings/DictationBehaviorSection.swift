@@ -12,13 +12,7 @@ struct DictationBehaviorSection: View {
   private static let dictationLengthOptions = [3, 10, 30, 60]
 
   var body: some View {
-    SettingsSection(
-      "aufnahme & tastenkürzel",
-      icon: "mic",
-      trailing: {
-        RedeStatusPill(state: .muted, label: appState.appSettings.hotkeyMode.displayName)
-      }
-    ) {
+    SettingsSection("aufnahme", icon: "mic") {
       hotkeyModeBlock
       Divider().opacity(0.4)
       lengthBlock
@@ -31,15 +25,19 @@ struct DictationBehaviorSection: View {
 
   private var hotkeyModeBlock: some View {
     VStack(alignment: .leading, spacing: 6) {
-      Picker("", selection: $appState.appSettings.hotkeyMode) {
-        ForEach(HotkeyMode.allCases) { mode in
-          Text(mode.displayName).tag(mode)
+      HStack {
+        Text("tastenkürzel")
+        Spacer(minLength: 4)
+        Picker("tastenkürzel", selection: $appState.appSettings.hotkeyMode) {
+          ForEach(HotkeyMode.allCases) { mode in
+            Text(mode.displayName).tag(mode)
+          }
         }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.small)
+        .accessibilityLabel("tastenkürzel-modus")
       }
-      .pickerStyle(.segmented)
-      .controlSize(.small)
-      .labelsHidden()
-      .accessibilityLabel("tastenkürzel-modus")
 
       Text(appState.appSettings.hotkeyMode.description)
         .font(.system(size: 10.5))
@@ -47,11 +45,6 @@ struct DictationBehaviorSection: View {
         .fixedSize(horizontal: false, vertical: true)
 
       hotkeyWarnings
-
-      Text("die kombination stellst du pro modus unten ein.")
-        .font(.system(size: 10.5))
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
     }
   }
 
@@ -98,34 +91,33 @@ struct DictationBehaviorSection: View {
 
   private var lengthBlock: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text("maximale aufnahmelänge")
-        .font(.system(size: 11))
-        .foregroundStyle(.secondary)
-
-      Picker("", selection: $appState.appSettings.maxDictationMinutes) {
-        ForEach(Self.dictationLengthOptions, id: \.self) { minutes in
-          Text("\(minutes) Min").tag(minutes)
+      HStack {
+        Text("zeitlimit")
+        Spacer(minLength: 4)
+        Picker("zeitlimit", selection: $appState.appSettings.maxDictationMinutes) {
+          ForEach(Self.dictationLengthOptions, id: \.self) { minutes in
+            Text("\(minutes) Min").tag(minutes)
+          }
         }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.small)
+        .accessibilityLabel("maximale aufnahmelänge")
       }
-      .pickerStyle(.segmented)
-      .controlSize(.small)
-      .labelsHidden()
-      .accessibilityLabel("maximale aufnahmelänge")
 
       Toggle(isOn: $appState.appSettings.silenceTrimmingEnabled) {
-        Label("sprechpausen automatisch kürzen", systemImage: "scissors")
-          .labelStyle(QuietToggleLabelStyle())
+        Text("sprechpausen kürzen").frame(maxWidth: .infinity, alignment: .leading)
       }
       .toggleStyle(.switch)
       .controlSize(.small)
 
       // Privacy-relevant one-liner stays visible; the long rationale moves behind the disclosure.
-      Text("pausen-kürzung läuft komplett auf deinem Mac — es wird nichts zusätzlich verschickt.")
+      Text("rede kürzt pausen lokal auf deinem Mac.")
         .font(.system(size: 10.5))
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
 
-      InfoDisclosure("wie funktioniert das?") {
+      InfoDisclosure("zeitlimit und pausen") {
         VStack(alignment: .leading, spacing: 5) {
           Text(
             "die aufnahmelänge schützt nur vor vergessenen aufnahmen — du kannst problemlos "
@@ -145,20 +137,11 @@ struct DictationBehaviorSection: View {
 
   private var soundsBlock: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Toggle(
-        "töne bei start, fertig und fehler",
-        isOn: $appState.appSettings.soundFeedbackEnabled
-      )
+      Toggle(isOn: $appState.appSettings.soundFeedbackEnabled) {
+        Text("töne bei start, ende und fehler").frame(maxWidth: .infinity, alignment: .leading)
+      }
       .toggleStyle(.switch)
       .controlSize(.small)
-
-      Text(
-        "kurze systemtöne als rückmeldung — praktisch für diktate per hintergrund-hotkey, ohne "
-          + "hinzusehen."
-      )
-      .font(.system(size: 10.5))
-      .foregroundStyle(.secondary)
-      .fixedSize(horizontal: false, vertical: true)
 
       if appState.appSettings.soundFeedbackEnabled {
         HStack(spacing: 12) {

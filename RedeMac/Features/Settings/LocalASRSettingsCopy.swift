@@ -54,7 +54,7 @@ enum LocalASRSettingsCopy {
       + "anstößt — beide ohne inhalte."
   }
 
-  static let whisperTitle = "Whisper (bisher)"
+  static let whisperTitle = "Whisper"
   static let whisperMissing = "kein Whisper-Modell geladen"
   static let whisperInactiveCaption =
     "gerade nicht aktiv — oben ist eine andere engine gewählt. Whisper springt nur ein, wenn sie "

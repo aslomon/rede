@@ -1,5 +1,9 @@
 # rede — Design System
 
+> The December 2026 Mac and iPhone section at the end defines the current appearance and setup flow.
+> It takes precedence over earlier visual guidance. D2 still governs the five destinations and privacy controls.
+
+
 Visuelle Sprache der Menüleisten-App **rede**. Neue UI muss sich hier einfügen.
 
 > **Document status (2026-10-22).** The section „D2 renewal contract“ at the end of this file is the
@@ -905,3 +909,29 @@ footer `läuft` pill). A fast dictation menu needs the modes directly under the 
   from the paste target — an owner decision. E1: VoiceOver speech is unmeasured. E2: contrast and dark
   mode are judged visually in previews only, not by instrument. A6: no token budget where no per-artifact
   value exists.
+
+
+## December 2026 Mac and iPhone
+
+### Shared direction
+
+Keep the writing surface visually quiet. SF Rounded carries the brand and controls. Use the system type size for content, regular or medium weights for labels, semibold for actions and bold for the lowercase wordmark. Keep proper names and user text intact. Describe the next action in plain German. Avoid slogans, decorative stars, gradients and coloured mode cards.
+
+Use the system window and keyboard appearances. The brand accent is violet (#6E56F8) for the primary action, active destination, selection and editing symbols. Ink (#0E0B1A) and lime (#CCFF1A) identify live recording. The dark wordmark also uses a lime dot. Other colours convey actual status. A selected engine uses a radio indicator. A green success mark means the engine is ready.
+
+Use native Liquid Glass for floating controls and navigation. Place reading and writing content directly on the system background. Avoid layered glass, decorative shadows and competing primary actions. Use the system press state and short, interruptible 100–190 ms transitions. Respect Reduce Motion. Every icon-only action needs a spoken label.
+
+### Mac
+
+- The menu opens as a native NSPopover. AppKit draws its arrow, corners and shadow. Standalone windows use the native title bar and traffic lights. Verify the popover from the menu bar, including its first click and corners.
+- Use a 410 pt popover with a 16–18 pt horizontal gutter. The header has one wordmark, the processing picker and settings. The mode rows pair one monochrome glyph with the real name and shortcut. Use 45 pt minimum row height and a quiet hover. A missing setup leads to an action. Group further issues in one expandable list.
+- The setup window separates step count, progress, current task and navigation. Offer a short path to a first dictation. Skip the installation step when unnecessary. Name, mode customization and extras are optional. Place download controls at the choice they affect.
+- Keep the five settings tabs and keyboard shortcuts. Use lowercase 12 pt semibold section labels. Group settings with a subtle outline and 14 pt corners. Cards use 12 pt corners, inner rows 10 pt and floating recording cards 16 pt. Use capsule actions and quiet secondary controls. The recording pill uses a lime dot and waveform only during recording.
+- Use the shared glass wrappers in LiquidGlass and LiquidGlassControls. Older systems use native material or the neutral fallback. The secondary action stays secondary on older systems.
+
+### iPhone and iPhone Duo
+
+- Start with two large targets for typing and speech. Leave space under the thumb for the editing actions. Keep the system keyboard light in light appearance. In dark appearance use a neutral dark key field. Use the same input surface in the editor and extension.
+- The two revision buttons use text.badge.checkmark and pencil.line. Show the labels when there is space. When completions occupy the rail, keep both symbols in separate buttons. The preview has a mode switch, original comparison, explicit replacement and close.
+- The default key field is 168 pt in portrait with a 38 pt rail. It shrinks to 156 pt in short windows. Use the measured width for the 380 pt umlaut threshold and the 560 pt two-thumb threshold. Keep the folding region free, preserve the draft on resize and use both lower edges even where the top status area is asymmetric.
+- Use 44 pt targets for the surrounding controls. Letter hit areas meet their neighbours. Holding the speech side starts a dictation. Releasing commits, a leftward drag cancels and a rightward drag locks hands-free. The globe, compact waveform, return and delete keys stay recognisable at small widths.

@@ -1,10 +1,12 @@
 import SwiftUI
 
-// MARK: - rede tab bar (icon + label pills)
+// MARK: - rede tab bar (icon + label pills in a glass control group)
 //
-// THE navigation control between destinations (settings tabs, archive facets). Horizontal pills:
-// concept icon next to a lowercase label, the active tab as a solid brand-violet capsule with white
-// text. Value choices stay native segmented pickers (text-only) — see DESIGN.md
+// THE navigation control between destinations (settings tabs, memory hub facets). One glass
+// capsule groups the items (`liquidGlassControlGroup`); the active item is a solid violet capsule
+// with white text that slides between items (matched geometry, Reduce-Motion aware via
+// `withRedeAnimation`). The items themselves stay flat, so glass never stacks on glass. Value
+// choices stay native segmented pickers (text-only) — see DESIGN.md
 // "segmented = wertauswahl, RedeTabBar = navigation".
 //
 // Known trade-off vs. the native segmented control: no arrow-key cycling; the items are regular
@@ -27,6 +29,7 @@ struct RedeTabBar<Tag: Hashable>: View {
 
   @Environment(\.colorScheme) private var colorScheme
   @State private var hoveredTag: Tag?
+  @Namespace private var activePill
 
   var body: some View {
     HStack(spacing: 2) {
@@ -34,13 +37,15 @@ struct RedeTabBar<Tag: Hashable>: View {
         tabButton(item, shortcutIndex: index)
       }
     }
+    .padding(3)
+    .liquidGlassControlGroup()
     .accessibilityElement(children: .contain)
   }
 
   private func tabButton(_ item: RedeTabItem<Tag>, shortcutIndex: Int) -> some View {
     let isActive = item.tag == selection
     return Button {
-      withRedeAnimation(.easeInOut(duration: 0.15)) { selection = item.tag }
+      withRedeAnimation(.easeInOut(duration: 0.18)) { selection = item.tag }
     } label: {
       HStack(spacing: 4) {
         Image(systemName: item.icon)
@@ -49,14 +54,16 @@ struct RedeTabBar<Tag: Hashable>: View {
         Text(item.label)
           .font(.system(size: 10.5, weight: isActive ? .semibold : .medium))
           .lineLimit(1)
-          .minimumScaleFactor(0.9)
       }
+      // Labels never truncate: each item keeps its natural width and the bar spreads only the
+      // remaining room, so a long label ("gedächtnis") never collapses to "gedäch…".
+      .fixedSize()
       .foregroundStyle(isActive ? AnyShapeStyle(.white) : AnyShapeStyle(inactiveForeground))
-      .padding(.horizontal, 4)
+      .padding(.horizontal, 6)
       .padding(.vertical, 5)
       .frame(maxWidth: .infinity, minHeight: 28)
       .background(pillBackground(isActive: isActive, isHovered: hoveredTag == item.tag))
-      .overlay(alignment: .topTrailing) { badgeView(item.badge) }
+      .overlay(alignment: .topTrailing) { badgeView(item.badge, isActive: isActive) }
       .contentShape(Capsule(style: .continuous))
     }
     .buttonStyle(.plain)
@@ -73,29 +80,28 @@ struct RedeTabBar<Tag: Hashable>: View {
     if isActive {
       Capsule(style: .continuous)
         .fill(RedeBrand.violet)
-        .overlay(
-          Capsule(style: .continuous)
-            .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.22 : 0.18), lineWidth: 0.5)
-        )
+        .matchedGeometryEffect(id: "active", in: activePill)
     } else if isHovered {
       Capsule(style: .continuous)
-        .fill(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.06))
+        .fill(MenuBarTokens.hoverFill(colorScheme: colorScheme))
     }
   }
 
   private var inactiveForeground: Color {
-    colorScheme == .dark ? Color.white.opacity(0.78) : Color.black.opacity(0.68)
+    colorScheme == .dark ? Color.white.opacity(0.78) : Color.black.opacity(0.66)
   }
 
   @ViewBuilder
-  private func badgeView(_ count: Int?) -> some View {
+  private func badgeView(_ count: Int?, isActive: Bool) -> some View {
     if let count, count > 0 {
       Text("\(count)")
         .font(.system(size: 10, weight: .bold))
-        .foregroundStyle(.white)
-        .padding(.horizontal, 3.5)
+        .foregroundStyle(isActive ? RedeBrand.violet : .white)
+        .padding(.horizontal, 4)
         .padding(.vertical, 1)
-        .background(Capsule(style: .continuous).fill(RedeBrand.violet))
+        .background(
+          Capsule(style: .continuous).fill(isActive ? Color.white : RedeBrand.violet)
+        )
         .offset(x: 2, y: -4)
         .accessibilityHidden(true)
     }

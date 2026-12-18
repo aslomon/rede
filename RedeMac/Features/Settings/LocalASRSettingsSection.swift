@@ -12,6 +12,7 @@ import SwiftUI
 /// offline-only `verifyInstalled`.
 struct LocalASRSettingsSection: View {
   @Bindable var appState: AppState
+  var whisperSetup: WhisperSetup?
 
   /// The pure settings model for the current app state. Shared with the popover quick view and the
   /// setup wizard so every surface reads the same engine state.
@@ -29,7 +30,7 @@ struct LocalASRSettingsSection: View {
     let manager = appState.localASRManager
     let model = Self.makeModel(appState)
     LocalASRSettingsContent(
-      model: model,
+      model: model, whisperSetup: whisperSetup,
       // A running preparation clears the manager's error itself; hide a stale one meanwhile.
       lastError: model.isPreparingAny ? nil : manager.lastError,
       lastFallback: manager.lastFallback,

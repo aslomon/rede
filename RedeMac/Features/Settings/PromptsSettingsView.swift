@@ -13,23 +13,13 @@ struct PromptsSettingsView: View {
 
       HStack(spacing: 8) {
         SectionLabel(text: "modi", icon: "rectangle.stack")
-        RedeStatusPill(
-          state: appState.hasActiveRewriteEngine ? .ready : .warning,
-          label: appState.hasActiveRewriteEngine ? "bereit" : "modell fehlt"
-        )
         Spacer()
+        if !appState.hasActiveRewriteEngine {
+          Button("sprachmodell einrichten") { selectTab(1) }
+            .buttonStyle(PopoverActionButtonStyle(.quiet))
+            .help(missingRewriteEngineCaption)
+        }
         addModeMenu
-      }
-
-      if !appState.hasActiveRewriteEngine {
-        EmptyStateCard(
-          icon: "wand.and.stars",
-          title: "noch kein umschreib-modell verbunden",
-          caption: missingRewriteEngineCaption,
-          accent: .purple,
-          buttonLabel: "zu modelle",
-          action: { selectTab(1) }
-        )
       }
 
       ForEach(visibleModes) { config in

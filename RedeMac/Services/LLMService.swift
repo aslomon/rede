@@ -1,31 +1,5 @@
 import Foundation
 
-enum LLMError: LocalizedError {
-  case notConfigured
-  case networkError(String)
-  case apiError(String)
-  case noContent
-  case modelUnavailable(String)
-  case localModelUnavailable(String)
-
-  var errorDescription: String? {
-    switch self {
-    case .notConfigured:
-      return "OpenAI API Key fehlt. Bitte in den Einstellungen hinterlegen."
-    case .networkError(let msg):
-      return "Verbindungsproblem: \(msg)"
-    case .apiError(let msg):
-      return "Fehler von OpenAI: \(msg)"
-    case .noContent:
-      return "Keine Antwort erhalten. Bitte nochmal versuchen."
-    case .modelUnavailable(let model):
-      return "Modell \(model) ist auf deinem OpenAI-Account nicht verfügbar."
-    case .localModelUnavailable(let reason):
-      return reason
-    }
-  }
-}
-
 /// Builds the system prompts for the rewrite step. Transport lives in the
 /// `RewriteProvider` implementations; this stays the durable, provider-agnostic asset.
 enum LLMService {

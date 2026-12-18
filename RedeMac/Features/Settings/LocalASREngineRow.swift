@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One selectable local ASR engine (Apple Speech, Moonshine) in the Modelle tab. Same row language
-/// as every model row (DESIGN.md): the leading check is the ONE selection marker, name + status
+/// as every model row (DESIGN.md): the leading radio indicator is the ONE selection marker, name + status
 /// pill + facts on the left, "nutzen" and the trash on the right. Preparation controls and the
 /// progress sit in a detail block under the text so a narrow popover never squeezes the buttons.
 struct LocalASREngineRow: View {
@@ -20,9 +20,9 @@ struct LocalASREngineRow: View {
     let selected = model.isSelected(descriptor)
     VStack(alignment: .leading, spacing: 6) {
       HStack(alignment: .top, spacing: Self.markerGap) {
-        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+        Image(systemName: selected ? "largecircle.fill.circle" : "circle")
           .font(.system(size: 13, weight: .semibold))
-          .foregroundStyle(selected ? AnyShapeStyle(.green) : AnyShapeStyle(.tertiary))
+          .foregroundStyle(selected ? AnyShapeStyle(RedeBrand.violet) : AnyShapeStyle(.tertiary))
           // Fixed slot so the detail block below can align under the title exactly.
           .frame(width: Self.markerWidth)
           .accessibilityHidden(true)
@@ -116,7 +116,7 @@ struct LocalASREngineRow: View {
       } label: {
         Label("laden", systemImage: "arrow.down.circle.fill")
       }
-      .buttonStyle(PopoverActionButtonStyle(.primary))
+      .buttonStyle(PopoverActionButtonStyle(model.isSelected(descriptor) ? .primary : .secondary))
       .accessibilityLabel("\(title) laden")
     case .prepare:
       Button {
@@ -124,7 +124,7 @@ struct LocalASREngineRow: View {
       } label: {
         Label("vorbereiten", systemImage: "arrow.down.circle.fill")
       }
-      .buttonStyle(PopoverActionButtonStyle(.primary))
+      .buttonStyle(PopoverActionButtonStyle(model.isSelected(descriptor) ? .primary : .secondary))
       .accessibilityLabel("\(title) vorbereiten")
     case .verify:
       Button {

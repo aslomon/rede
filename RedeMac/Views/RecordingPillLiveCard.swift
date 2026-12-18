@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The recording pill while live transcription is on: the usual dot + waveform header with a
+/// The recording pill while live transcription is on, on ink like the capsule: the lime live dot +
+/// waveform header with a
 /// fixed-size text window underneath. The window never resizes with the text (so the floating
 /// panel never jumps); it shows the tail of the transcript at a word boundary, with text that may
 /// still change drawn quieter than text that is settled. Display only — nothing here is typed.
@@ -17,8 +18,8 @@ struct RecordingPillLiveCard: View {
       header
       textWindow
     }
-    .padding(.horizontal, 12)
-    .padding(.vertical, 9)
+    .padding(.horizontal, 14)
+    .padding(.vertical, 10)
     .frame(width: LiquidGlass.pillExpandedWidth, alignment: .leading)
     .fontDesign(.rounded)
     .accessibilityElement(children: .ignore)
@@ -28,42 +29,31 @@ struct RecordingPillLiveCard: View {
 
   // MARK: - Header
 
+  /// Lime dot + lime waveform (live audio, on ink) · quiet „live“; ✓/✕ on hover.
   private var header: some View {
     HStack(spacing: 8) {
       Circle()
-        .fill(RedeBrand.violet)
-        .frame(width: 6, height: 6)
-      PillWaveformView(audioLevel: audioLevel, accentColor: accentColor, isProcessing: false)
+        .fill(RedeBrand.lime)
+        .frame(width: 7, height: 7)
+      PillWaveformView(audioLevel: audioLevel, accentColor: RedeBrand.lime, isProcessing: false)
       Text("live")
         .font(.system(size: 10.5, weight: .semibold))
-        .foregroundStyle(.secondary)
+        .foregroundStyle(RedeBrand.onInkSecondary)
       Spacer(minLength: 0)
       if isHovering {
         HStack(spacing: 6) {
-          headerButton("checkmark", tint: accentColor, label: "Aufnahme beenden", action: onStop)
-          headerButton(
-            "xmark", tint: Color.primary.opacity(0.55), label: "Aufnahme abbrechen",
-            action: onCancel)
+          Button(action: onStop) { Image(systemName: "checkmark") }
+            .buttonStyle(PillAffordanceButtonStyle(emphasis: .confirm))
+            .accessibilityLabel("Aufnahme beenden")
+          Button(action: onCancel) { Image(systemName: "xmark") }
+            .buttonStyle(PillAffordanceButtonStyle(emphasis: .cancel))
+            .accessibilityLabel("Aufnahme abbrechen")
         }
         .redeTransition(.opacity)
       }
     }
-    .frame(height: 22)
+    .frame(height: 24)
     .redeAnimation(.easeInOut(duration: 0.16), value: isHovering)
-  }
-
-  private func headerButton(
-    _ systemName: String, tint: Color, label: String, action: @escaping () -> Void
-  ) -> some View {
-    Button(action: action) {
-      Image(systemName: systemName)
-        .font(.system(size: 10, weight: .semibold))
-        .foregroundStyle(tint)
-        .frame(width: 22, height: 22)
-        .contentShape(Circle())
-    }
-    .buttonStyle(.plain)
-    .accessibilityLabel(label)
   }
 
   // MARK: - Text window
@@ -93,12 +83,12 @@ struct RecordingPillLiveCard: View {
 
   private func styledTail(_ tail: LiveTranscriptModel.Tail) -> AttributedString {
     var result = AttributedString(tail.isTruncated ? "… " : "")
-    result.foregroundColor = .secondary
+    result.foregroundColor = RedeBrand.onInkTertiary
     var settled = AttributedString(tail.stable)
-    settled.foregroundColor = .primary
+    settled.foregroundColor = RedeBrand.onInkPrimary
     var pending = AttributedString(
       (tail.stable.isEmpty || tail.provisional.isEmpty ? "" : " ") + tail.provisional)
-    pending.foregroundColor = .secondary
+    pending.foregroundColor = RedeBrand.onInkSecondary
     result.append(settled)
     result.append(pending)
     return result
@@ -111,7 +101,7 @@ struct RecordingPillLiveCard: View {
       Text(note.copy)
         .font(.system(size: 11))
     }
-    .foregroundStyle(.secondary)
+    .foregroundStyle(RedeBrand.onInkSecondary)
   }
 }
 

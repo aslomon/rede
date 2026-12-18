@@ -14,11 +14,19 @@ struct PermissionsStepView: View {
         AccessibilityPermissionSection(appState: appState)
       }
     }
-    .onAppear { micStatus = MicrophonePermissionService.currentStatus }
+    .onAppear(perform: refresh)
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+      refresh()
+    }
+  }
+
+  private func refresh() {
+    micStatus = MicrophonePermissionService.currentStatus
+    appState.refreshAccessibilityPermission()
   }
 
   private var microphoneCard: some View {
-    OnboardingCard(accent: micStatus.isGranted ? nil : .orange) {
+    OnboardingCard {
       VStack(alignment: .leading, spacing: 8) {
         SectionLabel(text: "mikrofon", icon: "mic.fill")
 
@@ -80,7 +88,7 @@ struct PermissionsStepView: View {
 
   private var micStatusTitle: String {
     switch micStatus {
-    case .granted: return "läuft — mikrofon ist erlaubt"
+    case .granted: return "mikrofon freigegeben"
     case .denied: return "blockiert"
     case .notDetermined: return "noch nicht erteilt"
     }

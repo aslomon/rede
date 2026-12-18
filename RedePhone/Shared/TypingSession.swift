@@ -1,0 +1,156 @@
+import UIKit
+import Observation
+
+@MainActor
+protocol TypingTarget: AnyObject {
+    var beforeCursor: String? { get }
+    var afterCursor: String? { get }
+    var hasSelection: Bool { get }
+    func type(_ text: String)
+    func erase()
+    func move(_ offset: Int)
+    func nextKeyboard()
+    func revisionSource() -> RevisionSource?
+}
+
+@MainActor @Observable
+final class TypingSession {
+    weak var target: TypingTarget?
+    let revision = TextRevision()
+    var options = KeyboardOptions()
+    var keyboardType = UIKeyboardType.default
+    var returnKey = UIReturnKeyType.default
+    var capitalization = UITextAutocapitalizationType.sentences
+    var needsGlobe = false
+    var allowsSuggestions = true
+    var uppercase = false
+    var suggestions: [String] = []
+    var choosingInput = true
+    var keyboardMode: WritingMode?
+    var chooseOriginal: (() -> Void)?
+    var startVoice: () -> Void = {}
+    var endVoice: () -> Void = {}
+    var cancelVoice: () -> Void = {}
+    var onMic: () -> Void = {}
+    var onEdit: () -> Void = {}
+    var voiceActive = false
+    private var fragment = ""
+    private let checker = UITextChecker()
+    private var previousSpace: Date?
+    private var completionTask: Task<Void, Never>?
+
+    func refresh() {
+        let context = target?.beforeCursor
+        let prefix = String((context ?? "").suffix(80))
+        uppercase = options.capitals && shouldCapitalize(prefix)
+        completionTask?.cancel()
+        suggestions = []
+        guard allowsSuggestions, options.suggestions, target?.hasSelection == false,
+              keyboardType == .default || keyboardType == .twitter,
+              target?.afterCursor?.first?.isLetter != true else { return }
+        fragment = String(prefix.reversed().prefix { $0.isLetter }.reversed())
+        guard (2...40).contains(fragment.count) else { return }
+        completionTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(65))
+            guard !Task.isCancelled, let self else { return }
+            suggestions = candidates()
+        }
+    }
+
+    private func shouldCapitalize(_ prefix: String) -> Bool {
+        switch capitalization {
+        case .none: return false
+        case .allCharacters: return true
+        case .words: return prefix.last?.isWhitespace ?? true
+        default:
+            if [.URL, .emailAddress, .asciiCapable].contains(keyboardType) { return false }
+            if prefix.isEmpty || prefix.last == "\n" { return true }
+            guard prefix.last?.isWhitespace == true else { return false }
+            let trimmed = prefix.trimmingCharacters(in: .whitespaces)
+            return trimmed.last.map { ".!?…\n".contains($0) } ?? true
+        }
+    }
+
+    private func candidates() -> [String] {
+        let language = options.language.replacingOccurrences(of: "-", with: "_")
+        let range = NSRange(fragment.startIndex..., in: fragment)
+        let personal = options.terms.filter { $0.lowercased().hasPrefix(fragment.lowercased()) }
+        let guesses = checker.guesses(forWordRange: range, in: fragment, language: language) ?? []
+        let endings = checker.completions(forPartialWordRange: range, in: fragment, language: language) ?? []
+        var picks: [String] = []
+        for word in personal + Array(guesses.prefix(1)) + endings + guesses where word != fragment {
+            if !picks.contains(word) && word.count < 30 { picks.append(word) }
+            if picks.count == 3 { break }
+        }
+        return picks
+    }
+
+    func choose(_ candidate: String) {
+        guard let target, !target.hasSelection, suggestions.contains(candidate),
+              target.beforeCursor?.hasSuffix(fragment) == true, target.afterCursor?.first?.isLetter != true else {
+            refresh()
+            return
+        }
+        let original = fragment
+        if !candidate.hasPrefix(original) {
+            for _ in original { target.erase() }
+        }
+        let insertion = candidate.hasPrefix(original) ? String(candidate.dropFirst(original.count)) : candidate
+        target.type(insertion + (target.afterCursor?.first?.isWhitespace == true ? "" : " "))
+        previousSpace = nil
+        onEdit()
+        refresh()
+    }
+
+    func handle(_ action: KeyAction) {
+        guard let target else { return }
+        let last = previousSpace
+        previousSpace = nil
+        switch action {
+        case .microphone: tapMicrophone(); return
+        case .startSpeech: startVoice(); return
+        case .finishSpeech: endVoice(); return
+        case .cancelSpeech: cancelVoice(); return
+        case .nextKeyboard: switchKeyboard(target); return
+        case .insert(let string): insert(string, last: last, into: target)
+        case .delete: target.erase()
+        case .deleteWord: eraseWord(in: target)
+        case .move(let count): target.move(count)
+        }
+        onEdit()
+        refresh()
+    }
+
+    private func tapMicrophone() {
+        if voiceActive { endVoice() } else { choosingInput = true }
+    }
+
+    private func switchKeyboard(_ target: TypingTarget) {
+        if voiceActive { endVoice() }
+        target.nextKeyboard()
+    }
+
+    private func insert(_ string: String, last: Date?, into target: TypingTarget) {
+        if string == " ", options.doubleSpace, keyboardType == .default,
+           let last, -last.timeIntervalSinceNow < 0.6, !target.hasSelection,
+           let prefix = target.beforeCursor, prefix.last == " ",
+           let letter = prefix.dropLast().last, letter.isLetter || letter.isNumber {
+            target.erase()
+            target.type(". ")
+        } else {
+            target.type(string)
+            if string == " " { previousSpace = Date() }
+        }
+    }
+
+    private func eraseWord(in target: TypingTarget) {
+        guard !target.hasSelection, let text = target.beforeCursor else {
+            target.erase()
+            return
+        }
+        let suffix = text.suffix(48).reversed()
+        let spaces = suffix.prefix { $0 == " " }.count
+        let letters = suffix.dropFirst(spaces).prefix { $0.isLetter || $0.isNumber }.count
+        for _ in 0..<max(1, spaces + letters) { target.erase() }
+    }
+}

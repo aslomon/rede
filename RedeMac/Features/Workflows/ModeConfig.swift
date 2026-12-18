@@ -30,10 +30,10 @@ enum ModeTemplate: String, CaseIterable, Identifiable, Sendable {
 
   var icon: String {
     switch self {
-    case .freeText: return "mic.fill"
-    case .email: return "envelope.fill"
-    case .prompt: return "terminal.fill"
-    case .social: return "bubble.left.and.bubble.right.fill"
+    case .freeText: return "mic"
+    case .email: return "envelope"
+    case .prompt: return "text.bubble"
+    case .social: return "at"
     }
   }
 

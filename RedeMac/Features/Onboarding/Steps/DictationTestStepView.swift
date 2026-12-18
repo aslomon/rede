@@ -13,7 +13,7 @@ struct DictationTestStepView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: OnboardingChrome.contentSpacing) {
-      OnboardingCard(accent: RedeBrand.violet) {
+      OnboardingCard {
         VStack(alignment: .leading, spacing: 10) {
           SectionLabel(text: "test-diktat", icon: "mic.fill")
 

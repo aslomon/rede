@@ -1,74 +1,52 @@
 import SwiftUI
 
-/// Welcome step: three value bullets plus the one personal question — your name. The headline
-/// ("lass uns reden.") lives in the wizard hero; this body carries only the controls.
 struct WelcomeStepView: View {
   @Bindable var appState: AppState
+  @Binding var customize: Bool
 
   var body: some View {
-    VStack(alignment: .leading, spacing: OnboardingChrome.contentSpacing) {
-      VStack(alignment: .leading, spacing: 10) {
-        valueBullet(
-          icon: "mic.fill", accent: .blue,
-          title: "sprechen statt tippen",
-          detail: "hotkey halten, einfach reden, loslassen. fertig.")
-        valueBullet(
-          icon: "text.badge.checkmark", accent: .purple,
-          title: "kommt fertig formuliert raus",
-          detail: "e-mail, prompt oder social — direkt aus deinem diktat.")
-        valueBullet(
-          icon: "lock.shield.fill", accent: .green,
-          title: "online oder komplett lokal",
-          detail: "du entscheidest, wo's läuft. lokal bleibt alles auf deinem Mac.")
-      }
-
-      nameCard
-    }
-  }
-
-  /// The single decision on this step: the user's name. It becomes the fixed writing perspective
-  /// ("Ich schreibe als …") for rewrite prompts and a speech-recognition spelling hint.
-  private var nameCard: some View {
-    OnboardingCard(accent: .blue) {
+    VStack(alignment: .leading, spacing: 22) {
+      shortcut
       VStack(alignment: .leading, spacing: 8) {
-        SectionLabel(text: "wie heißt du?", icon: "person.crop.circle")
-
-        TextField("dein name", text: $appState.appSettings.userDisplayName)
+        Text("dein name (optional)").font(.system(size: 13, weight: .semibold))
+        TextField("vor- und nachname", text: $appState.appSettings.userDisplayName)
           .textFieldStyle(.roundedBorder)
-          .font(.system(size: 13))
-
+          .controlSize(.large)
+          .accessibilityLabel("dein name, optional")
         Text(
-          "wird deine schreibperspektive („Ich schreibe als …“) und hilft der spracherkennung, "
-            + "deinen namen richtig zu schreiben. gespeichert wird er lokal; online geht er mit "
-            + "der anfrage an OpenAI."
+          "hilft rede, deinen namen richtig zu schreiben. er bleibt lokal gespeichert. "
+            + "im online-modus wird er mit der anfrage an OpenAI gesendet."
         )
-        .font(.system(size: 10.5))
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
-      }
-    }
-  }
-
-  private func valueBullet(icon: String, accent: Color, title: String, detail: String)
-    -> some View
-  {
-    HStack(alignment: .top, spacing: 10) {
-      Image(systemName: icon)
-        .font(.system(size: 13, weight: .semibold))
-        .foregroundStyle(accent)
-        .frame(width: 20, height: 20)
-        .accessibilityHidden(true)
-
-      VStack(alignment: .leading, spacing: 2) {
-        Text(title)
-          .font(.system(size: 12.5, weight: .semibold))
-          .foregroundStyle(.primary)
-        Text(detail)
-          .font(.system(size: 11))
+          .font(.system(size: 12))
           .foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
       }
-      Spacer(minLength: 0)
+      Divider()
+      Toggle(isOn: $customize) {
+        VStack(alignment: .leading, spacing: 4) {
+          Text("modi, tastenkürzel und extras anpassen").font(.system(size: 13, weight: .medium))
+          Text("nach dem probediktat oder später in den einstellungen.")
+            .font(.system(size: 12)).foregroundStyle(.secondary)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+      }
+      .toggleStyle(.switch)
+      .controlSize(.small)
+    }
+  }
+
+  @ViewBuilder private var shortcut: some View {
+    if let mode = appState.mainMenuModeConfigs.first(where: { $0.slot == .transcription && $0.isEnabled }),
+       appState.hotkeyConfig(for: mode.id).isConfigured {
+      OnboardingCard {
+        HStack(spacing: 16) {
+          HotkeyBadge(label: appState.hotkeyLabel(for: mode.id), enabled: true)
+          Text(appState.appSettings.hotkeyMode == .hold
+               ? "zum diktieren gedrückt halten. zum einfügen loslassen."
+               : "zum starten drücken. zum einfügen erneut drücken.")
+            .font(.system(size: 13, weight: .medium))
+            .fixedSize(horizontal: false, vertical: true)
+        }
+      }
     }
   }
 }

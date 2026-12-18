@@ -4,14 +4,13 @@
 
 ## Project Structure & Module Organization
 
-This repository contains `rede`, a native macOS menu bar app. Main source code lives in `RedeMac/`:
+This repository contains the native rede apps. The iPhone editor and keyboard use Swift 6 in `RedePhone/`. The macOS menu bar app lives in `RedeMac/`.
 
 - `App/`: app entry point, window/controllers, shared app state.
 - `Features/`: SwiftUI feature areas such as onboarding, settings, menu bar, workflows, and shared UI.
 - `Services/`: transcription, rewrite, memory, model, permissions, updates, and local runtime services.
 - `Views/`: reusable visual views outside a specific feature.
 - `Resources/`: entitlements, `Info.plist`, assets, icons, and app resources.
-- `Tests/`: XCTest unit tests named `FeatureOrServiceTests.swift`.
 
 Project generation is driven by `RedeMac/project.yml`. Generated `.xcodeproj` and `.derivedData-*` directories are build artifacts.
 
@@ -20,7 +19,6 @@ Project generation is driven by `RedeMac/project.yml`. Generated `.xcodeproj` an
 - `./build.sh --debug`: generate the Xcode project and build Debug.
 - `./build.sh --release`: build universal Release.
 - `./build.sh --debug --run`: build and launch locally.
-- `./test.sh`: run XCTest unit tests on macOS arm64.
 - `scripts/create-dev-cert.sh`: create the local signing identity for stable Accessibility permissions.
 - `scripts/build-llamacpp-helper.sh`: build the bundled llama.cpp helper.
 
@@ -28,13 +26,13 @@ Requires Xcode 26+, Command Line Tools, and XcodeGen.
 
 ## Coding Style & Naming Conventions
 
-Use Swift 5.10 and existing SwiftUI/AppKit patterns. Prefer small, testable types; keep pure logic in services or view models, not SwiftUI views. Name files after their primary type, for example `LlamaCppRuntimeService.swift`. Use descriptive `test...` names.
+On macOS, use Swift 5.10 and existing SwiftUI/AppKit patterns. Prefer small, testable types; keep pure logic in services or view models, not SwiftUI views. Name files after their primary type, for example `LlamaCppRuntimeService.swift`.
 
 For UI work, read `DESIGN.md` first and follow its visual system.
 
-## Testing Guidelines
+## Live verification
 
-Add or update XCTest coverage for behavior changes, especially parsing, persistence, privacy boundaries, local models, and formatting helpers. Place tests in `RedeMac/Tests` and import with `@testable import rede`. Run `./test.sh`; run `./build.sh --debug` when touching app wiring, resources, signing, or project configuration.
+Build the affected app. Exercise the changed flow with the real app and report the device, actions, results and any unavailable checks. For iOS setup see `RedePhone/README.md`.
 
 ## Commit & Pull Request Guidelines
 

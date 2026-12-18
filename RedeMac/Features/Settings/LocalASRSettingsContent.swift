@@ -7,6 +7,7 @@ import SwiftUI
 /// the Whisper card below it.
 struct LocalASRSettingsContent: View {
   let model: LocalASRSettingsModel
+  let whisperSetup: WhisperSetup?
   let lastError: LocalASRFailure?
   let lastFallback: LocalASRFailure?
   let onSelect: (LocalASRSelection?) -> Void
@@ -18,7 +19,9 @@ struct LocalASRSettingsContent: View {
   var body: some View {
     SettingsSection(
       "lokale spracherkennung", icon: "waveform.and.mic", caption: LocalASRSettingsCopy.caption,
-      trailing: { LocalASRStatusPill(pill: model.headerPill) },
+      trailing: {
+        if whisperSetup == nil { LocalASRStatusPill(pill: model.headerPill) }
+      },
       content: {
         engineList
         disclosure(
@@ -34,8 +37,10 @@ struct LocalASRSettingsContent: View {
   private var engineList: some View {
     VStack(spacing: 8) {
       ModelSelectRow(
-        title: LocalASRSettingsCopy.whisperTitle, subtitle: model.whisperSubtitle,
+        title: LocalASRSettingsCopy.whisperTitle,
+        subtitle: model.usesWhisper && whisperSetup != nil ? nil : model.whisperSubtitle,
         isActive: model.usesWhisper, select: { onSelect(nil) })
+      if model.usesWhisper { whisperSetup }
       ForEach(model.descriptors) { descriptor in
         LocalASREngineRow(
           model: model, descriptor: descriptor,

@@ -11,7 +11,7 @@
       "layers": [
         {
           "blend-mode": "normal",
-          "glass": false,
+          "glass": true,
           "image-name": "rede-mark.svg",
           "name": "rede mark",
           "opacity": 1,
@@ -24,11 +24,11 @@
       "opacity": 1,
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.35
+        "opacity": 0.28
       },
       "translucency": {
-        "enabled": false,
-        "value": 0
+        "enabled": true,
+        "value": 0.16
       }
     }
   ],

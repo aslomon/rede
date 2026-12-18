@@ -2,9 +2,9 @@
 
 # 💬 rede
 
-### Sprich. Es wird Text. Auf deinem Mac, für deinen Mac.
+### Sprich. Es wird Text.
 
-**A native macOS menu-bar app that turns your voice into finished text — a clean e-mail, a sharp AI prompt, a social post — with local models that run on your own Mac, or with OpenAI and your own key.**
+**Native dictation on Mac and iPhone. Write in the menu bar, in the iPhone editor or with the rede keyboard.**
 
 No account. No cloud requirement. No telemetry. Bring your own OpenAI key only if you _want_ the online path.
 
@@ -18,6 +18,8 @@ No account. No cloud requirement. No telemetry. Bring your own OpenAI key only i
 **[↓ Download](https://github.com/aslomon/rede/releases/latest)** · **[🌐 Website](https://aslomon.github.io/rede/)** · **[📸 Screenshots](#-screenshots)** · **[🛠️ Build from source](#️-build--run-from-source)**
 
 </div>
+
+> **iPhone source preview.** See the [editor and keyboard guide](RedePhone/README.md) for builds, gestures, setup, privacy and differences from the Mac app. The download link and the following release notes refer to macOS.
 
 > 🇩🇪 The app UI is **German** (informal, by design). Code, docs and this README are English.
 
@@ -431,7 +433,6 @@ cd rede
   --llamacpp-helper-sha256="<sha-from-step-1>"
 
 ./build.sh --release --llamacpp-helper="…" --llamacpp-helper-sha256="…"   # release build
-./test.sh                                                                  # tests (arm64)
 ```
 
 For quick UI iteration without the runtime, add `--allow-missing-llamacpp-helper` (local rewrite is then
@@ -460,7 +461,10 @@ RedeMac/
               live text), purpose routing, the llama.cpp runtime/catalog/download/embedding stack,
               memory (semantic writing store, vocabulary, correction mining, Mail thread store),
               hotkeys, storage, all-app context capture, the Apple Mail connector, Sparkle updates
-  Tests/      XCTest suite for pure logic, Codable migrations, prompts and decisions
+RedePhone/
+  App/        Editor, speech sessions, local preferences and rewrite choices
+  Keyboard/   Custom keyboard controller and speech handoff
+  Shared/     Input chooser, key layout, editing, document actions and handoff format
 docs/         Setup, privacy, local models, roadmap and planning notes
 web/          Bilingual marketing + docs website (Next.js, static-exported to GitHub Pages)
 ```

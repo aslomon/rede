@@ -110,8 +110,10 @@ private enum MenuBarStatusIconRenderer {
             drawBaseIcon(in: bounds)
 
             switch status {
-            case .recording, .processing:
-                drawActiveDot(in: bounds, frame: frame)
+            case .recording:
+                drawActiveDot(in: bounds, frame: frame, ripple: true)
+            case .processing:
+                drawActiveDot(in: bounds, frame: frame, ripple: false)
             case .success:
                 drawBadge(systemName: "checkmark", in: bounds, fillOpacity: 1.0)
             case .error:
@@ -157,23 +159,32 @@ private enum MenuBarStatusIconRenderer {
         NSBezierPath(roundedRect: base, xRadius: 0.7, yRadius: 0.7).fill()
     }
 
-    private static func drawActiveDot(in bounds: CGRect, frame: Int) {
-        let dotSize: CGFloat = 4.8
+    /// Status dot in the lower right of the template mark. Recording: a solid dot with a ring that
+    /// ripples outwards (live audio). Processing: the dot alone, breathing (working, no audio).
+    /// Template-only (black + alpha), so the menu bar tints it for its appearance.
+    private static func drawActiveDot(in bounds: CGRect, frame: Int, ripple: Bool) {
+        let dotSize: CGFloat = 5.0
         let dotRect = CGRect(
             x: bounds.maxX - dotSize - 1.4,
             y: bounds.minY + 1.2,
             width: dotSize,
             height: dotSize
         )
-        let pulse = [0.42, 0.62, 0.82, 0.62][frame % 4]
-        let haloRect = dotRect.insetBy(dx: -1.45, dy: -1.45)
-        let haloPath = NSBezierPath(ovalIn: haloRect)
-        NSColor.black.withAlphaComponent(pulse * 0.35).setStroke()
-        haloPath.lineWidth = 1.0
-        haloPath.stroke()
 
+        if ripple {
+            let spread: [CGFloat] = [0.6, 1.2, 1.8, 2.3]
+            let fade: [CGFloat] = [0.55, 0.42, 0.28, 0.14]
+            let step = frame % 4
+            let haloPath = NSBezierPath(ovalIn: dotRect.insetBy(dx: -spread[step], dy: -spread[step]))
+            NSColor.black.withAlphaComponent(fade[step]).setStroke()
+            haloPath.lineWidth = 1.0
+            haloPath.stroke()
+        }
+
+        let breath: [CGFloat] = [0.95, 0.75, 0.55, 0.75]
+        let alpha = ripple ? 0.95 : breath[frame % 4]
         let dotPath = NSBezierPath(ovalIn: dotRect)
-        NSColor.black.withAlphaComponent(0.95).setFill()
+        NSColor.black.withAlphaComponent(alpha).setFill()
         dotPath.fill()
     }
 

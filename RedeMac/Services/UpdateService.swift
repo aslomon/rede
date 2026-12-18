@@ -69,12 +69,6 @@ final class UpdateService: NSObject {
   override init() {
     super.init()
     #if SPARKLE_ENABLED
-      // Hosted tests construct AppState; keep their normal startup away from real preferences.
-      if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil,
-         NSClassFromString("XCTestCase") != nil {
-        logger.debug("Updater startup skipped in app-hosted XCTest; Sparkle preferences untouched")
-        return
-      }
       let controller = SPUStandardUpdaterController(
         startingUpdater: false,
         updaterDelegate: self,

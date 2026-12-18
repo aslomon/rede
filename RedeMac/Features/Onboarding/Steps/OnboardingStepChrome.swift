@@ -4,27 +4,22 @@ import SwiftUI
 /// DESIGN.md. The step title/subtitle live in the wizard's centered hero header — steps render
 /// only their controls, usually grouped in `OnboardingCard`s.
 enum OnboardingChrome {
-  static let cardCornerRadius: CGFloat = 10
+  static let cardCornerRadius: CGFloat = 14
   static let contentSpacing: CGFloat = 14
 }
 
-/// A neutral surface card: 12pt padding, faint fill, hairline border. Used by most step bodies.
-/// macOS 26+: Liquid Glass card via `.liquidGlassCard(accent:cornerRadius:)`.
-/// macOS 14–25: MenuBarTokens fill + hairline strokeBorder.
+/// The controls share one quiet surface. Feedback colours belong to status labels.
 struct OnboardingCard<Content: View>: View {
-  var accent: Color?
-  @ViewBuilder var content: Content
+  let content: Content
 
-  init(accent: Color? = nil, @ViewBuilder content: () -> Content) {
-    self.accent = accent
+  init(@ViewBuilder content: () -> Content) {
     self.content = content()
   }
 
   var body: some View {
     content
-      .padding(12)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .liquidGlassCard(accent: accent, cornerRadius: OnboardingChrome.cardCornerRadius)
+      .settingsGroupBackground()
   }
 }
 

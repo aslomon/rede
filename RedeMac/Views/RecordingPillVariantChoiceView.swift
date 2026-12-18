@@ -1,16 +1,20 @@
 import SwiftUI
 
 extension RecordingPillView {
+  /// Wide compare panel (~620 pt) on regular glass: two equally weighted text cards side by side,
+  /// each with a neutral number badge, a scrollable text area and `einfügen` (primary) /
+  /// `kopieren` (secondary) — the shared rede action buttons. Nothing is pasted while it shows.
   var variantChoiceContent: some View {
     let variants = pendingVariants?.variants ?? []
 
     return VStack(alignment: .leading, spacing: 0) {
-      HStack(spacing: 6) {
+      HStack(spacing: 8) {
         Image(systemName: "square.split.2x1")
           .font(.system(size: 12, weight: .semibold))
-          .foregroundStyle(accentColor)
+          .foregroundStyle(.secondary)
+          .accessibilityHidden(true)
         Text("version wählen")
-          .font(.system(size: 12, weight: .semibold))
+          .font(.system(size: 13, weight: .semibold))
           .foregroundStyle(.primary)
         Text("einfügen oder kopieren")
           .font(.system(size: 10.5, weight: .medium))
@@ -18,12 +22,12 @@ extension RecordingPillView {
         Spacer(minLength: 8)
         CopyOnlyDismissButton(action: onDismiss)
       }
-      .padding(.horizontal, 12)
-      .padding(.top, 11)
-      .padding(.bottom, 8)
+      .padding(.horizontal, 14)
+      .padding(.top, 12)
+      .padding(.bottom, 10)
 
       Rectangle()
-        .fill(Color.primary.opacity(0.06))
+        .fill(Color.primary.opacity(0.07))
         .frame(height: 0.5)
 
       HStack(alignment: .top, spacing: 10) {
@@ -34,6 +38,7 @@ extension RecordingPillView {
       .padding(12)
     }
     .frame(width: 620)
+    .fontDesign(.rounded)
     .modifier(CardGlassSurface())
   }
 
@@ -42,11 +47,12 @@ extension RecordingPillView {
       HStack(spacing: 7) {
         Text("\(index + 1)")
           .font(.system(size: 10, weight: .bold))
-          .foregroundStyle(accentColor)
-          .frame(width: 18, height: 18)
-          .background(accentColor.opacity(0.12), in: Circle())
+          .foregroundStyle(.secondary)
+          .frame(width: 20, height: 20)
+          .background(Color.primary.opacity(0.07), in: Circle())
+          .accessibilityHidden(true)
         Text(variant.title)
-          .font(.system(size: 11.5, weight: .semibold))
+          .font(.system(size: 12, weight: .semibold))
           .foregroundStyle(.primary)
         Spacer(minLength: 0)
       }
@@ -68,7 +74,7 @@ extension RecordingPillView {
         } label: {
           Label("einfügen", systemImage: "doc.on.clipboard")
         }
-        .buttonStyle(VariantActionButtonStyle(role: .primary, accentColor: accentColor))
+        .buttonStyle(PopoverActionButtonStyle(.primary))
         .help("version an der ursprünglichen cursor-position einfügen")
 
         Button {
@@ -76,7 +82,7 @@ extension RecordingPillView {
         } label: {
           Label("kopieren", systemImage: "doc.on.doc")
         }
-        .buttonStyle(VariantActionButtonStyle(role: .secondary, accentColor: accentColor))
+        .buttonStyle(PopoverActionButtonStyle(.secondary))
         .help("version in die zwischenablage kopieren")
 
         Spacer(minLength: 0)
@@ -84,47 +90,7 @@ extension RecordingPillView {
     }
     .padding(12)
     .frame(maxWidth: .infinity, alignment: .topLeading)
-    .background(
-      RoundedRectangle(cornerRadius: 8, style: .continuous)
-        .fill(Color.primary.opacity(0.04))
-    )
-    .overlay(
-      RoundedRectangle(cornerRadius: 8, style: .continuous)
-        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-    )
-  }
-}
-
-private enum VariantActionButtonRole {
-  case primary
-  case secondary
-}
-
-private struct VariantActionButtonStyle: ButtonStyle {
-  let role: VariantActionButtonRole
-  let accentColor: Color
-
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .labelStyle(.titleAndIcon)
-      .font(.system(size: 11, weight: .semibold))
-      .foregroundStyle(foregroundColor)
-      .padding(.horizontal, role == .primary ? 12 : 10)
-      .padding(.vertical, 6)
-      .background(backgroundShape)
-      .opacity(configuration.isPressed ? 0.72 : 1)
-      .redeAnimation(.easeOut(duration: 0.1), value: configuration.isPressed)
-  }
-
-  private var foregroundColor: Color {
-    switch role {
-    case .primary: return .white
-    case .secondary: return accentColor
-    }
-  }
-
-  private var backgroundShape: some View {
-    Capsule(style: .continuous)
-      .fill(role == .primary ? accentColor : accentColor.opacity(0.12))
+    // Reading surface for the text: the flat content card (no glass inside the glass panel).
+    .tokenCard(cornerRadius: 12)
   }
 }

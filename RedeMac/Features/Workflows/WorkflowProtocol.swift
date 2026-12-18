@@ -26,13 +26,8 @@ enum WorkflowType: String, CaseIterable, Identifiable, Codable {
   }
 
   var icon: String {
-    switch self {
-    case .transcription: return "mic.fill"
-    case .localTranscription: return "lock.shield.fill"
-    case .textImprover: return "text.badge.checkmark"
-    case .dampfAblassen: return "flame.fill"
-    case .emojiText: return "face.smiling"
-    }
+    if self == .localTranscription { return "lock.shield" }
+    return ModeTemplate.allCases.first { $0.slot == self }?.icon ?? "mic"
   }
 
   var subtitle: String {

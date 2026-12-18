@@ -24,8 +24,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
   lazy var appState = AppState.shared
 
   func applicationDidFinishLaunching(_ notification: Notification) {
-    guard !Self.isRunningUnitTests else { return }
-
     statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 
     if let button = statusItem.button {
@@ -248,9 +246,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         appState.page = .main
       }
     }
-  }
-
-  private static var isRunningUnitTests: Bool {
-    ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
   }
 }

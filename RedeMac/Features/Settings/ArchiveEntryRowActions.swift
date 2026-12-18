@@ -111,8 +111,8 @@ struct ArchiveEntryRowActions: View {
         text: rerunError, color: .orange, icon: "exclamationmark.triangle.fill")
     } else if let rerunResult {
       VStack(alignment: .leading, spacing: 4) {
-        Text("neu (\(rerunModeName ?? "")) ✓".uppercased())
-          .font(.system(size: 10, weight: .medium))
+        Text("neu (\(rerunModeName ?? "")) ✓")
+          .font(.system(size: 10.5, weight: .semibold))
           .foregroundStyle(.green)
         if let rerunFallbackNote {
           Text(rerunFallbackNote)

@@ -117,8 +117,6 @@ build, sign, export keys, create releases, or push an obsolete `gh-pages` feed.
 
 ## Local acceptance and recovery
 
-`python3 -m unittest discover -s tools/release -p 'test_*.py'` exercises metadata and draft ordering
-without external writes. `scripts/test-build-cleanup.sh` tests scoped reversible cleanup.
 The local Sparkle rehearsal uses a separate bundle/defaults domain, stable signing, and a loopback
 feed. Its test-only compile marker is rejected by production release verification. It must prove
 an actual older-to-newer Sparkle replacement; HTTP availability alone is insufficient.

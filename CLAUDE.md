@@ -21,31 +21,17 @@ All scripts are non-interactive. Requires full Xcode 26+ and [XcodeGen](https://
 ./build.sh --debug          # debug build
 ./build.sh --release        # release build (default)
 ./build.sh --install --run  # build, copy to /Applications, launch
-./test.sh                   # run all unit tests (pinned to arm64)
 ```
 
 Key facts:
 
-- **The Xcode project is generated from `RedeMac/project.yml`.** `build.sh`/`test.sh` run `xcodegen generate` first. Manual `.xcodeproj` edits are NOT durable — change `project.yml` instead. After adding/moving Swift files, the generator must re-include them (sources are folder-based: `App`, `Features`, `Services`, `Views`, `Resources`, `Tests`).
+- **The Xcode project is generated from `RedeMac/project.yml`.** `build.sh` runs `xcodegen generate` first. Manual `.xcodeproj` edits are NOT durable — change `project.yml` instead. After adding/moving Swift files, the generator must re-include them (sources are folder-based: `App`, `Features`, `Services`, `Views`, `Resources`).
 - `build.sh` produces a **universal binary** (`arm64 x86_64`) via `clean build` and verifies it with `lipo`.
-- `test.sh` pins tests to **arm64 only** (`ARCHS=arm64`) because WhisperKit/ArgmaxOSS ships an arm64-only test-time binary. Don't remove this pin.
 - Signing: `build.sh` uses a stable local identity ("rede Local Dev") if installed via `scripts/create-dev-cert.sh`, else falls back to ad-hoc. Stable signing keeps the CDHash constant so Accessibility (TCC) grants survive rebuilds.
 
-### Running a single test
+### Live verification
 
-`test.sh` runs everything. To run one test class or method, invoke `xcodebuild` directly with `-only-testing` (regenerate the project first if files changed):
-
-```bash
-cd RedeMac && xcodegen generate
-xcodebuild test \
-  -project RedeMac.xcodeproj -scheme RedeMac -configuration Debug \
-  -destination 'platform=macOS,arch=arm64' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
-  -derivedDataPath ../.derivedData-tests \
-  -only-testing:RedeMacTests/ModeConfigDefaultsTests
-# append /testMethodName to target a single method
-```
-
-Run `./test.sh` after logic changes; run `./build.sh --debug` after structural, UI, resource, signing, or project-config changes.
+Run the relevant build and exercise the changed behavior in the app. Follow `RedePhone/README.md` for the iOS app and keyboard.
 
 ## Architecture big picture
 
@@ -55,7 +41,6 @@ Layering is **App → Features → Services**, enforced by convention (see `agen
 - **`Features/`** — SwiftUI surfaces: `Workflows/`, `MenuBar/`, `Onboarding/`, `Settings/`, `Shared/`. Business rules must not live inside SwiftUI body builders.
 - **`Services/`** — reusable domain behavior: recording, transcription, rewrite providers, hotkeys, storage, permissions, context capture, memory.
 - **`Views/`** — reusable visual components (waveform, pill).
-- **`Tests/`** — XCTest target `RedeMacTests`, focused on pure logic, Codable defaults/migrations, prompts, and decision helpers.
 
 ### Workflow model (load-bearing invariant)
 
@@ -79,7 +64,7 @@ Semantic email memory (`EmailSemanticMemoryStore`, `EmailMemoryRetriever`, embed
 These come from `agent.md`/`DESIGN.md` — the highest-leverage ones to internalize:
 
 - **Privacy honesty**: never claim a workflow is local/offline unless the code proves no audio/text leaves the Mac. Keep OpenAI calls direct (no hidden proxy/telemetry). Keep local llama.cpp traffic on `localhost`. Use `URLSessionConfiguration.ephemeral`. Delete temp audio after processing/cancellation. Preserve copy-only fallback when auto-paste fails.
-- **Codable backward compatibility**: new persisted settings need safe missing-key defaults plus round-trip + missing-key tests, so old settings files still decode.
+- **Codable backward compatibility**: new persisted settings need safe missing-key defaults and live round-trip and missing-key checks, so old settings files still decode.
 - **No App Sandbox**: the app runs unsandboxed; entitlements live in `Resources/RedeMac.entitlements` (audio input + network client only). Do not broaden entitlements casually.
 - **UI**: in-app text is German (informal, concise); code/comments/commits/docs are English. Menu bar popover is 410 pt wide. Reuse existing styles (`PopoverActionButtonStyle`, `SectionLabel`, `RedeStatusPill`, `MenuBarTokens`, …) and preserve mode accent colors. Don't add brand colors/gradients without updating `DESIGN.md`.
 - **TCC fragility**: rebuilding/re-signing can break Accessibility permission. Preserve the stable local-signing behavior in `build.sh`.

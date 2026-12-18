@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - Liquid Glass (single source of truth)
 //
-// ALL @available(macOS 26.0, *) gating lives here. Views call named wrappers only —
+// The glass wrappers live here and in LiquidGlassControls. Views call named wrappers only —
 // no direct .glassEffect, GlassEffectContainer, or if #available at call sites.
 //
 // Verified API signatures (macOS 26 SDK / WWDC 2025):
@@ -12,6 +12,12 @@ import SwiftUI
 //   .glassEffectID(_ id: (some Hashable & Sendable)?, in namespace: Namespace.ID) -> some View
 //   .buttonStyle(.glass)          — type: GlassButtonStyle
 //   .buttonStyle(.glassProminent) — type: GlassProminentButtonStyle
+//
+// Surface families:
+//   regular glass  — floating chrome on a backdrop (expanded pill cards and banners)
+//   ink glass      — live audio only (recording pill, live card, popover recording card); always
+//                    dark, the one place lime appears
+//   control group  — a glass capsule that groups controls (tab bars); its items stay flat
 
 // MARK: - Shared tokens & constants
 
@@ -19,9 +25,9 @@ public enum LiquidGlass {
   /// Shared width for all expanded pill card states (copy-only and variant choice).
   public static let pillExpandedWidth: CGFloat = 340
   /// Standard corner radius for popover cards, banners, and OnboardingCard.
-  public static let cardCornerRadius: CGFloat = 10
+  public static let cardCornerRadius: CGFloat = 12
   /// Corner radius for expanded pill cards (CardGlassModifier).
-  public static let pillCardRadius: CGFloat = 14
+  public static let pillCardRadius: CGFloat = 16
   /// Shadow of the expanded pill card (CardGlassModifier, macOS 26 path). The pill panel's
   /// transparent margin is derived from these values (`RecordingPillPanelGeometry`).
   public static let pillCardShadowRadius: CGFloat = 20
@@ -30,6 +36,11 @@ public enum LiquidGlass {
   /// saturated surfaces on which `.secondary` captions became hard to read (legibility bug);
   /// a soft wash keeps the accent identity while text stays on a near-neutral surface.
   public static let tintedGlassOpacity: CGFloat = 0.35
+  /// Ink density under ink glass. Lime needs a dark substrate on any desktop, so ink glass always
+  /// carries this much solid ink below the glass highlight.
+  static let inkUnderlayOpacity: CGFloat = 0.62
+  /// Ink density of the macOS 14–25 ink fallback (no glass to darken it further).
+  static let inkFallbackOpacity: CGFloat = 0.94
 }
 
 // MARK: - Pill (capsule) glass
@@ -62,7 +73,7 @@ public struct PillGlassModifier: ViewModifier {
 // MARK: - Card (rounded-rect) glass
 
 /// Applies a rounded-rect glass surface for expanded pill cards.
-/// macOS 26+: native Liquid Glass (radius 14) + shadow.
+/// macOS 26+: native Liquid Glass (radius 16) + shadow.
 /// macOS 14–25: regularMaterial + stroke border + shadow.
 public struct CardGlassModifier: ViewModifier {
   private let radius: CGFloat = LiquidGlass.pillCardRadius
@@ -90,6 +101,15 @@ public struct CardGlassModifier: ViewModifier {
         )
         .shadow(color: .black.opacity(0.18), radius: 16, y: 4)
     }
+  }
+}
+
+/// Rounded-rect glass for wide pill cards (variant choice). Same surface as `CardGlassModifier`;
+/// kept as its own name for existing call sites. Moved here from RecordingPillView so the
+/// availability gate lives in this file only.
+struct CardGlassSurface: ViewModifier {
+  func body(content: Content) -> some View {
+    content.modifier(CardGlassModifier())
   }
 }
 
@@ -125,14 +145,14 @@ private struct LiquidGlassCardFallback: ViewModifier {
     if let accent {
       return MenuBarTokens.tintFill(accent, colorScheme: colorScheme)
     }
-    return MenuBarTokens.cardFill(colorScheme: colorScheme)
+    return MenuBarTokens.sectionFill(colorScheme: colorScheme)
   }
 
   private var stroke: Color {
     if let accent {
       return MenuBarTokens.tintStroke(accent, colorScheme: colorScheme)
     }
-    return MenuBarTokens.cardStroke(colorScheme: colorScheme)
+    return MenuBarTokens.sectionStroke(colorScheme: colorScheme)
   }
 
   func body(content: Content) -> some View {
@@ -148,141 +168,6 @@ private struct LiquidGlassCardFallback: ViewModifier {
   }
 }
 
-// MARK: - Chip background (macOS 26: thinMaterial; macOS 14–25: MenuBarTokens fill)
-//
-// Used for the term chips (RecognizeChip) inside a settings card.
-// Per no-stacking rule: .thinMaterial (not .glassEffect) inside a section card on macOS 26.
-
-public struct ChipBackgroundModifier: ViewModifier {
-  var accent: Color
-  @Environment(\.colorScheme) private var colorScheme
-
-  public init(accent: Color) {
-    self.accent = accent
-  }
-
-  public func body(content: Content) -> some View {
-    if #available(macOS 26.0, *) {
-      // thinMaterial inside GroupBox — no .glassEffect to avoid stacking
-      content
-        .background(.thinMaterial, in: Capsule(style: .continuous))
-    } else {
-      content
-        .background(
-          Capsule(style: .continuous)
-            .fill(MenuBarTokens.tintFill(accent, colorScheme: colorScheme))
-        )
-        .overlay(
-          Capsule(style: .continuous)
-            .strokeBorder(
-              MenuBarTokens.tintStroke(accent, colorScheme: colorScheme), lineWidth: 0.5)
-        )
-    }
-  }
-}
-
-// MARK: - GlassEffectContainerView
-//
-// Wraps content in GlassEffectContainer(spacing:) on macOS 26+.
-// Falls back to a plain VStack or HStack on macOS 14–25.
-
-public struct GlassEffectContainerView<Content: View>: View {
-  var spacing: CGFloat
-  var axis: Axis
-  @ViewBuilder var content: Content
-
-  public init(
-    spacing: CGFloat = 0,
-    axis: Axis = .vertical,
-    @ViewBuilder content: () -> Content
-  ) {
-    self.spacing = spacing
-    self.axis = axis
-    self.content = content()
-  }
-
-  public var body: some View {
-    if #available(macOS 26.0, *) {
-      GlassEffectContainer(spacing: spacing) {
-        content
-      }
-    } else {
-      fallbackStack
-    }
-  }
-
-  @ViewBuilder
-  private var fallbackStack: some View {
-    switch axis {
-    case .horizontal:
-      HStack(spacing: spacing) { content }
-    case .vertical:
-      VStack(spacing: spacing) { content }
-    }
-  }
-}
-
-// MARK: - GlassActionButtonStyle
-//
-// For secondary floating action buttons (pill affordance buttons, onboarding chrome).
-// macOS 26+: glass visual using .glassEffect(.regular.interactive()) on the label.
-//   .buttonStyle(.glass) cannot be applied inside makeBody (applies to Button, not View);
-//   applying .glassEffect directly on the label replicates the .glass button appearance.
-// macOS 14–25: PopoverActionButtonStyle(.primary) fallback.
-
-public struct GlassActionButtonStyle: ButtonStyle {
-  @Environment(\.isEnabled) private var isEnabled
-
-  public init() {}
-
-  public func makeBody(configuration: Configuration) -> some View {
-    if #available(macOS 26.0, *) {
-      configuration.label
-        // Same type as PopoverActionButtonStyle so button text is ONE size on every OS path.
-        .font(.system(size: 11, weight: .semibold))
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 8))
-        // Disabled buttons must read as disabled on the glass path too (the 14–25
-        // fallback gets this from PopoverActionButtonStyle).
-        .opacity(isEnabled ? (configuration.isPressed ? 0.75 : 1) : 0.45)
-        .redeAnimation(.easeOut(duration: 0.1), value: configuration.isPressed)
-    } else {
-      PopoverActionButtonStyle(.primary).makeBody(configuration: configuration)
-    }
-  }
-}
-
-// MARK: - GlassProminentButtonStyle
-//
-// For the primary CTA in floating surfaces (Einfügen, Fertig in pill/onboarding).
-// macOS 26+: prominent glass using .glassEffect(.regular.tint(RedeBrand.violet).interactive()).
-//   Same reasoning as GlassActionButtonStyle — applies glassEffect to the label view directly.
-// macOS 14–25: PopoverActionButtonStyle(.primary) fallback.
-
-public struct GlassProminentButtonStyle: ButtonStyle {
-  @Environment(\.isEnabled) private var isEnabled
-
-  public init() {}
-
-  public func makeBody(configuration: Configuration) -> some View {
-    if #available(macOS 26.0, *) {
-      configuration.label
-        // Same type as PopoverActionButtonStyle so button text is ONE size on every OS path.
-        .font(.system(size: 11, weight: .semibold))
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .glassEffect(.regular.tint(RedeBrand.violet).interactive(), in: .rect(cornerRadius: 8))
-        // Disabled buttons must read as disabled on the glass path too (the 14–25
-        // fallback gets this from PopoverActionButtonStyle).
-        .opacity(isEnabled ? (configuration.isPressed ? 0.75 : 1) : 0.45)
-        .redeAnimation(.easeOut(duration: 0.1), value: configuration.isPressed)
-    } else {
-      PopoverActionButtonStyle(.primary).makeBody(configuration: configuration)
-    }
-  }
-}
-
 // MARK: - Public View extensions
 
 extension View {
@@ -294,7 +179,7 @@ extension View {
   /// A card-shaped glass surface with an optional accent tint.
   /// - macOS 26+: .glassEffect with a SOFT accent wash (tintedGlassOpacity) + shadow — full
   ///   accent tint made secondary text illegible on the saturated glass.
-  /// - macOS 14–25: MenuBarTokens fill + hairline border
+  /// - macOS 14–25: section-card fill (or accent tint) + hairline border
   @ViewBuilder
   public func liquidGlassCard(
     accent: Color? = nil, cornerRadius: CGFloat = LiquidGlass.cardCornerRadius
@@ -305,7 +190,7 @@ extension View {
           accent.map { .regular.tint($0.opacity(LiquidGlass.tintedGlassOpacity)) } ?? .regular,
           in: .rect(cornerRadius: cornerRadius)
         )
-        .shadow(color: .black.opacity(0.10), radius: 12, y: 3)
+        .shadow(color: .black.opacity(0.08), radius: 12, y: 3)
     } else {
       modifier(LiquidGlassCardFallback(accent: accent, cornerRadius: cornerRadius))
     }
@@ -344,6 +229,29 @@ extension View {
     liquidGlassTintedCard(accent: accent, cornerRadius: cornerRadius)
   }
 
+  /// Ink capsule for live audio (the recording pill). Dark in every appearance; lime lives here.
+  func liquidGlassInkCapsule() -> some View {
+    modifier(
+      InkGlassModifier(shape: Capsule(style: .continuous), shadowRadius: 12, shadowOffset: 4))
+  }
+
+  /// Ink card for live audio (live-text card, popover recording card). Its shadow uses the pill
+  /// card shadow tokens, so the pill panel margin (`RecordingPillPanelGeometry`) still contains it.
+  func liquidGlassInkCard(cornerRadius: CGFloat = LiquidGlass.pillCardRadius) -> some View {
+    modifier(
+      InkGlassModifier(
+        shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous),
+        shadowRadius: LiquidGlass.pillCardShadowRadius * 0.7,
+        shadowOffset: LiquidGlass.pillCardShadowOffset))
+  }
+
+  /// A glass shape that groups a row of controls (tab bars). `cornerRadius: nil` = capsule.
+  /// - macOS 26+: .glassEffect(.regular) in the shape
+  /// - macOS 14–25: section-card fill + hairline
+  func liquidGlassControlGroup(cornerRadius: CGFloat? = nil) -> some View {
+    modifier(ControlGroupModifier(cornerRadius: cornerRadius))
+  }
+
   /// For HotkeyBadge keycap tokens.
   /// - macOS 26+: .glassEffect(.clear, in: .rect(cornerRadius: 6))
   /// - macOS 14–25: MenuBarTokens.keycapFill/keycapStroke RoundedRectangle
@@ -371,8 +279,8 @@ extension View {
     // Calm, static hover highlight on ALL macOS versions. The macOS 26 interactive Liquid
     // Glass morph (.glassEffect(.interactive) + .glassEffectID) read as a gimmicky warping
     // blob that chased the cursor and morphed between rows on a dense utility list, and it
-    // stacked glass-on-glass inside the already-glassy popover (against DESIGN.md). A subtle
-    // accent tint is the restrained, native row highlight we want. id/namespace stay in the
+    // stacked glass-on-glass inside the already-glassy popover (against DESIGN.md). A neutral
+    // wash is the restrained, native row highlight we want. id/namespace/accentColor stay in the
     // signature for call-site stability.
     modifier(RowBackgroundFallback(isHovered: isHovered, accentColor: accentColor))
   }
@@ -396,8 +304,10 @@ private struct KeycapFallbackModifier: ViewModifier {
   }
 }
 
-// MARK: - Row background fallback (macOS 14–25, internal)
+// MARK: - Row background (all macOS versions, internal)
 
+/// Hovered mode row: the neutral list-selection wash of a native menu — no per-mode colour, so the
+/// list stays one calm surface. `accentColor` is accepted for call-site stability and ignored.
 private struct RowBackgroundFallback: ViewModifier {
   var isHovered: Bool
   var accentColor: Color
@@ -407,11 +317,7 @@ private struct RowBackgroundFallback: ViewModifier {
     content
       .background(
         RoundedRectangle(cornerRadius: 10, style: .continuous)
-          .fill(
-            isHovered
-              ? MenuBarTokens.tintFill(accentColor, colorScheme: colorScheme)
-              : Color.clear
-          )
+          .fill(isHovered ? MenuBarTokens.hoverFill(colorScheme: colorScheme) : Color.clear)
       )
   }
 }

@@ -29,7 +29,8 @@ enum HubWindow {
   }
 }
 
-/// Heading shared by both hubs: brand mark, the destination name and one calm subline.
+/// Heading shared by both hubs: brand mark and the destination name as the one clear title, then
+/// one calm subline. No tile, no decoration — the window's title bar area stays quiet.
 struct HubHeader<Trailing: View>: View {
   let title: String
   let subtitle: String
@@ -42,16 +43,16 @@ struct HubHeader<Trailing: View>: View {
   }
 
   var body: some View {
-    HStack(alignment: .top) {
-      VStack(alignment: .leading, spacing: 2) {
+    HStack(alignment: .firstTextBaseline) {
+      VStack(alignment: .leading, spacing: 3) {
         HStack(spacing: 8) {
           BrandMark(size: 18)
           Text(title)
-            .font(.system(size: 16, weight: .semibold))
+            .font(.system(size: 18, weight: .semibold))
             .accessibilityAddTraits(.isHeader)
         }
         Text(subtitle)
-          .font(.system(size: 11))
+          .font(.system(size: 11.5))
           .foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
       }

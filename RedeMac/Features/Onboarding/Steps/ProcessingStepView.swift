@@ -20,11 +20,8 @@ struct ProcessingStepView: View {
         choiceCard(
           selected: isLocal,
           icon: "lock.shield.fill",
-          accent: .green,
-          pillState: .local,
           title: "lokal · sicher",
-          detail: LocalASRSettingsCopy.secureLocalProcessing(
-            usesWhisper: appState.appSettings.selectedLocalASR == nil)
+          detail: "audio und text bleiben auf deinem Mac. updates und modell-downloads brauchen internet."
         ) {
           choose(local: true)
         }
@@ -32,11 +29,9 @@ struct ProcessingStepView: View {
         choiceCard(
           selected: !isLocal,
           icon: "cloud",
-          accent: .blue,
-          pillState: .online,
           title: "online · OpenAI",
           detail:
-            "schnell und stark. audio und text gehen an die OpenAI-API. eigener API-Key nötig."
+            "audio und text gehen an OpenAI. du brauchst einen eigenen API-Key."
         ) {
           choose(local: false)
         }
@@ -68,8 +63,6 @@ struct ProcessingStepView: View {
   private func choiceCard(
     selected: Bool,
     icon: String,
-    accent: Color,
-    pillState: RedeStatusPill.State,
     title: String,
     detail: String,
     action: @escaping () -> Void
@@ -78,7 +71,7 @@ struct ProcessingStepView: View {
       HStack(alignment: .top, spacing: 10) {
         Image(systemName: selected ? "largecircle.fill.circle" : "circle")
           .font(.system(size: 14))
-          .foregroundStyle(selected ? accent : .secondary)
+          .foregroundStyle(selected ? RedeBrand.violet : .secondary)
           .frame(width: 18, height: 18)
           .accessibilityHidden(true)
 
@@ -86,50 +79,40 @@ struct ProcessingStepView: View {
           HStack(spacing: 6) {
             Image(systemName: icon)
               .font(.system(size: 12, weight: .semibold))
-              .foregroundStyle(accent)
+              .foregroundStyle(.secondary)
               .accessibilityHidden(true)
             Text(title)
-              .font(.system(size: 12.5, weight: .semibold))
+              .font(.system(size: 14, weight: .semibold))
               .foregroundStyle(.primary)
-            if selected {
-              RedeStatusPill(state: pillState, label: "gewählt")
-            }
           }
           Text(detail)
-            .font(.system(size: 11))
+            .font(.system(size: 12.5))
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
         }
         Spacer(minLength: 0)
       }
-      .padding(12)
+      .padding(16)
       .frame(maxWidth: .infinity, alignment: .leading)
-      // MenuBarTokens fills keep the selected state legible in dark mode (raw accent.opacity
-      // collapsed to near-invisible there).
-      .background(
-        RoundedRectangle(cornerRadius: OnboardingChrome.cardCornerRadius)
-          .fill(
-            selected
-              ? MenuBarTokens.tintFill(accent, colorScheme: colorScheme)
-              : MenuBarTokens.cardFill(colorScheme: colorScheme).opacity(0.4)
-          )
-      )
-      .overlay(
-        RoundedRectangle(cornerRadius: OnboardingChrome.cardCornerRadius)
-          .strokeBorder(
-            selected
-              ? MenuBarTokens.tintStroke(accent, colorScheme: colorScheme)
-              : MenuBarTokens.cardStroke(colorScheme: colorScheme),
-            lineWidth: selected ? 1 : 0.5
-          )
-      )
+      .background { choiceSurface(selected) }
     }
+    .contentShape(Rectangle())
     .buttonStyle(.plain)
     .disabled(isLocked)
     .help(title)
     .accessibilityLabel(title)
+    .accessibilityValue(detail)
     .accessibilityAddTraits(selected ? .isSelected : [])
+  }
+
+  private func choiceSurface(_ selected: Bool) -> some View {
+    let fill = selected ? MenuBarTokens.tintFill(RedeBrand.violet, colorScheme: colorScheme)
+      : MenuBarTokens.cardFill(colorScheme: colorScheme).opacity(0.4)
+    let border = selected ? MenuBarTokens.tintStroke(RedeBrand.violet, colorScheme: colorScheme)
+      : MenuBarTokens.cardStroke(colorScheme: colorScheme)
+    let shape = RoundedRectangle(cornerRadius: OnboardingChrome.cardCornerRadius)
+    return shape.fill(fill).overlay(shape.strokeBorder(border, lineWidth: selected ? 1 : 0.5))
   }
 
   /// What comes next on the local path. Honest about the one thing that needs the internet: loading

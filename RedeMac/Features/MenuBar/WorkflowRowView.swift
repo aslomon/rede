@@ -1,156 +1,79 @@
 import SwiftUI
 
 struct WorkflowRowView: View {
-  let type: WorkflowType
-  let enabled: Bool
-  var customName: String? = nil
-  var subtitle: String? = nil
-  var hotkeyLabel: String? = nil
-  // Spec change #6/#7: parent passes its @Namespace for cross-row glass morphing
-  var namespace: Namespace.ID
+  let config: ModeConfig
+  let name: String
+  let available: Bool
+  let configured: Bool
+  let hotkey: String
+  let detail: String
+  let namespace: Namespace.ID
   let action: () -> Void
-
-  @State private var isHovered = false
-  // Spec change #8: selfNamespace as fallback if caller cannot provide one.
-  // In practice callers always pass rowNamespace from MainPageView.
-  @Namespace private var selfNamespace
-  @Environment(\.colorScheme) private var colorScheme
+  @State private var hovered = false
 
   var body: some View {
     Button(action: action) {
       HStack(spacing: 12) {
-        iconTile
-        labelStack
-        Spacer()
-        HotkeyBadge(label: hotkeyLabel ?? type.hotkeyLabel, enabled: enabled)
-          .opacity(enabled ? 1 : 0.4)
-          .accessibilityHidden(true)
+        Image(systemName: config.slot.icon)
+          .font(.system(size: 16, weight: .medium))
+          .foregroundStyle(hovered ? RedeBrand.violet : .primary)
+          .frame(width: 24)
+        Text(name)
+          .font(.system(size: 14, weight: .medium))
+          .foregroundStyle(config.isEnabled ? .primary : .secondary)
+          .lineLimit(1)
+        Spacer(minLength: 4)
+        if !config.isEnabled {
+          Text("aus").font(.system(size: 11)).foregroundStyle(.secondary)
+        } else if !available && configured {
+          if hovered {
+            Text("einrichten").font(.system(size: 11)).foregroundStyle(.secondary)
+          } else {
+            Image(systemName: "wrench").foregroundStyle(.secondary).accessibilityHidden(true)
+          }
+        }
+        HotkeyBadge(label: hotkey, enabled: available)
       }
       .padding(.horizontal, 12)
-      .padding(.vertical, 8)
-      // Spec change #7: .glassRowBackground replaces the rowBackground computed var
-      .glassRowBackground(
-        id: AnyHashable(type.rawValue),
-        namespace: namespace,
-        isHovered: isHovered,
-        accentColor: type.accentColorValue
-      )
-      .padding(.horizontal, 6)
+      .frame(minHeight: 45)
+      .glassRowBackground(id: AnyHashable(config.id), namespace: namespace, isHovered: hovered,
+                          accentColor: config.slot.accentColorValue)
       .contentShape(Rectangle())
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(accessibilityLabel)
-      .accessibilityHint(accessibilityHint)
     }
     .buttonStyle(.plain)
-    .disabled(!enabled)
-    .opacity(enabled ? 1 : 0.5)
-    .onHover { hovering in
-      withRedeAnimation(.easeOut(duration: 0.12)) {
-        isHovered = hovering
-      }
+    .padding(.horizontal, 6)
+    .help(available ? detail : hint)
+    .accessibilityLabel(name + ", " + hotkey)
+    .accessibilityHint(hint)
+    .onHover { value in
+      withRedeAnimation(.easeOut(duration: 0.12)) { hovered = value }
     }
   }
 
-  // MARK: - Accessibility
-
-  private var accessibilityLabel: String {
-    "\(customName ?? type.displayName), \(subtitle ?? type.subtitle)"
-  }
-
-  private var accessibilityHint: String {
-    enabled ? "Startet die Aufnahme" : "Nicht verfügbar — in Einstellungen einrichten"
-  }
-
-  // MARK: - Icon tile with per-mode accent
-
-  private var iconTile: some View {
-    ZStack {
-      RoundedRectangle(cornerRadius: 10)
-        .fill(
-          isHovered && enabled
-            ? MenuBarTokens.tintFill(type.accentColorValue, colorScheme: colorScheme)
-              .opacity(1.3)  // slightly brighter on hover
-            : MenuBarTokens.tintFill(type.accentColorValue, colorScheme: colorScheme)
-        )
-        .overlay(
-          RoundedRectangle(cornerRadius: 10)
-            .strokeBorder(
-              MenuBarTokens.tintStroke(type.accentColorValue, colorScheme: colorScheme),
-              lineWidth: 0.5
-            )
-        )
-        .frame(width: 36, height: 36)
-
-      Image(systemName: type.icon)
-        .font(.system(size: 15, weight: .semibold))
-        .foregroundStyle(type.accentColorValue)
-        .accessibilityHidden(true)
-    }
-  }
-
-  // MARK: - Name + subtitle + readiness dot
-
-  private var labelStack: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      HStack(spacing: 5) {
-        Text(customName ?? type.displayName)
-          .font(.system(size: 13, weight: .medium))
-          .foregroundStyle(enabled ? .primary : .secondary)
-          .lineLimit(1)
-
-        if enabled {
-          Circle()
-            .fill(type.accentColorValue)
-            .frame(width: 5, height: 5)
-            .accessibilityHidden(true)
-        } else {
-          Image(systemName: "exclamationmark.circle")
-            .font(.system(size: 10, weight: .medium))
-            .foregroundStyle(.orange)
-            .accessibilityHidden(true)
-        }
-      }
-
-      Text(subtitle ?? type.subtitle)
-        .font(.system(size: 11))
-        .foregroundStyle(enabled ? Color.secondary : Color.secondary.opacity(0.6))
-        .lineLimit(1)
-    }
+  private var hint: String {
+    if !config.isEnabled { return "modus in den einstellungen aktivieren" }
+    if !available { return configured ? "modell oder zugang einrichten" : "diktat einrichten" }
+    return "aufnahme starten · " + detail
   }
 }
-
-// MARK: - Hotkey Badge
 
 struct HotkeyBadge: View {
   let label: String
   let enabled: Bool
-  // Spec change #9: colorScheme kept for the disabled opacity path in keycapText
-  @Environment(\.colorScheme) private var colorScheme
 
   var body: some View {
-    HStack(spacing: 3) {
-      ForEach(label.components(separatedBy: " + "), id: \.self) { key in
-        // Spec change #9: MenuBarTokens.keycapText replaces keyTextColor computed var
+    HStack(spacing: 4) {
+      ForEach(Array(label.components(separatedBy: " + ").enumerated()), id: \.offset) { _, key in
         Text(key)
-          .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-          .foregroundStyle(
-            enabled
-              ? MenuBarTokens.keycapText(colorScheme: colorScheme)
-              : MenuBarTokens.keycapText(colorScheme: colorScheme).opacity(0.4)
-          )
+          .font(.system(size: 11, weight: .medium, design: .rounded))
+          .lineLimit(1)
+          .foregroundStyle(enabled ? .primary : .secondary)
           .padding(.horizontal, 7)
-          .padding(.vertical, 4)
-          // Spec change #9: .liquidGlassKeycap() replaces RoundedRectangle fill + strokeBorder
-          // On macOS 26: .glassEffect(.clear, in: .rect(cornerRadius: 6))
-          // On macOS 14–25: KeycapFallbackModifier (MenuBarTokens.keycapFill/keycapStroke)
-          .liquidGlassKeycap()
-          // Shadow only on macOS 14–25 path (glass provides its own depth on macOS 26)
-          .shadow(
-            color: colorScheme == .dark ? Color.black.opacity(0.10) : Color.black.opacity(0.06),
-            radius: 1.2,
-            y: 0.6
-          )
+          .frame(minWidth: 24, minHeight: 22)
+          .background(.primary.opacity(0.055), in: .rect(cornerRadius: 5))
+          .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.primary.opacity(0.10)))
       }
     }
+    .fixedSize()
   }
 }
