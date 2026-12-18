@@ -14,6 +14,7 @@ struct KeyFieldConfig: Equatable {
   var previews = true
   var showsMicrophone = true
   var handleWidth: CGFloat = 0
+  var edgeMargin: CGFloat = 0
 }
 
 /// One UIView owns every touch, so two thumbs, slides and gestures never fight a gesture-recognizer system.
@@ -35,7 +36,8 @@ final class KeyboardSurfaceView: UIView, UIInputViewAudioFeedback {
 
   var sessions: [ObjectIdentifier: TouchSession] = [:]
   var edgeTouch: EdgeTouch?
-  var keyWidth: CGFloat { max(0, bounds.width - config.handleWidth) }
+  var fieldWidth: CGFloat { max(0, bounds.width - config.edgeMargin) }
+  var keyWidth: CGFloat { max(0, fieldWidth - config.handleWidth) }
   var popupPool: [KeyPopupView] = []
   var heldShiftTouch: ObjectIdentifier?
   var shiftUsedWhileHeld = false
@@ -84,7 +86,8 @@ final class KeyboardSurfaceView: UIView, UIInputViewAudioFeedback {
   /// above all the held waveform key — is never interrupted.
   func apply(_ new: KeyFieldConfig) {
     let old = config
-    if old.keyboardType != new.keyboardType || old.handleWidth != new.handleWidth || old.split != new.split {
+    if old.keyboardType != new.keyboardType || old.handleWidth != new.handleWidth
+      || old.edgeMargin != new.edgeMargin || old.split != new.split || old.returnKey != new.returnKey {
       cancelEdgeTouch()
     }
     config = new
@@ -106,7 +109,8 @@ final class KeyboardSurfaceView: UIView, UIInputViewAudioFeedback {
   }
 
   private func makeContext() -> KeyContext {
-    let width = keyWidth
+    // Keep the existing alphabet breakpoint when the grip gets wider.
+    let width = keyWidth + max(0, config.handleWidth - 20)
     let alphabetic = page == .letters || page == .numbers || page == .symbols
     return KeyContext(
       keyboardType: config.keyboardType, returnKey: config.returnKey, needsGlobe: config.needsGlobe,
@@ -122,12 +126,13 @@ final class KeyboardSurfaceView: UIView, UIInputViewAudioFeedback {
   override func layoutSubviews() {
     super.layoutSubviews()
     guard bounds.width > 0, bounds.height > 0 else { return }
-    if let edgeTouch, edgeTouch.width != bounds.width || edgeTouch.height != bounds.height {
+    if let edgeTouch, edgeTouch.width != fieldWidth || edgeTouch.height != bounds.height {
       cancelEdgeTouch()
     }
     let context = makeContext()
     let rebuilt = context != builtContext
     if rebuilt {
+      if builtContext != nil { cancelEdgeTouch() }
       // The held waveform and a 123 slide outlive the rebuild; every other finger ends here.
       cancelSessions { !$0.survivesRebuild }
       builtContext = context

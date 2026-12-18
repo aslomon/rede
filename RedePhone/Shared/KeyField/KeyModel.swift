@@ -118,6 +118,16 @@ enum KeyCopy {
     }
   }
 
+  /// A symbol in front of the word only where it removes all doubt: send and search.
+  /// The paper plane, not an up arrow, so send never reads as a second shift key.
+  static func returnSymbol(_ type: UIReturnKeyType) -> String? {
+    switch type {
+    case .send: "paperplane.fill"
+    case .google, .search, .yahoo: "magnifyingglass"
+    default: nil
+    }
+  }
+
   static func name(forCharacter value: String) -> String {
     names[value] ?? value
   }

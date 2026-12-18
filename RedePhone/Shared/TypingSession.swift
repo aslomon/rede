@@ -41,6 +41,7 @@ final class TypingSession {
     var returnKey = UIReturnKeyType.default
     var capitalization = UITextAutocapitalizationType.sentences
     var needsGlobe = false
+    var trailingClearance: CGFloat = 0
     var allowsSuggestions = true
     var uppercase = false
     var suggestions: [String] = []

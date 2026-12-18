@@ -129,6 +129,10 @@ extension KeyboardSurfaceView {
     let horizontal = point.x - session.start.x
     let vertical = point.y - session.start.y
     switch spec.kind {
+    case .returnKey where config.handleWidth > 0 && !EdgeTouch.isActionTap(from: session.start, to: point):
+      // A second thumb can prevent edge recognition. A drag must still disarm
+      // Send, even if it reverses and lifts exactly where it started.
+      discardKey(identifier)
     case .delete where -horizontal >= KeyMetrics.wordSwipeStart && abs(horizontal) > abs(vertical):
       session.hold?.cancel()
       sessions[identifier]?.mode = .wordDelete(steps: 0)

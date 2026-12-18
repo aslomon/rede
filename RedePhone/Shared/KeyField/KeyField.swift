@@ -41,6 +41,7 @@ public struct KeyField: View {
   public let previews: Bool
   public let showsMicrophone: Bool
   let handleWidth: CGFloat
+  let edgeMargin: CGFloat
   public let action: (KeyAction) -> Void
 
   public init(
@@ -57,6 +58,7 @@ public struct KeyField: View {
     previews: Bool = true,
     showsMicrophone: Bool = true,
     handleWidth: CGFloat = 0,
+    edgeMargin: CGFloat = 0,
     action: @escaping (KeyAction) -> Void
   ) {
     self.uppercase = uppercase
@@ -72,6 +74,7 @@ public struct KeyField: View {
     self.previews = previews
     self.showsMicrophone = showsMicrophone
     self.handleWidth = handleWidth
+    self.edgeMargin = edgeMargin
     self.action = action
   }
 
@@ -92,7 +95,7 @@ public struct KeyField: View {
         uppercase: uppercase, keyboardType: keyboardType, returnKey: returnKey,
         needsGlobe: needsGlobe, split: split, recording: recording,
         largerLetters: largerLetters, numberRow: numberRow, compactAlphabet: compactAlphabet,
-        previews: previews, showsMicrophone: showsMicrophone, handleWidth: handleWidth),
+        previews: previews, showsMicrophone: showsMicrophone, handleWidth: handleWidth, edgeMargin: edgeMargin),
       feedback: feedback, action: action)
   }
 }

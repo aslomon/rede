@@ -51,6 +51,7 @@ struct TypingBoard: View {
             }
         }
         .modifier(VoiceChipLayer(speech: speech, typing: typing))
+        .padding(.trailing, typing.trailingClearance)
         .clipped()
         .buttonStyle(.plain)
         .animation(motion, value: showingSpeech)
@@ -131,8 +132,9 @@ struct TypingBoard: View {
                 if typing.options.entry == .edge {
                     rail.frame(height: typing.options.railHeight)
                         .allowsHitTesting(!typing.speechHeld)
-                    EdgeMicrophone(typing: typing, split: split) { width in
-                        field(split: split, handleWidth: width)
+                    let freeSide = typing.options.layout == .left && !space.divided ? space.width - width : 0
+                    EdgeMicrophone(typing: typing, split: split, freeSide: freeSide) { strip, margin in
+                        field(split: split, handleWidth: strip, edgeMargin: margin)
                     }
                         .zIndex(1)
                 } else {
@@ -153,7 +155,7 @@ struct TypingBoard: View {
         .onChange(of: offer) { choosing = false }
     }
 
-    private func field(split: Bool, handleWidth: CGFloat = 0) -> some View {
+    private func field(split: Bool, handleWidth: CGFloat = 0, edgeMargin: CGFloat = 0) -> some View {
         let options = typing.options
         return KeyField(uppercase: typing.uppercase, keyboardType: typing.keyboardType,
                         returnKey: typing.returnKey, needsGlobe: typing.needsGlobe,
@@ -161,7 +163,7 @@ struct TypingBoard: View {
                         largerLetters: options.largerLetters, numberRow: options.numberRow && !typing.numeric,
                         compactAlphabet: options.compactAlphabet, previews: options.previews,
                         showsMicrophone: options.entry == .chooser, handleWidth: handleWidth,
-                        action: typing.handle)
+                        edgeMargin: edgeMargin, action: typing.handle)
     }
 
     @ViewBuilder private var rail: some View {

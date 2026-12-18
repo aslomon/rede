@@ -56,8 +56,8 @@ enum KeyLayoutBuilder {
       items: [spacer(0.5)] + digits + [spacer(0.5)], splitAfter: 6, unitFloor: 6)
   }
 
-  /// Comma / period slots, adapted to the field type.
-  private static func bottomPunctuation(_ context: KeyContext) -> (KeySpec, KeySpec) {
+  /// Comma / period slots, adapted to the field type. Also read by the return-width plan.
+  static func bottomPunctuation(_ context: KeyContext) -> (KeySpec, KeySpec) {
     let period = { (extras: [String]) in
       character(
         ".", weight: 0.85,
@@ -139,15 +139,8 @@ enum KeyLayoutBuilder {
     _ context: KeyContext, total: CGFloat, lead: KeySpec,
     left: KeySpec?, right: KeySpec?
   ) -> RowSpec {
-    var leftItems = [lead]
-    if context.needsGlobe {
-      leftItems.append(KeySpec(kind: .globe, weight: 0.95, style: .function, symbol: "globe"))
-    }
-    leftItems.append(KeySpec(kind: .emoji, weight: 0.95, style: .function, symbol: "face.smiling"))
-    if let left { leftItems.append(left) }
-    var rightItems = [returnKey(context, weight: 1.7)]
-    if context.showsMicrophone { rightItems.insert(microphone(1.2), at: 0) }
-    if let right { rightItems.insert(right, at: 0) }
+    let (leftItems, besideReturn) = bottomSides(context, lead: lead, left: left, right: right)
+    let rightItems = besideReturn + [returnKey(context, weight: returnWeight(context, total: total))]
 
     let leftWeight = leftItems.reduce(0) { $0 + $1.weight }
     let rightWeight = rightItems.reduce(0) { $0 + $1.weight }
@@ -161,5 +154,21 @@ enum KeyLayoutBuilder {
     return RowSpec(
       items: leftItems + [space(max(1.5, total - leftWeight - rightWeight))] + rightItems,
       splitAfter: nil)
+  }
+
+  /// The keys left of the space bar, and the keys between the space bar and return.
+  static func bottomSides(
+    _ context: KeyContext, lead: KeySpec, left: KeySpec?, right: KeySpec?
+  ) -> (left: [KeySpec], beforeReturn: [KeySpec]) {
+    var leftItems = [lead]
+    if context.needsGlobe {
+      leftItems.append(KeySpec(kind: .globe, weight: 0.95, style: .function, symbol: "globe"))
+    }
+    leftItems.append(KeySpec(kind: .emoji, weight: 0.95, style: .function, symbol: "face.smiling"))
+    if let left { leftItems.append(left) }
+    var rightItems: [KeySpec] = []
+    if let right { rightItems.append(right) }
+    if context.showsMicrophone { rightItems.append(microphone(1.2)) }
+    return (leftItems, rightItems)
   }
 }

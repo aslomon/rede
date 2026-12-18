@@ -62,8 +62,7 @@ final class KeyView: UIView {
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    label.frame = bounds.insetBy(dx: 2, dy: 0)
-    icon.frame = bounds
+    layoutGlyphs()
     layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath
     ring.frame = bounds.insetBy(dx: 2, dy: 2)
     ring.cornerRadius = max(layer.cornerRadius - 2, 2)
@@ -76,8 +75,9 @@ final class KeyView: UIView {
     label.text = content.text
     label.isHidden = content.text == nil
     if let symbol = content.symbol {
+      // The action key's symbol matches the weight of its semibold word.
       let configuration = UIImage.SymbolConfiguration(
-        pointSize: content.symbolSize, weight: .medium)
+        pointSize: content.symbolSize, weight: style == .action ? .semibold : .medium)
       icon.image = UIImage(systemName: symbol, withConfiguration: configuration)
     } else {
       icon.image = nil
@@ -85,7 +85,36 @@ final class KeyView: UIView {
     icon.isHidden = content.symbol == nil
     setRecording(content.isRecording)
     refreshFill()
+    setNeedsLayout()
   }
+
+  /// One glyph fills the key. A symbol with a word (send, search) is set as a centred pair; when
+  /// the pair does not fit, even with the word slightly condensed, the symbol stays alone and the
+  /// word remains the spoken name.
+  private func layoutGlyphs() {
+    label.frame = bounds.insetBy(dx: 2, dy: 0)
+    icon.frame = bounds
+    guard let image = icon.image, let text = label.text, !text.isEmpty else { return }
+    let spacing: CGFloat = 4
+    let padding: CGFloat = 6
+    let iconWidth = ceil(image.size.width)
+    let font: UIFont = label.font ?? KeyFont.rounded(15, .semibold)
+    let textWidth = ceil((text as NSString).size(withAttributes: [.font: font]).width)
+    let room = bounds.width - 2 * padding - iconWidth - spacing
+    guard room >= textWidth * Self.pairCondenseLimit else {
+      label.isHidden = true
+      return
+    }
+    label.isHidden = false
+    let wordWidth = min(textWidth, room)
+    let start = (bounds.width - iconWidth - spacing - wordWidth) / 2
+    icon.frame = CGRect(x: start, y: 0, width: iconWidth, height: bounds.height)
+    label.frame = CGRect(
+      x: start + iconWidth + spacing, y: 0, width: wordWidth, height: bounds.height)
+  }
+
+  /// How far the word of a symbol-and-word pair may shrink before the symbol stands alone.
+  private static let pairCondenseLimit: CGFloat = 0.88
 
   /// Fades glyphs while the space bar acts as a trackpad.
   func setDimmed(_ dimmed: Bool) {

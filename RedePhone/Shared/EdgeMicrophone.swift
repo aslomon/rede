@@ -38,7 +38,8 @@ extension TypingSession {
 struct EdgeMicrophone<Keys: View>: View {
     let typing: TypingSession
     let split: Bool
-    @ViewBuilder let keys: (CGFloat) -> Keys
+    let freeSide: CGFloat
+    @ViewBuilder let keys: (CGFloat, CGFloat) -> Keys
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -48,9 +49,11 @@ struct EdgeMicrophone<Keys: View>: View {
             let width = proxy.size.width
             let span = split ? width * (1 - KeyMetrics.splitGapFraction) / 2 : width
             let strip = MicrophoneStrip.width(for: width)
+            let margin = max(0, freeSide) + typing.trailingClearance
             let extent = min(span, strip + (reduceMotion ? 0 : state.travel))
             ZStack(alignment: .trailing) {
-                keys(strip)
+                keys(strip, margin)
+                    .padding(.trailing, -margin)
                     .padding(.leading, split ? strip : 0)
                     .opacity(reduceMotion ? 1 : 1 - state.progress * 0.52)
                     .accessibilityHidden(moving)
@@ -78,7 +81,7 @@ struct MicrophoneStrip: View {
     var recording = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static func width(for width: CGFloat) -> CGFloat { min(28, max(20, width * 0.05)) }
+    static func width(for width: CGFloat) -> CGFloat { min(36, max(28, width * 0.072)) }
 
     private var symbol: String {
         if ready { return "lock.fill" }

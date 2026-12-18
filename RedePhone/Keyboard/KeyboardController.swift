@@ -7,7 +7,7 @@ final class KeyboardController: UIInputViewController, TypingTarget {
     private let remote = RemoteVoice()
     private var remembered = KeyboardAdjustments(KeyboardOptions())
     private var height: NSLayoutConstraint?
-    private var horizontalInsets: [NSLayoutConstraint] = []
+    private var leadingInset: NSLayoutConstraint?
     private var hosting: UIHostingController<ExtensionBoard>?
 
     override func viewDidLoad() {
@@ -26,16 +26,18 @@ final class KeyboardController: UIInputViewController, TypingTarget {
         let root = ExtensionBoard(typing: typing, remote: remote,
                                   hide: { [weak self] in self?.dismissKeyboard() })
         let child = UIHostingController(rootView: root)
-        child.view.backgroundColor = .clear
+        // The remote keyboard can pass touches through fully transparent pixels
+        // between glyphs and beside the grip. Keep one continuous input surface.
+        child.view.backgroundColor = UIColor.systemBackground.withAlphaComponent(0.02)
         child.view.translatesAutoresizingMaskIntoConstraints = false
         child.safeAreaRegions = []
         addChild(child)
         view.addSubview(child.view)
-        horizontalInsets = [
-            child.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            view.trailingAnchor.constraint(equalTo: child.view.trailingAnchor)
-        ]
-        NSLayoutConstraint.activate(horizontalInsets + [
+        let leading = child.view.leadingAnchor.constraint(equalTo: view.leadingAnchor)
+        leadingInset = leading
+        NSLayoutConstraint.activate([
+            leading,
+            child.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             child.view.topAnchor.constraint(equalTo: view.topAnchor),
             child.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
@@ -67,15 +69,15 @@ final class KeyboardController: UIInputViewController, TypingTarget {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        // The system paints the entire backdrop. Keep only a small thumb margin
-        // inside wide keyboards. Preserve clearance for the camera on short phones.
+        // Keep the entire right edge touchable, including the space beside the camera.
+        // Reserve that space visually inside the board instead of clipping its host.
         let safe = view.safeAreaInsets
         let short = traitCollection.verticalSizeClass == .compact
         let limit: CGFloat = short ? 54 : 12
-        for (inset, edge) in zip(horizontalInsets, [safe.left, safe.right]) {
-            let margin = min(limit, edge)
-            if inset.constant != margin { inset.constant = margin }
-        }
+        let left = min(limit, safe.left)
+        let right = min(limit, safe.right)
+        if leadingInset?.constant != left { leadingInset?.constant = left }
+        if typing.trailingClearance != right { typing.trailingClearance = right }
         sizeToFit()
         if typing.needsGlobe != needsInputModeSwitchKey { typing.needsGlobe = needsInputModeSwitchKey }
     }

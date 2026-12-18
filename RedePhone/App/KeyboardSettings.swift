@@ -127,7 +127,7 @@ struct KeyboardSettings: View {
   private var gestureSection: some View {
     Section("gesten") {
       if library.preferences.keyboard.entry == .edge {
-        gesture("von rechts ziehen", "freihändig", symbol: "mic.fill")
+        gesture("rechts über die tasten ziehen", "freihändig", symbol: "mic.fill")
         gesture("zurückziehen", "abbrechen", symbol: "arrow.right")
       } else {
         gesture("tastatur nach rechts", "tasten öffnen", symbol: "keyboard")
@@ -138,7 +138,7 @@ struct KeyboardSettings: View {
         Label("beim tippen die welle für ein kurzes diktat halten", systemImage: "waveform")
       }
       Label("leertaste ziehen, um den cursor zu bewegen", systemImage: "arrow.left.and.right")
-      Label("löschen halten oder nach links wischen", systemImage: "delete.left")
+      Label("löschen halten oder kurz nach links wischen", systemImage: "delete.left")
       Label("umschalt zweimal tippen für großbuchstaben", systemImage: "capslock")
     }.font(.subheadline)
   }
