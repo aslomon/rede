@@ -29,6 +29,7 @@ enum WritingDestination: String, Codable, Sendable {
 enum ModeDecision {
     private static let choices = [
         ["value": "dictation", "description": "Already worded text, ordinary chat, notes or uncertainty."],
+        ["value": "english", "description": "Explicit request to translate this message into English."],
         ["value": "mail", "description": "Email or instructions to compose a private message to a person."],
         ["value": "prompt", "description": "A task or prompt intended for an AI, not a request to draft a message."],
         ["value": "social", "description": "A public post, caption or announcement on a social network."]
@@ -41,6 +42,9 @@ enum ModeDecision {
         An explicit request for a prompt about email is prompt. Mentioning email alone is not mail.
         "Schreib Lisa, dass ich später komme" and "turn this into a short email to John" are mail.
         A direct request to a friend like 'Schreib mir wenn du da bist' is dictation. If unsure use dictation.
+        English words, names or a mention of English are not a translation request. Only choose english
+        if the speaker asks to translate their words into English. A prompt about translation stays prompt.
+        A recipient asked to translate a file is not a request to translate the dictation.
         Field hint: \(field.rawValue). A send key may mean chat. The hint never overrides spoken intent.
         """
     }
@@ -72,6 +76,7 @@ enum ModeDecision {
     private static func mode(_ label: String) -> WritingMode? {
         switch label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
         case "dictation": .dictation
+        case "english": .english
         case "mail": .mail
         case "prompt": .prompt
         case "social": .social
@@ -84,7 +89,8 @@ enum ModeDecision {
 
             Output exactly one word. Valid answers:
             dictation = literal wording or notes, mail = private correspondence,
-            social = public post, prompt = AI task. Do not write or answer the message.
+            english = translate the message into English, social = public post, prompt = AI task.
+            Do not write or answer the message.
             """)
         #if compiler(>=6.4)
         let options = GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 12)
@@ -111,7 +117,10 @@ enum ModeDecision {
               answer.confidence >= 0.65,
               let selected = answer.probabilities.first(where: { $0.value == answer.choice }),
               answer.probabilities.allSatisfy({ $0.value == answer.choice
-                  || $0.probability + 0.1 <= selected.probability }) else { return .dictation }
+                  || $0.probability + 0.1 <= selected.probability }) else {
+            return SpeechModeRouter.draftingRequest(words) ?? .dictation
+        }
+        if label == "dictation" { return SpeechModeRouter.draftingRequest(words) ?? .dictation }
         return mode(label) ?? .dictation
     }
 }

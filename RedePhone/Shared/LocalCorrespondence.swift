@@ -19,7 +19,8 @@ private struct MessageDraft {
 enum LocalCorrespondence {
     static func write(_ words: String, english: Bool, style: String, variation: String,
                       instruction: String) async throws -> String {
-        let task = ModeInstructions.localRules(english: english, instruction: instruction,
+        let assignment = english ? instruction : WritingMode.mail.localTask(instruction)
+        let task = ModeInstructions.localRules(english: english, instruction: assignment,
                                                style: style, variation: variation)
         let source = english ? words : separateDirections(words)
         let role = english ? """
@@ -54,11 +55,16 @@ enum LocalCorrespondence {
             + #"((?:herrn? |frau )?[\p{L}’-]+(?: (?-i:\p{Lu}[\p{L}’-]+))?)(?=\s*[,.:!?]|\s+dass\b|\s*$)"#
         let named = #"(?i)^(?:bitte )?schreibe? (?:bitte )?(?:an )?(?!mir\b|uns\b)"#
             + #"((?:herrn? |frau )?[\p{L}’-]+),?\s+dass "#
+        let formal = words.range(of: #"(?i)\b(?:herrn?|frau) \p{L}+"#, options: .regularExpression) != nil
+        let question = #"(?i)(?:^|(?<=[.!?\n]))\s*(?:bitte )?frage? (?:ihn|sie)(?: bitte)?,?\s+ob "#
+        let availability = question + #"(?:er|sie) ([^.!?\n]*?\bzeit) hat(?=[.?!]|$)[.?!]?"#
         return words
+            .replacingOccurrences(of: availability, with: formal ? " Haben Sie $1?" : " Hast du $1?",
+                                  options: .regularExpression)
             .replacingOccurrences(of: named, with: "\nEmpfänger: $1\nInhalt: ", options: .regularExpression)
             .replacingOccurrences(of: #"(?i)\b(?:bitte )?entschuldige dich (?:dafür|dafuer) und (?=mach(?:e)? daraus)"#,
                                   with: "Das tut mir leid. ", options: .regularExpression)
-            .replacingOccurrences(of: #"(?i)\b(?:bitte )?frage? (?:ihn|sie)(?: bitte)?,?\s+ob "#,
+            .replacingOccurrences(of: question,
                                   with: "\nFrage an den Empfänger: Ob ", options: .regularExpression)
             .replacingOccurrences(of: request, with: "\nEmpfänger: $1\n",
                                   options: .regularExpression)

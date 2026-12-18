@@ -40,7 +40,7 @@ struct InputChoice: View {
             MovingChoices(typing: typing, gutter: space.gutter)
         }
         .contentShape(Rectangle())
-        .gesture(slide(width: space.width - 28))
+        .gesture(slide(width: space.width - 28, gap: space.gutter))
         .padding(.horizontal, 14)
         .padding(.top, 8)
         .padding(.bottom, 4)
@@ -108,11 +108,12 @@ struct InputChoice: View {
         }.accessibilityLabel("abbrechen")
     }
 
-    private func slide(width: CGFloat) -> some Gesture {
+    private func slide(width: CGFloat, gap: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .updating($down) { _, state, _ in state = true }
             .onChanged { value in
                 if began == nil {
+                    guard abs(value.startLocation.x - width / 2) >= gap / 2 else { return }
                     began = value.time
                     startedRight = value.startLocation.x >= width / 2
                     typing.pressChoice(voice: startedRight)
@@ -153,7 +154,7 @@ struct InputChoice: View {
     }
 
     private func finishKeyboard() {
-        guard !typing.keySlide.moved || typing.keySlide.ready else {
+        guard typing.keySlide.ready else {
             typing.endChoice()
             return
         }

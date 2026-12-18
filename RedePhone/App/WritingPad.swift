@@ -83,7 +83,7 @@ final class WritingPad: TypingTarget {
         editor?.resignFirstResponder()
         editor?.inputView = UIView(frame: .zero)
         editor?.reloadInputViews()
-        typing.choosingInput = true
+        typing.resetEntry()
         typing.refresh()
     }
 
@@ -152,8 +152,8 @@ struct PadEditor: UIViewRepresentable {
         func textViewDidChange(_ view: UITextView) { pad.update(view) }
         func textViewDidChangeSelection(_ view: UITextView) { pad.update(view) }
         func textViewDidBeginEditing(_ view: UITextView) {
+            if !pad.boardVisible && !pad.useSystem { pad.typing.resetEntry() }
             pad.boardVisible = !pad.useSystem
-            if !pad.useSystem { pad.typing.choosingInput = false }
         }
         func textViewShouldBeginEditing(_ textView: UITextView) -> Bool { true }
     }

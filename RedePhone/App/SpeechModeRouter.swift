@@ -20,7 +20,14 @@ enum SpeechModeRouter {
             + #"(?:(?:kurze|kurzen|freundliche|höfliche|short|brief|polite|friendly) ){0,2}"#
         if matches(closing, directive + #"(?:e ?mail|mail)\b"#) { return .mail }
         if matches(closing, directive + #"(?:(?:ki|ai) )?prompt\b"#) { return .prompt }
-        if matches(closing, directive + #"(?:linkedin|instagram|social media|tweet)\b"#) { return .social }
+        let post = #"(?:linkedin|instagram|social media|tweet|post|beitrag|caption|reel|story)\b"#
+        if matches(closing, directive + post) { return .social }
+        let target = #"(?:ins englische|auf englisch)"#
+        let translate = #"(?:übersetze? (?:mir |das |dies |es |folgendes |bitte )*"# + target
+            + #"|translate (?:this )?(?:to|into) english)"#
+        if matches(text, #"^(?:bitte )?"# + translate + #"\b"#)
+            || matches(closing, #"\b"# + translate + #"(?: bitte)?$"#)
+            || matches(closing, #"\b"# + target + #" übersetzen$"#) { return .english }
         let named = #"^(?:bitte )?schreibe? (?:bitte )?(?:an )?(?!(?:mir|uns|dir|ihm|ihr) )"#
             + #"(?:(?:herrn?|frau) )?\p{L}+ (?:dass|ich|wir|er|sie)\b"#
         if matches(text, named) { return .mail }

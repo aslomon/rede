@@ -11,6 +11,7 @@ struct TypingBoard: View {
     var dismiss: (() -> Void)?
     var showOptions: (() -> Void)?
     var hide: (() -> Void)?
+    var restoreDraft: (() -> Void)?
     @State private var choosing = false
     @State private var quickSettings = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -19,7 +20,7 @@ struct TypingBoard: View {
     private var showingSpeech: Bool {
         guard active && !typing.pressing else { return false }
         // Keep the drag target and its signal alive until the finger actually lifts.
-        return !typing.choosingInput || !typing.speechHeld
+        return !typing.speechHeld || (!typing.choosingInput && typing.options.entry == .chooser)
     }
     private var motion: Animation? { reduceMotion ? nil : .snappy(duration: 0.19) }
 
@@ -126,10 +127,17 @@ struct TypingBoard: View {
             let split = !oneHand && space.width >= 560 &&
                 (typing.options.layout == .automatic || space.divided)
             VStack(spacing: 0) {
-                rail.frame(height: typing.options.railHeight)
-                    .modifier(PullToChooser(typing: typing, width: space.width - 28))
-                field(split: split).zIndex(1)
-                    .allowsHitTesting(!typing.keySlide.returning)
+                if typing.options.entry == .edge {
+                    rail.frame(height: typing.options.railHeight)
+                        .allowsHitTesting(!typing.speechHeld)
+                    EdgeMicrophone(typing: typing, split: split) { field(split: split) }
+                        .zIndex(1)
+                } else {
+                    rail.frame(height: typing.options.railHeight)
+                        .modifier(PullToChooser(typing: typing, width: space.width - 28))
+                    field(split: split).zIndex(1)
+                        .allowsHitTesting(!typing.keySlide.returning)
+                }
             }
             .frame(width: width, height: proxy.size.height)
             .frame(width: space.width, alignment: typing.options.layout == .right ? .trailing : .leading)
@@ -148,7 +156,8 @@ struct TypingBoard: View {
                         returnKey: typing.returnKey, needsGlobe: typing.needsGlobe,
                         split: split, recording: active, feedback: options.feedback,
                         largerLetters: options.largerLetters, numberRow: options.numberRow && !typing.numeric,
-                        compactAlphabet: options.compactAlphabet, previews: options.previews, action: typing.handle)
+                        compactAlphabet: options.compactAlphabet, previews: options.previews,
+                        showsMicrophone: options.entry == .chooser, action: typing.handle)
     }
 
     @ViewBuilder private var rail: some View {
@@ -161,10 +170,14 @@ struct TypingBoard: View {
                 ThumbLayoutPicker(selection: Bindable(typing).options.layout)
                 tool("checkmark", "fertig") { choosing = false }
             } else {
-                tool("rectangle.split.2x1", "tastatur ausrichten") { choosing = true }
+                if let restoreDraft {
+                    tool("text.bubble.fill", "letztes diktat prüfen", restoreDraft)
+                } else {
+                    tool("rectangle.split.2x1", "tastatur ausrichten") { choosing = true }
+                }
                 RevisionButtons(typing: typing)
+                ModeControl(typing: typing, compact: true)
                 if typing.suggestions.isEmpty {
-                    ModeControl(typing: typing, compact: true)
                     Spacer(minLength: 0)
                     tool("slider.horizontal.3", "anpassen") {
                         if let showOptions { showOptions() } else { quickSettings = true }
@@ -216,6 +229,8 @@ private struct QuickSettings: View {
             }
             ScrollView {
                 VStack(spacing: 10) {
+                    EntryPicker(entry: $typing.options.entry)
+                    Text(typing.options.entry.hint).font(.footnote).foregroundStyle(.secondary)
                     Picker("größe", selection: $typing.options.size) {
                         ForEach(KeySize.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }.pickerStyle(.segmented)

@@ -75,7 +75,7 @@ final class Studio {
             if library.preferences.rememberHistory { library.save(words, mode: mode, generated: generated) }
             guard recover, !words.isEmpty else { return }
             deferredText += (deferredText.isEmpty ? "" : "\n") + words
-            pad.typing.choosingInput = true
+            pad.typing.resetEntry()
         }
         dictation.onResult = { [weak self] words, cloud in
             guard let self else { return }
@@ -188,7 +188,7 @@ final class Studio {
         guard let words = unclaimedSpeech else { return }
         unclaimedSpeech = nil
         deferredText += (deferredText.isEmpty ? "" : "\n") + words
-        pad.typing.choosingInput = true
+        pad.typing.resetEntry()
         if !pad.boardVisible { show("original zum einfügen bereit") }
     }
 

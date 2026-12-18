@@ -18,8 +18,8 @@ enum RealtimeWire {
   private static let encoder = JSONEncoder()
   private static let decoder = JSONDecoder()
 
-  static func sessionUpdate(languageCode: String?) -> String? {
-    encode(SessionUpdate(languageCode: languageCode))
+  static func sessionUpdate(languageCode: String?, delay: String? = "minimal") -> String? {
+    encode(SessionUpdate(languageCode: languageCode, delay: delay))
   }
 
   static func frame(_ outbound: Outbound) -> String? {
@@ -53,32 +53,32 @@ private struct SessionUpdate: Encodable {
   let type = "session.update"
   let session: Session
 
-  init(languageCode: String?) {
-    session = Session(languageCode: languageCode)
+  init(languageCode: String?, delay: String?) {
+    session = Session(languageCode: languageCode, delay: delay)
   }
 
   struct Session: Encodable {
     let type = "transcription"
     let audio: Audio
 
-    init(languageCode: String?) {
-      audio = Audio(input: Input(languageCode: languageCode))
+    init(languageCode: String?, delay: String?) {
+      audio = Audio(input: Input(languageCode: languageCode, delay: delay))
     }
   }
 
   struct Audio: Encodable { let input: Input }
 
   enum AudioKeys: String, CodingKey {
-      case format, transcription
-      case turnDetection = "turn_detection"
-    }
+    case format, transcription
+    case turnDetection = "turn_detection"
+  }
 
   struct Input: Encodable {
     let format = Format()
     let transcription: Transcription
 
-    init(languageCode: String?) {
-      transcription = Transcription(languages: languageCode.map { [$0] })
+    init(languageCode: String?, delay: String?) {
+      transcription = Transcription(languages: languageCode.map { [$0] }, delay: delay)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -97,6 +97,7 @@ private struct SessionUpdate: Encodable {
   struct Transcription: Encodable {
     let model = SpeechEndpoint.liveModel
     let languages: [String]?
+    let delay: String?
   }
 }
 
@@ -104,34 +105,37 @@ private struct SessionUpdate: Encodable {
 struct ServerEvent: Decodable {
   let type: String
   let itemID: String?
+  let previousItemID: String?
+  let eventID: String?
   let delta: String?
   let transcript: String?
   let errorCode: String?
+  let rejectsDelay: Bool
 
   private enum CodingKeys: String, CodingKey {
     case type, delta, transcript, error
     case itemID = "item_id"
+    case previousItemID = "previous_item_id"
+    case eventID = "event_id"
   }
 
-  private enum ErrorKeys: String, CodingKey { case code, type }
   private struct ErrorBody: Decodable {
     let code: String?
     let type: String?
-
-    init(from decoder: Decoder) throws {
-      let container = try decoder.container(keyedBy: ErrorKeys.self)
-      code = try? container.decode(String.self, forKey: .code)
-      type = try? container.decode(String.self, forKey: .type)
-    }
+    let param: String?
   }
 
   init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     type = try container.decode(String.self, forKey: .type)
     itemID = try? container.decode(String.self, forKey: .itemID)
+    previousItemID = try? container.decode(String.self, forKey: .previousItemID)
+    eventID = try? container.decode(String.self, forKey: .eventID)
     delta = try? container.decode(String.self, forKey: .delta)
     transcript = try? container.decode(String.self, forKey: .transcript)
     let body = try? container.decode(ErrorBody.self, forKey: .error)
     errorCode = (body?.code ?? body?.type)?.lowercased()
+    rejectsDelay = body?.type == "invalid_request_error"
+      && body?.param?.split(separator: ".").last == "delay"
   }
 }

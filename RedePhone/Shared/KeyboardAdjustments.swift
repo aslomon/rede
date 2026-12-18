@@ -2,6 +2,7 @@ import Foundation
 
 /// Only layout and dictation choices sync back. Vocabulary and app settings stay owned by rede.
 struct KeyboardAdjustments: Codable, Equatable {
+    let entry: KeyboardEntry?
     let feedback: Bool?
     let mode: WritingMode?
     let variants: Bool?
@@ -13,6 +14,7 @@ struct KeyboardAdjustments: Codable, Equatable {
     let previews: Bool
 
     init(_ options: KeyboardOptions) {
+        entry = options.entry
         feedback = options.feedback
         mode = options.mode
         variants = options.variants
@@ -40,6 +42,7 @@ extension KeyboardOptions {
     mutating func apply(_ pending: KeyboardAdjustments.Pending) -> Bool {
         guard pending.baseline == basis, pending.appearance != KeyboardAdjustments(self) else { return false }
         let change = pending.appearance
+        entry = change.entry ?? entry
         feedback = change.feedback ?? feedback
         mode = change.mode ?? mode
         variants = change.variants ?? variants

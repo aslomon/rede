@@ -97,8 +97,8 @@ private struct ModeSettings: View {
             } footer: {
                 Text(
                     """
-                    „automatisch“ wählt nach dem diktat zwischen e-mail, prompt, social und diktat. \
-                    im zweifel gilt diktat. beim umschreiben zeigt rede bis zu zwei \
+                    „automatisch“ wählt nach dem diktat zwischen diktat, englisch, e-mail, prompt und social. \
+                    „englisch“ übersetzt nach dem sprechen. beim umschreiben zeigt rede bis zu zwei \
                     verschiedene vorschläge. jede variante ist ein eigener modellaufruf.
                     """
                 )
@@ -119,7 +119,7 @@ private struct ModeSettings: View {
                 Text("systemanweisungen")
             } footer: {
                 Text("deine anweisungen gelten auch in der tastatur. auto berücksichtigt das ganze diktat.")
-                if let reason = ModeInstructions.unavailableReason {
+                if !library.preferences.online, let reason = ModeInstructions.unavailableReason {
                     Text(reason + ". bis dahin bleibt in der tastatur der originaltext erhalten.")
                         .padding(.top, 4)
                 }

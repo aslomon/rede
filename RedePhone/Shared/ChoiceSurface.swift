@@ -18,6 +18,9 @@ struct ChoiceSurface<Caption: View>: View {
   let scale: CGFloat
   /// Press feedback for the content (1 at rest, 0.94 pressed).
   let sink: CGFloat
+  /// Optional direction arrows under the caption. They sit in the scaled content and take
+  /// no layout space, so symbol and caption never move for them.
+  var cue: ChoiceCue?
   @ViewBuilder let caption: Caption
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -31,7 +34,13 @@ struct ChoiceSurface<Caption: View>: View {
         caption
       }
       .padding(.horizontal, 8)
+      // The chip overhangs the caption by up to 8.5 pt. Reserve space below the
+      // caption even while the arrows are hidden so the chip stays anchored.
+      .overlay(alignment: .bottom) {
+        if let cue { ChoiceArrows(cue: cue).offset(y: 21) }
+      }
       // Lay the content out at its resting size, then shrink it: text never reflows.
+      .padding(.bottom, cue == nil ? 0 : 14)
       .frame(width: proxy.size.width / scale, height: proxy.size.height / scale)
       .scaleEffect(scale * sink)
       .frame(width: proxy.size.width, height: proxy.size.height)
@@ -70,6 +79,9 @@ struct ChoiceMetrics {
   let size: CGSize
   let gutter: CGFloat
 
+  /// The short layout is 132 pt. The content sits 7 pt above centre to leave
+  /// room for the arrows. Never toggle the cue in response to a press.
+  var cueFits: Bool { size.height >= 124 }
   var tile: CGFloat { max(1, (size.width - gutter) / 2) }
   var whole: CGRect { CGRect(origin: .zero, size: size) }
   var keyboardRest: CGRect { CGRect(x: 0, y: 0, width: tile, height: size.height) }

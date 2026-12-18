@@ -18,7 +18,7 @@ enum MicrophoneGuide {
         case .permissions:
             "Tippe in rede auf „mikrofon freigeben“. Schon erlaubt? Starte unter „…“ das Tastatur-Mikrofon."
         case .start:
-            "Tippe in rede auf „…“ und „tastatur-mikrofon“. Wechsle dann zurück und halte hier das Mikrofon gedrückt."
+            "Tippe in rede auf „…“ und „tastatur-mikrofon“. Wechsle dann zurück und starte hier das Diktat."
         }
     }
 }
@@ -42,9 +42,9 @@ struct MicrophoneHelp: View {
             }
             Button {
                 dismiss?()
-                typing.choosingInput = false
             } label: {
-                Label("weitertippen", systemImage: "keyboard").frame(minHeight: 44)
+                Label(typing.choosingInput ? "zur auswahl" : "weitertippen", systemImage: "keyboard")
+                    .frame(minHeight: 44)
             }.foregroundStyle(Ink.violet)
         }
         .frame(maxWidth: 490).padding(.horizontal, 20).padding(.vertical, 6)

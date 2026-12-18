@@ -65,6 +65,7 @@ struct KeyContext: Equatable, Sendable {
   var numberRow: Bool
   /// Larger key faces and glyphs.
   var larger: Bool
+  var showsMicrophone = true
 }
 
 /// Local shift state. The parent supplies auto-capitalization; the user can override it.

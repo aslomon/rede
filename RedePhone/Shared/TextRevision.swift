@@ -10,9 +10,17 @@ enum RevisionKind: String, CaseIterable {
     var instruction: String {
         switch self {
         case .proofread:
-            "Correct spelling, capitalization, punctuation and grammar. Keep the original phrasing and tone."
+            """
+            Proofread with the smallest possible changes. Correct grammar, spelling, capitals and punctuation.
+            Keep informal wording, dialect, paragraph order, names, pronouns and technical terms. If already
+            correct, return the text exactly as received. Never polish its style or expand abbreviations.
+            """
         case .rephrase:
-            "Rewrite the text in clear, natural language. Keep voice, formality, meaning and all facts."
+            """
+            Rewrite for clarity. Move the point to the front, clarify sentence boundaries and remove empty
+            repetition. Preserve the writer's voice, formality, intent, uncertainty and every constraint.
+            Keep requests as requests. Never add reassurance, offers, examples or a summary.
+            """
         }
     }
 }

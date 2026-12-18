@@ -8,6 +8,13 @@ struct KeyboardSettings: View {
 
   var body: some View {
     Form {
+      Section {
+        EntryPicker(entry: keyboard.entry)
+      } header: {
+        Text("startansicht")
+      } footer: {
+        Text(library.preferences.keyboard.entry.hint)
+      }
       layoutSection
       sizeSection
       keysSection
@@ -93,7 +100,7 @@ struct KeyboardSettings: View {
       Text(
         "3. vollzugriff erlauben. in rede das mikrofon freigeben, lokal auch die spracherkennung.")
       Text(
-        "4. halte in der tastatur das mikrofon. für verlauf und ersetzungen " +
+        "4. ziehe das mikrofon auf oder halte die mikrofonfläche. für verlauf und ersetzungen " +
         "starte zuerst in rede unter „…“ das tastatur-mikrofon.")
       Button("iOS-einstellungen öffnen", systemImage: "gearshape") {
         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
@@ -118,12 +125,18 @@ struct KeyboardSettings: View {
 
   /// Microphone gestures: hold, swipe left to lock hands-free, swipe right to cancel.
   private var gestureSection: some View {
-    Section("mikrofon halten") {
-      gesture("loslassen", "diktat abschließen", symbol: "hand.tap")
-      gesture("nach links ziehen", "freihändig halten", symbol: "lock")
-      gesture("nach rechts ziehen", "abbrechen", symbol: "xmark.circle")
-      gesture("kurz tippen", "hinweis zum halten", symbol: "hand.point.up")
-      Label("beim tippen die welle für ein kurzes diktat halten", systemImage: "waveform")
+    Section("gesten") {
+      if library.preferences.keyboard.entry == .edge {
+        gesture("rand nach links ziehen", "freihändig", symbol: "mic.fill")
+        gesture("zurückziehen", "abbrechen", symbol: "arrow.right")
+      } else {
+        gesture("tastatur nach rechts", "tasten öffnen", symbol: "keyboard")
+        gesture("loslassen", "diktat abschließen", symbol: "hand.tap")
+        gesture("nach links ziehen", "freihändig halten", symbol: "lock")
+        gesture("nach rechts ziehen", "abbrechen", symbol: "xmark.circle")
+        gesture("kurz tippen", "hinweis zum halten", symbol: "hand.point.up")
+        Label("beim tippen die welle für ein kurzes diktat halten", systemImage: "waveform")
+      }
       Label("leertaste ziehen, um den cursor zu bewegen", systemImage: "arrow.left.and.right")
       Label("löschen halten oder nach links wischen", systemImage: "delete.left")
       Label("umschalt zweimal tippen für großbuchstaben", systemImage: "capslock")

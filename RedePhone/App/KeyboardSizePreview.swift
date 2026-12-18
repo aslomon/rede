@@ -16,14 +16,20 @@ struct KeyboardSizePreview: View {
                 ? min(reference, max(320, reference * 0.86)) : reference
             let alignment: Alignment = options.layout == .right ? .trailing : .leading
             let scale = min(proxy.size.width / reference, proxy.size.height / height)
-            KeyField(uppercase: false, keyboardType: .default, returnKey: .default,
-                     needsGlobe: true, split: false, recording: false, feedback: false,
-                     largerLetters: options.largerLetters, numberRow: options.numberRow,
-                     compactAlphabet: options.compactAlphabet, previews: options.previews) { _ in }
-                .frame(width: width, height: height)
-                .frame(width: reference, alignment: alignment)
-                .scaleEffect(scale)
-                .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+            HStack(spacing: 0) {
+                KeyField(uppercase: false, keyboardType: .default, returnKey: .default,
+                         needsGlobe: true, split: false, recording: false, feedback: false,
+                         largerLetters: options.largerLetters, numberRow: options.numberRow,
+                         compactAlphabet: options.compactAlphabet, previews: options.previews,
+                         showsMicrophone: options.entry == .chooser) { _ in }
+                if options.entry == .edge {
+                    MicrophoneStrip().frame(width: MicrophoneStrip.width(for: width))
+                }
+            }
+            .frame(width: width, height: height)
+            .frame(width: reference, alignment: alignment)
+            .scaleEffect(scale)
+            .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
         }
         .frame(height: height * 0.82)
         .background(Ink.keyboard, in: .rect(cornerRadius: 16))

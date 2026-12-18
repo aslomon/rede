@@ -60,11 +60,12 @@ struct KeyboardModeMenu: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("modi schließen")
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 7) {
-                ForEach(WritingMode.allCases) { mode in
-                    modeButton(mode)
-                }
+            HStack(spacing: 7) {
+                ForEach([WritingMode.automatic, .dictation, .english]) { modeButton($0) }
             }
+            HStack(spacing: 7) {
+                ForEach([WritingMode.mail, .prompt, .social, .custom]) { modeButton($0) }
+            }.padding(.top, 4)
         }
         .padding(.horizontal, 15)
         .frame(maxWidth: 570)

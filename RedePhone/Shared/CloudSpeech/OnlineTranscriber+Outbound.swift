@@ -1,7 +1,7 @@
 import Foundation
 
 extension OnlineTranscriber {
-  /// Routes segmenter output to the socket queue. The socket opens lazily on the first audio.
+  /// Routes segmenter output to the socket queue. Never combine audio across a commit.
   func apply(_ actions: [SpeechSegmenter.Action]) {
     for action in actions {
       guard phase == .collecting || phase == .finishing else { return }
@@ -22,10 +22,17 @@ extension OnlineTranscriber {
     totalAudioBytes += pcm.count
     if totalAudioBytes > Self.maxSessionAudioBytes { return fail(.sessionLimitReached) }
     if queuedAudioBytes > Self.maxQueuedAudioBytes { return fail(.backlogOverflow) }
-    outbox.append(.audio(pcm))
+    // Send live buffers immediately. When the handshake or a slow send creates a
+    // backlog, combine adjacent buffers into at most 200 ms per queued message.
+    if case .audio(let previous) = outbox.last,
+      previous.count + pcm.count <= SpeechSegmenter.bytesPerSecond / 5 {
+      outbox[outbox.count - 1] = .audio(previous + pcm)
+    } else {
+      outbox.append(.audio(pcm))
+    }
   }
 
-  private func connect() {
+  func connect() {
     guard let key else { return fail(.invalidKey) }
     let socket = makeSocket(key)
     self.socket = socket
@@ -53,8 +60,9 @@ extension OnlineTranscriber {
     let outbound = outbox.removeFirst()
     guard let frame = RealtimeWire.frame(outbound) else { return fail(.protocolFailure) }
     isSending = true
-    Task { [weak self] in
+    sendTask = Task { [weak self] in
       do throws(OnlineTranscriberError) {
+        guard !Task.isCancelled, self?.socket != nil else { return }
         guard self?.allowed() == true else { throw OnlineTranscriberError.consentWithdrawn }
         try await socket.send(frame)
         self?.sendCompleted(outbound)
@@ -65,6 +73,8 @@ extension OnlineTranscriber {
   }
 
   private func sendCompleted(_ outbound: Outbound) {
+    guard phase == .collecting || phase == .finishing else { return }
+    sendTask = nil
     if case .audio(let pcm) = outbound { queuedAudioBytes -= pcm.count }
     isSending = false
     if phase == .finishing { armWatchdog(Self.finishTimeout) }
@@ -73,13 +83,17 @@ extension OnlineTranscriber {
   }
 
   func sendSessionUpdate() {
-    guard let socket, let update = RealtimeWire.sessionUpdate(languageCode: languageCode) else {
+    guard let socket,
+      let update = RealtimeWire.sessionUpdate(
+        languageCode: languageCode, delay: requestedDelay ? "minimal" : nil)
+    else {
       return fail(.protocolFailure)
     }
     guard allowed() else { return fail(.consentWithdrawn) }
     link = .configuring
-    Task { [weak self] in
+    sendTask = Task { [weak self] in
       do throws(OnlineTranscriberError) {
+        guard !Task.isCancelled, self?.socket != nil else { return }
         guard self?.allowed() == true else { throw OnlineTranscriberError.consentWithdrawn }
         try await socket.send(update)
       } catch {
@@ -133,6 +147,8 @@ extension OnlineTranscriber {
   }
 
   func teardown() {
+    sendTask?.cancel()
+    sendTask = nil
     receiveTask?.cancel()
     pingTask?.cancel()
     watchdog?.cancel()
@@ -143,6 +159,10 @@ extension OnlineTranscriber {
     socket = nil
     outbox = []
     queuedAudioBytes = 0
+    isSending = false
+    lastPartial = ""
+    segmenter = SpeechSegmenter()
+    resampler = PCM16Resampler()
     ledger.clear()
   }
 }

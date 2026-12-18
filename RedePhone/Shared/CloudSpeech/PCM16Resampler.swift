@@ -32,6 +32,11 @@ struct PCM16Resampler {
 
   mutating func convert(_ buffer: AVAudioPCMBuffer) -> Data? {
     guard buffer.frameLength > 0 else { return Data() }
+    var result = Data()
+    if let inputFormat, inputFormat != buffer.format {
+      guard let tail = flush() else { return nil }
+      result = tail
+    }
     guard let outputFormat = Self.outputFormat,
       let converter = converter(for: buffer.format, to: outputFormat)
     else { return nil }
@@ -48,7 +53,33 @@ struct PCM16Resampler {
     guard status != .error, conversionError == nil,
       let samples = output.int16ChannelData?[0]
     else { return nil }
-    return Data(bytes: samples, count: Int(output.frameLength) * MemoryLayout<Int16>.size)
+    result.append(Data(bytes: samples, count: Int(output.frameLength) * MemoryLayout<Int16>.size))
+    return result
+  }
+
+  /// Drain the sample-rate converter's filter delay before the last commit or a format change.
+  mutating func flush() -> Data? {
+    guard let converter else { return Data() }
+    defer {
+      self.converter = nil
+      inputFormat = nil
+    }
+    guard let output = AVAudioPCMBuffer(pcmFormat: converter.outputFormat, frameCapacity: 1024)
+    else { return nil }
+    var result = Data()
+    while true {
+      output.frameLength = 0
+      var error: NSError?
+      let status = converter.convert(to: output, error: &error) { _, inputStatus in
+        inputStatus.pointee = .endOfStream
+        return nil
+      }
+      guard status != .error, error == nil else { return nil }
+      guard output.frameLength > 0 else { return result }
+      guard let samples = output.int16ChannelData?[0] else { return nil }
+      result.append(Data(bytes: samples, count: Int(output.frameLength) * MemoryLayout<Int16>.size))
+      if status == .endOfStream { return result }
+    }
   }
 
   private mutating func converter(for format: AVAudioFormat, to output: AVAudioFormat)

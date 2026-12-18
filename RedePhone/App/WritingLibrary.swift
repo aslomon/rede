@@ -38,7 +38,7 @@ struct WritingPreferences: Codable {
     // Keep a Build 2 downgrade from discarding all preferences when it sees an unknown mode.
     var compatibleSnapshot: Self {
         var copy = self
-        copy.legacyMode = mode == .automatic ? .dictation : mode
+        copy.legacyMode = mode == .automatic || mode == .english ? .dictation : mode
         copy.legacyVariants = variants
         return copy
     }

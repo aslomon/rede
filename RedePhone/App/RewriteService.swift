@@ -18,8 +18,9 @@ struct RewriteService {
                  alternate: Bool) async throws -> RewriteOutcome {
         let style = [RhythmGuide.current, preferences.authorStyle].filter { !$0.isEmpty }.joined(separator: "\n")
         if let cloud {
-            let prompt = ModeInstructions.prompt(instruction, style: style, alternate: alternate)
-            return try await cloud.writer.rewrite(systemPrompt: prompt, userText: input, temperature: 0.3)
+            let prompt = ModeInstructions.prompt(instruction, style: style, alternate: alternate, mode: mode)
+            let source = mode.cloudInput(input, instruction: instruction)
+            return try await cloud.writer.rewrite(systemPrompt: prompt, userText: source, temperature: 0.3)
         }
         guard SystemLanguageModel.default.isAvailable else {
             throw LLMError.localModelUnavailable("Apple Intelligence · " + Self.availability)
@@ -48,23 +49,22 @@ extension RewriteService {
         guard !instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw LLMError.noContent
         }
-        let first = try await rewrite(input, mode: mode, instruction: instruction, alternate: false)
+        let pair = try await RewritePair.generate(two: preferences.variants, online: cloud != nil) { alternate in
+            try await rewrite(input, mode: mode, instruction: instruction, alternate: alternate)
+        }
         try Task.checkCancellation()
-        if mode == .dictation && (RhythmGuide.current != rhythm || !WritingRhythm.preservesDetails(input, first.text)) {
+        if let cloud, !cloud.allowed() { throw CloudPermit.Failure.unavailable }
+        let first = pair.first
+        if RhythmGuide.current != rhythm || (mode == .dictation && !WritingRhythm.preservesDetails(input, first.text)) {
             return RewriteChoices(values: [input], note: "zur sicherheit bleibt dein wortlaut erhalten.")
         }
         let note = RewriteModelRegistry.fallbackNote(requested: first.requestedModelID, used: first.usedModelID)
         var choices = RewriteChoices(values: [first.text], note: note)
-        guard preferences.variants else { return choices }
-        do {
-            let second = try await rewrite(input, mode: mode, instruction: instruction, alternate: true)
-            if second.text != first.text,
-               mode != .dictation || (RhythmGuide.current == rhythm
-                && WritingRhythm.preservesDetails(input, second.text)) {
-                choices.values.append(second.text)
-            }
-        } catch {
-            try Task.checkCancellation()
+        if let second = pair.second, second.text != first.text,
+           mode != .dictation || WritingRhythm.preservesDetails(input, second.text) {
+            choices.values.append(second.text)
+        }
+        if pair.missingAlternate {
             choices.note = [note, "zweite variante nicht verfügbar."].compactMap { $0 }.joined(separator: " ")
         }
         return choices

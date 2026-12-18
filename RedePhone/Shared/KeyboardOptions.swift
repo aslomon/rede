@@ -32,7 +32,32 @@ enum ThumbLayout: String, CaseIterable, Codable {
     }
 }
 
+enum KeyboardEntry: String, CaseIterable, Codable {
+    case chooser = "auswahl"
+    case edge = "direkt"
+
+    static let initial = KeyboardEntry.edge
+
+    var hint: String {
+        switch self {
+        case .chooser: "tastatur nach rechts ziehen. mikrofon halten oder für freihändig nach links ziehen."
+        case .edge: "tippe sofort. zieh den violetten rand nach links bis zum schloss und lass los."
+        }
+    }
+}
+
+struct EntryPicker: View {
+    @Binding var entry: KeyboardEntry
+
+    var body: some View {
+        Picker("startansicht", selection: $entry) {
+            ForEach(KeyboardEntry.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        }.pickerStyle(.segmented)
+    }
+}
+
 struct KeyboardOptions: Codable, Equatable {
+    var entry = KeyboardEntry.initial
     var basis: UUID?
     var mode = WritingMode.automatic
     var variants = false
@@ -63,6 +88,7 @@ struct KeyboardOptions: Codable, Equatable {
     // Build 1 persisted the entire dictionary. Decode its values without losing custom vocabulary.
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
+        entry = try values.decodeIfPresent(KeyboardEntry.self, forKey: .entry) ?? .initial
         basis = try values.decodeIfPresent(UUID.self, forKey: .basis)
         mode = try values.decodeIfPresent(WritingMode.self, forKey: .mode) ?? .automatic
         variants = try values.decodeIfPresent(Bool.self, forKey: .variants) ?? false

@@ -17,7 +17,16 @@ protocol TypingTarget: AnyObject {
 final class TypingSession {
     weak var target: TypingTarget?
     let revision = TextRevision()
-    var options = KeyboardOptions()
+    var options = KeyboardOptions() {
+        didSet {
+            if oldValue.entry != options.entry { resetEntry() }
+        }
+    }
+
+    func resetEntry() {
+        endChoice()
+        choosingInput = options.entry == .chooser
+    }
     var cloudID: UUID?
     var onLocal: () -> Void = {}
     func useLocal() {
@@ -35,7 +44,7 @@ final class TypingSession {
     var allowsSuggestions = true
     var uppercase = false
     var suggestions: [String] = []
-    var choosingInput = true
+    var choosingInput = KeyboardEntry.initial == .chooser
     var showingModes = false
     var pressedChoice: Bool?
     var choiceTravel: CGFloat = 0

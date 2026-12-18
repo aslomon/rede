@@ -16,11 +16,13 @@ struct MovingChoices: View {
   let typing: TypingSession
   let gutter: CGFloat
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var wave = 0
 
   var body: some View {
     let drive = ChoiceDrive(typing)
     GeometryReader { proxy in
-      let stage = ChoiceStage(drive: drive, size: proxy.size, gutter: gutter, still: reduceMotion)
+      let stage = ChoiceStage(
+        drive: drive, size: proxy.size, gutter: gutter, still: reduceMotion, wave: wave)
       ZStack(alignment: .topLeading) {
         keyboard(stage)
         microphone(stage)
@@ -29,6 +31,7 @@ struct MovingChoices: View {
       .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
     }
     .animation(reduceMotion ? nil : drive.animation, value: drive)
+    .choiceWave($wave)
   }
 
   private func keyboard(_ stage: ChoiceStage) -> some View {
@@ -36,7 +39,7 @@ struct MovingChoices: View {
     return ChoiceSurface(
       symbol: "keyboard", symbolSize: 39, foreground: .primary,
       tint: stage.keyboardPressed ? Color.primary.opacity(0.13) : nil,
-      scale: tile.scale, sink: tile.sink
+      scale: tile.scale, sink: tile.sink, cue: stage.keyboardCue
     ) {
       ChoiceTitle("tastatur")
     }
@@ -64,6 +67,9 @@ struct MovingChoices: View {
       Color.clear
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("tastatur")
+        .accessibilityHint(
+          "nach rechts ziehen zum tippen. doppeltippen öffnet die tastatur ebenfalls."
+        )
         .accessibilityAddTraits(.isButton)
         .accessibilityHidden(stage.keyboard.opacity == 0)
         .accessibilityAction { typing.choosingInput = false }
@@ -71,7 +77,9 @@ struct MovingChoices: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("mikrofon")
         .accessibilityAddTraits(.isButton)
-        .accessibilityHint("halten zum sprechen. links freihändig, rechts abbrechen.")
+        .accessibilityHint(
+          "halten zum sprechen. dabei nach links ziehen für freihändig, nach rechts zum abbrechen."
+        )
         .accessibilityHidden(stage.microphone.opacity == 0)
         .accessibilityAction { typing.hintToHold() }
         .accessibilityAction(named: "freihändig diktieren") { typing.accessibleLock() }
@@ -120,7 +128,7 @@ private struct VoiceTile: View {
   var body: some View {
     ChoiceSurface(
       symbol: stage.glyph, symbolSize: 43, foreground: .white, tint: tint,
-      scale: stage.microphone.scale, sink: stage.microphone.sink
+      scale: stage.microphone.scale, sink: stage.microphone.sink, cue: stage.microphoneCue
     ) {
       // The label keeps its place in layout, so the symbol never moves. While engaged the
       // chip replaces it as an overlay; at rest only the label shows, as before.
@@ -153,8 +161,10 @@ private struct ChoiceStage {
   let glyph: String
   let keyboard: ChoiceTile
   let microphone: ChoiceTile
+  let keyboardCue: ChoiceCue
+  let microphoneCue: ChoiceCue
 
-  init(drive: ChoiceDrive, size: CGSize, gutter: CGFloat, still: Bool) {
+  init(drive: ChoiceDrive, size: CGSize, gutter: CGFloat, still: Bool, wave: Int) {
     let metrics = ChoiceMetrics(size: size, gutter: gutter)
     let engaged = drive.held || drive.locked || drive.pressed == true
     let voiceFull = drive.locked || (drive.held && drive.direction == -1)
@@ -166,6 +176,12 @@ private struct ChoiceStage {
     keyboardPressed = drive.pressed == false
     microphonePressed = drive.pressed == true
     glyph = Self.glyph(drive)
+    keyboardCue = .keyboard(
+      pressed: drive.pressed == false, engaged: engaged, progress: keyProgress,
+      fits: metrics.cueFits, wave: wave)
+    microphoneCue = .microphone(
+      held: engaged, direction: drive.direction, progress: voice,
+      fits: metrics.cueFits && !drive.locked, wave: wave)
     let tiles =
       still
       ? Self.still(metrics, voiceFull: voiceFull, keyboardFull: keyProgress >= 1)
@@ -218,15 +234,17 @@ private struct ChoiceStage {
     let right = max(left + 44, metrics.size.width - toward - (pressed ? 4 * calm : 0))
     let top = (pressed ? 10 : 3) * calm + away * 0.3
     let bottom = (pressed ? 3 : 1.5) * calm + away * 0.3
-    var microphone = ChoiceTile(rect: CGRect(
-      x: left, y: top, width: right - left, height: max(0, metrics.size.height - top - bottom)))
+    var microphone = ChoiceTile(
+      rect: CGRect(
+        x: left, y: top, width: right - left, height: max(0, metrics.size.height - top - bottom)))
     microphone.sink = pressed ? 0.94 : 1
     let slot = max(0, microphone.rect.minX - metrics.gutter)
     let scale = clamp(slot / metrics.tile, low: 0.01)
     let inset = 2 * scale
-    var keyboard = ChoiceTile(rect: CGRect(
-      x: 0, y: metrics.size.height * (1 - scale) / 2 + inset, width: slot,
-      height: max(0, metrics.size.height * scale - inset * 2)))
+    var keyboard = ChoiceTile(
+      rect: CGRect(
+        x: 0, y: metrics.size.height * (1 - scale) / 2 + inset, width: slot,
+        height: max(0, metrics.size.height * scale - inset * 2)))
     keyboard.scale = scale
     keyboard.opacity = fade(scale)
     return (keyboard, microphone)
@@ -245,18 +263,21 @@ private struct ChoiceStage {
     let toward = pressed ? min(max(0, drive.finger), metrics.tile * 0.45) * calm : 0
     let inset = (pressed ? 6 : 0) * calm + away * 0.3
     let right = max(toward + 44, lead - away)
-    var keyboard = ChoiceTile(rect: CGRect(
-      x: toward, y: inset, width: right - toward,
-      height: max(0, metrics.size.height - inset * 2)))
+    var keyboard = ChoiceTile(
+      rect: CGRect(
+        x: toward, y: inset, width: right - toward,
+        height: max(0, metrics.size.height - inset * 2)))
     keyboard.sink = pressed ? 0.94 : 1
-    let scale = clamp((metrics.size.width - lead - metrics.gutter) / metrics.microphoneRest.width, low: 0.01)
+    let scale = clamp(
+      (metrics.size.width - lead - metrics.gutter) / metrics.microphoneRest.width, low: 0.01)
     let push = pressed ? soft(max(0, drive.finger), limit: 18) : 0
     let recoil = pressed ? (7 + push * 0.8) * calm : 0  // the peer's inner edge gives way
     let edge = pressed ? (1.5 + push * 0.08) * calm : 0
     let width = max(0, metrics.microphoneRest.width * scale - recoil)
-    var microphone = ChoiceTile(rect: CGRect(
-      x: metrics.size.width - width, y: metrics.size.height * (1 - scale) / 2 + edge,
-      width: width, height: max(0, metrics.size.height * scale - edge * 2)))
+    var microphone = ChoiceTile(
+      rect: CGRect(
+        x: metrics.size.width - width, y: metrics.size.height * (1 - scale) / 2 + edge,
+        width: width, height: max(0, metrics.size.height * scale - edge * 2)))
     microphone.scale = scale
     microphone.opacity = fade(scale)
     return (keyboard, microphone)

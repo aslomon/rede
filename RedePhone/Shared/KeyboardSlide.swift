@@ -2,7 +2,6 @@ import SwiftUI
 
 /// The origin of a drag owns it until release, even across the centre of the board.
 struct KeyboardSlide: Equatable {
-    private(set) var moved = false
     private(set) var returning = false
     private(set) var ready = false
     private(set) var progress: CGFloat = 0
@@ -20,8 +19,6 @@ struct KeyboardSlide: Equatable {
             guard horizontal, travel >= 12 else { return }
             returning = true
         }
-        // Once a pull has begun, going back to the start must not count as a tap.
-        if max(abs(travel), abs(translation.height)) > 16 { moved = true }
         let amount = max(0, travel) / Self.reach(width)
         ready = (horizontal || ready) && amount >= (ready ? 0.78 : 1)
         progress = ready ? 1 : min(1, horizontal ? amount : 0)

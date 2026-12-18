@@ -36,6 +36,7 @@ public struct KeyField: View {
   public let compactAlphabet: Bool
   /// Key preview balloons while a key is down.
   public let previews: Bool
+  public let showsMicrophone: Bool
   public let action: (KeyAction) -> Void
 
   public init(
@@ -50,6 +51,7 @@ public struct KeyField: View {
     numberRow: Bool = false,
     compactAlphabet: Bool = false,
     previews: Bool = true,
+    showsMicrophone: Bool = true,
     action: @escaping (KeyAction) -> Void
   ) {
     self.uppercase = uppercase
@@ -63,6 +65,7 @@ public struct KeyField: View {
     self.numberRow = numberRow
     self.compactAlphabet = compactAlphabet
     self.previews = previews
+    self.showsMicrophone = showsMicrophone
     self.action = action
   }
 
@@ -83,7 +86,7 @@ public struct KeyField: View {
         uppercase: uppercase, keyboardType: keyboardType, returnKey: returnKey,
         needsGlobe: needsGlobe, split: split, recording: recording,
         largerLetters: largerLetters, numberRow: numberRow, compactAlphabet: compactAlphabet,
-        previews: previews),
+        previews: previews, showsMicrophone: showsMicrophone),
       feedback: feedback, action: action)
   }
 }

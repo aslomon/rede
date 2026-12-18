@@ -35,6 +35,8 @@ public final class OnlineTranscriber {
   var socket: (any RealtimeSocket)?
   var outbox: [Outbound] = []
   var isSending = false
+  var requestedDelay = true
+  var sendTask: Task<Void, Never>?
   var queuedAudioBytes = 0
   var totalAudioBytes = 0
   var commitsSent = 0
@@ -71,6 +73,9 @@ public final class OnlineTranscriber {
     self.onPartial = onPartial
     self.onFailure = onFailure
     self.makeSocket = makeSocket
+    // LiveSpeech creates this object only for a started dictation. Overlap the handshake
+    // with microphone startup. Only append() can supply audio, after its own consent check.
+    if self.key != nil && allowed() { connect() }
   }
 
   /// Takes mono Float32 PCM (any rate). The energy gate controls the start of streaming.
@@ -93,11 +98,21 @@ public final class OnlineTranscriber {
       fail(.consentWithdrawn)
       throw OnlineTranscriberError.consentWithdrawn
     }
+    if Task.isCancelled {
+      cancel()
+      throw OnlineTranscriberError.cancelled
+    }
     phase = .finishing
+    guard let tail = resampler.flush() else {
+      fail(.audioConversionFailed)
+      throw OnlineTranscriberError.audioConversionFailed
+    }
+    apply(segmenter.push(tail))
     apply(segmenter.flush())
     if case .failed(let error) = phase { throw error }
-    guard link != .idle else {
+    guard commitsSent > 0 else {
       phase = .finished
+      teardown()
       return ""
     }
     return try await withTaskCancellationHandler {

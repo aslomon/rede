@@ -2,8 +2,8 @@ import Foundation
 
 /// Client-side turn detection for gpt-live-transcribe, which has no server VAD.
 /// Consumes 24 kHz mono PCM16 chunks and decides what is sent and when a turn is committed.
-/// The first energy trigger sends up to half a second of pre-roll. Background noise
-/// can trigger a turn too, so keep estimating the floor even during an open turn.
+/// Only the current dictation contributes to the short lookback. Use small analysis
+/// windows so a quiet onset isn't averaged over an entire microphone callback.
 struct SpeechSegmenter {
   enum Action: Equatable {
     case audio(Data)
@@ -15,28 +15,42 @@ struct SpeechSegmenter {
   static let bytesPerSecond = 48_000
   static let minimumCommitBytes = 4_800  // API needs >= 100 ms per commit
   private static let prerollBytes = 24_000  // 0.5 s kept while idle
-  private static let endOfSpeechBytes = 33_600  // 0.7 s of silence ends a turn
+  private static let windowBytes = 960  // 20 ms
+  private static let endOfSpeechBytes = 23_040  // 480 ms of silence ends a turn
   private static let softCapBytes = 20 * bytesPerSecond
   private static let softCapPauseBytes = 12_000  // after 20 s, a 250 ms pause is enough
   private static let hardCapBytes = 28 * bytesPerSecond
-  private static let minimumThreshold: Float = 0.006
+  private static let minimumThreshold: Float = 0.0015  // about -56 dBFS
 
   private var phase = Phase.idle
-  private var preroll: [Data] = []
-  private var prerollTotal = 0
+  private var preroll = Data()
+  private var peakLevel: Float = 0
   private var floorEstimate = BackgroundLevel()
   private var segmentBytes = 0
   private var trailingSilenceBytes = 0
 
   mutating func push(_ pcm: Data) -> [Action] {
-    guard !pcm.isEmpty else { return [] }
-    let level = Self.rms(pcm)
-    let threshold = floorEstimate.threshold(level: level, bytes: pcm.count)
-    let isSpeech = level > max(Self.minimumThreshold, threshold)
-    switch phase {
-    case .idle: return pushIdle(pcm, isSpeech: isSpeech)
-    case .speaking: return pushSpeaking(pcm, isSpeech: isSpeech)
+    var actions: [Action] = []
+    var offset = pcm.startIndex
+    while offset < pcm.endIndex {
+      let end = min(offset + Self.windowBytes, pcm.endIndex)
+      let window = pcm[offset..<end]
+      let level = Self.rms(window)
+      let noiseGate = floorEstimate.threshold(level: level, bytes: window.count)
+      switch phase {
+      case .idle:
+        let isSpeech = level > max(Self.minimumThreshold, noiseGate)
+        if isSpeech { peakLevel = level }
+        actions += pushIdle(window, isSpeech: isSpeech)
+      case .speaking:
+        // A sustained quiet vowel must not become its own background noise.
+        peakLevel = max(peakLevel, level)
+        let hold = max(Self.minimumThreshold * 0.8, min(noiseGate * 0.8, peakLevel * 0.4))
+        actions += pushSpeaking(window, isSpeech: level > hold)
+      }
+      offset = end
     }
+    return actions
   }
 
   /// Ends the current turn (if any) and returns what must still be sent.
@@ -54,18 +68,22 @@ struct SpeechSegmenter {
   private mutating func pushIdle(_ pcm: Data, isSpeech: Bool) -> [Action] {
     guard isSpeech else {
       preroll.append(pcm)
-      prerollTotal += pcm.count
-      while let first = preroll.first, prerollTotal - first.count >= Self.prerollBytes {
-        prerollTotal -= first.count
-        preroll.removeFirst()
+      if preroll.count > Self.prerollBytes {
+        preroll.removeFirst(preroll.count - Self.prerollBytes)
+        // Data slices can retain the entire discarded prefix through long pauses.
+        if preroll.startIndex >= Self.prerollBytes { preroll = Data(preroll) }
       }
       return []
     }
-    let actions = preroll.map(Action.audio) + [.audio(pcm)]
-    segmentBytes = prerollTotal + pcm.count
-    trailingSilenceBytes = 0
-    preroll = []
-    prerollTotal = 0
+    segmentBytes = preroll.count + pcm.count
+    var actions: [Action] = []
+    while !preroll.isEmpty {
+      let chunk = preroll.prefix(Self.bytesPerSecond / 5)
+      actions.append(.audio(chunk))
+      preroll.removeFirst(chunk.count)
+    }
+    actions.append(.audio(pcm))
+    preroll = Data()
     phase = .speaking
     return actions
   }
@@ -77,6 +95,7 @@ struct SpeechSegmenter {
     let softCut =
       segmentBytes >= Self.softCapBytes && trailingSilenceBytes >= Self.softCapPauseBytes
     if trailingSilenceBytes >= Self.endOfSpeechBytes || softCut || segmentBytes >= Self.hardCapBytes {
+      if segmentBytes >= Self.hardCapBytes && isSpeech { floorEstimate = BackgroundLevel() }
       actions.append(.commit)
       reset()
     }
@@ -87,8 +106,8 @@ struct SpeechSegmenter {
     phase = .idle
     segmentBytes = 0
     trailingSilenceBytes = 0
-    preroll = []
-    prerollTotal = 0
+    preroll = Data()
+    peakLevel = 0
   }
 
   /// Use the lower envelope of about two seconds of audio. The quietest buckets

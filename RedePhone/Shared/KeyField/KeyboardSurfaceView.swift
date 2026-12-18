@@ -12,6 +12,7 @@ struct KeyFieldConfig: Equatable {
   var numberRow = false
   var compactAlphabet = false
   var previews = true
+  var showsMicrophone = true
 }
 
 /// One UIView owns every touch, so two thumbs, slides and gestures never fight a gesture-recognizer system.
@@ -100,10 +101,11 @@ final class KeyboardSurfaceView: UIView, UIInputViewAudioFeedback {
     let alphabetic = page == .letters || page == .numbers || page == .symbols
     return KeyContext(
       keyboardType: config.keyboardType, returnKey: config.returnKey, needsGlobe: config.needsGlobe,
-      split: config.split && width >= KeyMetrics.splitWidth && alphabetic,
+      split: config.split && width >= (config.showsMicrophone ? KeyMetrics.splitWidth : 500) && alphabetic,
       // Compact alphabet forces ten columns at any width; umlauts live behind hold / swipe-up.
       dedicatedUmlauts: width >= KeyMetrics.dedicatedUmlautWidth && !config.compactAlphabet,
-      page: page, numberRow: config.numberRow && alphabetic, larger: config.largerLetters)
+      page: page, numberRow: config.numberRow && alphabetic, larger: config.largerLetters,
+      showsMicrophone: config.showsMicrophone)
   }
 
   // MARK: Layout

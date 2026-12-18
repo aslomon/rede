@@ -113,7 +113,7 @@ enum KeyLayoutBuilder {
       ? [KeySpec(kind: .globe, weight: 1, style: .function, symbol: "globe")] : [side]
     return [
       RowSpec(items: ["1", "2", "3"].map(digit) + [delete(1)], splitAfter: nil),
-      RowSpec(items: ["4", "5", "6"].map(digit) + [microphone(1)], splitAfter: nil),
+      RowSpec(items: ["4", "5", "6"].map(digit) + [context.showsMicrophone ? microphone(1) : side], splitAfter: nil),
       RowSpec(
         items: ["7", "8", "9"].map(digit) + [returnKey(context, weight: 1)], splitAfter: nil),
       RowSpec(items: [leading, digit("0"), trailing] + globe, splitAfter: nil)
@@ -145,7 +145,8 @@ enum KeyLayoutBuilder {
     }
     leftItems.append(KeySpec(kind: .emoji, weight: 0.95, style: .function, symbol: "face.smiling"))
     if let left { leftItems.append(left) }
-    var rightItems = [microphone(1.2), returnKey(context, weight: 1.7)]
+    var rightItems = [returnKey(context, weight: 1.7)]
+    if context.showsMicrophone { rightItems.insert(microphone(1.2), at: 0) }
     if let right { rightItems.insert(right, at: 0) }
 
     let leftWeight = leftItems.reduce(0) { $0 + $1.weight }

@@ -50,7 +50,6 @@ final class KeyboardController: UIInputViewController, TypingTarget {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         typing.cloudID = hasFullAccess ? CloudPermit.currentID : nil
-        typing.choosingInput = true
         var options: KeyboardOptions = VoiceLink.read(.keyboard) ?? typing.options
         do {
             if let local = try KeyboardAppearance.read(), local.baseline == options.basis {
@@ -61,6 +60,7 @@ final class KeyboardController: UIInputViewController, TypingTarget {
         } catch { remote.settingsUnavailable() }
         remembered = KeyboardAdjustments(options)
         typing.options = options
+        typing.resetEntry()
         refresh()
         sizeToFit()
     }
@@ -207,10 +207,16 @@ final class KeyboardController: UIInputViewController, TypingTarget {
         let remote: RemoteVoice
         let hide: () -> Void
 
-        var body: some View {
-            TypingBoard(typing: typing, speech: remote, message: remote.message,
+        private var board: TypingBoard {
+            let resume: (() -> Void)? = remote.hasDraft ? { restore() } : nil
+            return TypingBoard(typing: typing, speech: remote, message: remote.message,
                         offer: remote.offer, preview: remote.preview, assistance: remote.guide,
-                        accept: accept, dismiss: remote.leave, hide: hide)
+                        accept: accept, dismiss: remote.leave, hide: hide,
+                        restoreDraft: resume)
+        }
+
+        var body: some View {
+            board
                 .background {
                     if let stream = remote.inputStream {
                         MicrophoneMeter(stream: stream)
@@ -239,6 +245,10 @@ final class KeyboardController: UIInputViewController, TypingTarget {
                 .onChange(of: typing.choosingInput) {
                     (typing.target as? KeyboardController)?.sizeToFit()
                 }
+        }
+
+        private func restore() {
+            (typing.target as? KeyboardController)?.restore()
         }
 
         private func accept() {
