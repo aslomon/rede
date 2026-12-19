@@ -3,12 +3,14 @@ import UIKit
 
 extension EnvironmentValues {
   @Entry var keyboardBorder: KeyboardBorder?
+  @Entry var toolbarPullEnabled = true
 }
 
-/// In other apps the extension root sees the grip, the safe margin and the toolbar.
-/// Track the same contact across all three, even when UIKit delivers the view touch late.
+/// One recognizer owns the toolbar and the side grip. Key touches stay in the field.
 @MainActor
 final class KeyboardBorder: NSObject, UIGestureRecognizerDelegate {
+  var toolbarPullEnabled = true
+  var enabled = true
   weak var field: KeyboardSurfaceView? {
     willSet {
       guard field !== newValue else { return }
@@ -19,11 +21,15 @@ final class KeyboardBorder: NSObject, UIGestureRecognizerDelegate {
   }
   private lazy var stroke = BorderStroke(target: self, action: #selector(track))
 
-  func install(on view: UIView) {
+  func recognizer() -> UIGestureRecognizer {
     stroke.delegate = self
     stroke.delaysTouchesBegan = false
     stroke.cancelsTouchesInView = true
-    view.addGestureRecognizer(stroke)
+    return stroke
+  }
+
+  func install(on view: UIView) {
+    view.addGestureRecognizer(recognizer())
   }
 
   func owns(_ touch: UITouch) -> Bool {
@@ -38,17 +44,16 @@ final class KeyboardBorder: NSObject, UIGestureRecognizerDelegate {
   }
 
   func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-    guard stroke.contact == nil, let field, let root = stroke.view, field.window != nil,
+    guard enabled, stroke.contact == nil, let field, let root = stroke.view, field.window != nil,
       field.isDescendant(of: root), field.config.handleWidth > 0, field.keyWidth > 0,
       !field.config.recording, field.canBeginPull, !UIAccessibility.isVoiceOverRunning,
       !UIAccessibility.isSwitchControlRunning else { return false }
 
     let point = touch.location(in: field)
-    // A clipped stroke can enter above either of the two trailing toolbar buttons.
-    let toolbar = point.y < 0 && point.x >= field.fieldWidth - min(96, field.thumbSpan * 0.25)
-    guard toolbar || point.x >= field.keyWidth, point.y <= field.bounds.maxY,
-      point.x <= field.bounds.maxX + 1 else { return false }
-    stroke.beginTracking(touch, in: field, at: point)
+    guard field.acceptsBorderContact(at: point) else { return false }
+    let side = point.x >= field.fieldWidth - min(96, field.thumbSpan * 0.25)
+    guard side || (point.y < 0 && toolbarPullEnabled) else { return false }
+    stroke.beginTracking(touch, in: field, at: point, side: side, down: toolbarPullEnabled)
     return true
   }
 
@@ -60,7 +65,8 @@ final class KeyboardBorder: NSObject, UIGestureRecognizerDelegate {
   ) -> Bool {
     guard let candidate = stroke.candidate, candidate.origin.y < 0,
       let root = gestureRecognizer.view, let other = otherGestureRecognizer.view else { return false }
-    return other !== root && other.isDescendant(of: root)
+    // In the editor, SwiftUI can install its button gestures on the same host.
+    return other === root || other.isDescendant(of: root)
   }
 
   @objc private func track() {
@@ -78,6 +84,9 @@ final class KeyboardBorder: NSObject, UIGestureRecognizerDelegate {
         field.beginBorderPull(candidate)
       }
       guard field.edgeTouch?.id == candidate.id else { return }
+      if stroke.turnedLeft && field.edgeTouch?.started == false {
+        field.edgeTouch?.downward = false
+      }
       _ = field.moveEdgeTouch(candidate.id, to: stroke.point)
       if stroke.state == .ended, let edge = field.edgeTouch, edge.id == candidate.id {
         field.edgeTouch = nil
@@ -94,18 +103,45 @@ final class KeyboardBorder: NSObject, UIGestureRecognizerDelegate {
   }
 }
 
-/// A pan recognizer asks for a direction just once. Stay possible while the thumb
-/// rounds the corner, then cancel the underlying button only for a leftward pull.
+extension KeyboardSurfaceView {
+  func acceptsBorderContact(at point: CGPoint) -> Bool {
+    guard point.x <= bounds.maxX + 1, point.y <= bounds.maxY else { return false }
+    if point.y >= 0 { return point.x >= keyWidth }
+    let leading = config.split ? -config.handleWidth : 0
+    guard point.x >= leading, point.y >= -KeyboardOptions.toolbarHeight - 1 else { return false }
+    if config.split && abs(point.x - keyWidth / 2) < keyWidth * KeyMetrics.splitGapFraction / 2 {
+      return false
+    }
+    return true
+  }
+}
+
+/// Keep the initial contact in window coordinates. The key field itself moves
+/// during a downward pull and must never subtract its own offset from travel.
 private final class BorderStroke: UIGestureRecognizer {
   weak var surface: KeyboardSurfaceView?
   private(set) var contact: ObjectIdentifier?
   private(set) var candidate: EdgeTouch?
   private(set) var point = CGPoint.zero
+  private var initialLocation = CGPoint.zero
+  private var sideAllowed = false
+  private var downAllowed = false
   var handedOff = false
 
-  func beginTracking(_ touch: UITouch, in field: KeyboardSurfaceView, at point: CGPoint) {
+  // A swipe from the corner may enter vertically, then turn left. Keep that
+  // path open until the microphone starts. Afterwards only reversal can cancel.
+  var turnedLeft: Bool {
+    guard sideAllowed, let candidate, candidate.downward else { return false }
+    let left = candidate.origin.x - point.x
+    return left >= candidate.claim && left > 1.5 * abs(point.y - candidate.origin.y)
+  }
+
+  func beginTracking(_ touch: UITouch, in field: KeyboardSurfaceView, at point: CGPoint, side: Bool, down: Bool) {
     contact = ObjectIdentifier(touch)
     surface = field
+    initialLocation = touch.location(in: nil)
+    sideAllowed = side
+    downAllowed = down
     candidate = field.marginTouch(ObjectIdentifier(self), at: point)
     self.point = point
   }
@@ -119,15 +155,20 @@ private final class BorderStroke: UIGestureRecognizer {
   }
 
   private func advance(_ touches: Set<UITouch>, ending: Bool) {
-    guard let surface, let candidate, let touch = touches.first(where: { ObjectIdentifier($0) == contact })
+    guard surface != nil, var candidate, let touch = touches.first(where: { ObjectIdentifier($0) == contact })
     else {
       state = state == .possible ? .failed : .cancelled
       return
     }
-    point = touch.location(in: surface)
-    if state == .possible && !candidate.canClaimMargin(at: point) {
-      if ending { state = .failed }
-      return
+    let location = touch.location(in: nil)
+    point = CGPoint(x: candidate.origin.x + location.x - initialLocation.x,
+                    y: candidate.origin.y + location.y - initialLocation.y)
+    if state == .possible {
+      guard candidate.chooseDirection(at: point, sideAllowed: sideAllowed, downAllowed: downAllowed) else {
+        if ending { state = .failed }
+        return
+      }
+      self.candidate = candidate
     }
     state = ending ? .ended : state == .possible ? .began : .changed
   }
@@ -143,5 +184,15 @@ private final class BorderStroke: UIGestureRecognizer {
     surface = nil
     handedOff = false
     super.reset()
+  }
+}
+
+/// The editor has no UIInputViewController. Mount the same border recognizer on
+/// its board without installing recognizers anywhere else in the application.
+struct EditorBorderGesture: UIGestureRecognizerRepresentable {
+  let border: KeyboardBorder
+
+  func makeUIGestureRecognizer(context: Context) -> UIGestureRecognizer {
+    border.recognizer()
   }
 }

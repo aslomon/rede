@@ -41,7 +41,7 @@ enum KeyboardEntry: String, CaseIterable, Codable {
     var hint: String {
         switch self {
         case .chooser: "tastatur nach rechts ziehen. mikrofon halten oder für freihändig nach links ziehen."
-        case .edge: "wisch vom rechten rand oder direkt auf den rechten tasten nach links. beim schloss loslassen."
+        case .edge: "zieh die leiste nach unten oder wisch von rechts nach links. beim schloss loslassen."
         }
     }
 }
@@ -77,7 +77,8 @@ struct KeyboardOptions: Codable, Equatable {
     var numberRow = false
     var previews = true
 
-    var railHeight: CGFloat { 44 }
+    static let toolbarHeight: CGFloat = 44
+    var railHeight: CGFloat { Self.toolbarHeight }
 
     func height(short: Bool, choosing: Bool, numeric: Bool = false) -> CGFloat {
         let base = size.height(short: short)

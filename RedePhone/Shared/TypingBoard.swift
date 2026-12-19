@@ -12,7 +12,11 @@ struct TypingBoard: View {
     var showOptions: (() -> Void)?
     var hide: (() -> Void)?
     var restoreDraft: (() -> Void)?
+    @Environment(\.keyboardBorder) private var extensionBorder
+    @Environment(\.isEnabled) private var enabled
+    @State private var editorBorder = KeyboardBorder()
     @State private var choosing = false
+    @State private var addressTools = false
     @State private var quickSettings = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -100,7 +104,7 @@ struct TypingBoard: View {
         let reveal = min(1, pull * 2.4)
         return ZStack {
             if !selecting {
-                letters
+                interactiveLetters
                     .opacity(showingSpeech ? 0 : max(0.01, 1 - reveal))
                     .scaleEffect(1 - pull * 0.13, anchor: .leading)
                     .accessibilityElement(children: .contain)
@@ -120,6 +124,16 @@ struct TypingBoard: View {
         .animation(reduceMotion ? nil : .smooth(duration: 0.15), value: returning)
     }
 
+    @ViewBuilder private var interactiveLetters: some View {
+        if extensionBorder == nil && typing.options.entry == .edge {
+            letters.environment(\.keyboardBorder, editorBorder)
+                .contentShape(Rectangle())
+                .gesture(EditorBorderGesture(border: editorBorder))
+        } else {
+            letters
+        }
+    }
+
     private var letters: some View {
         GeometryReader { proxy in
             let space = KeySpace(proxy)
@@ -131,7 +145,13 @@ struct TypingBoard: View {
             VStack(spacing: 0) {
                 if typing.options.entry == .edge {
                     rail.frame(height: typing.options.railHeight)
+                        .contentShape(Rectangle())
                         .allowsHitTesting(!typing.speechHeld)
+                        .overlay(alignment: .top) {
+                            if !choosing && message.isEmpty {
+                                DictationGrip(split: split, engaged: typing.edgeMovement.downward)
+                            }
+                        }
                     let freeSide = typing.options.layout == .left && !space.divided ? space.width - width : 0
                     EdgeMicrophone(typing: typing, split: split, freeSide: freeSide) { strip, margin in
                         field(split: split, handleWidth: strip, edgeMargin: margin)
@@ -145,6 +165,7 @@ struct TypingBoard: View {
                 }
             }
             .frame(width: width, height: proxy.size.height)
+            .modifier(DragKeyboard(typing: typing, split: split))
             .frame(width: space.width, alignment: typing.options.layout == .right ? .trailing : .leading)
             .offset(x: space.offset)
             .animation(motion, value: typing.options.layout)
@@ -153,6 +174,7 @@ struct TypingBoard: View {
         .fontDesign(.rounded)
         .onChange(of: message) { choosing = false }
         .onChange(of: offer) { choosing = false }
+        .onChange(of: typing.addressOffer?.document) { addressTools = false }
     }
 
     private func field(split: Bool, handleWidth: CGFloat = 0, edgeMargin: CGFloat = 0) -> some View {
@@ -165,6 +187,7 @@ struct TypingBoard: View {
                         showsMicrophone: options.entry == .chooser, handleWidth: handleWidth,
                         edgeMargin: edgeMargin, action: typing.handle)
             .predictingLetters { typing.letterPrediction }
+            .environment(\.toolbarPullEnabled, enabled && !choosing && message.isEmpty)
     }
 
     @ViewBuilder private var rail: some View {
@@ -176,17 +199,33 @@ struct TypingBoard: View {
             } else if choosing {
                 ThumbLayoutPicker(selection: Bindable(typing).options.layout)
                 tool("checkmark", "fertig") { choosing = false }
-            } else {
+            } else if let offer = typing.addressOffer, !addressTools {
+                tool("ellipsis", "werkzeuge") { addressTools = true }
                 if let restoreDraft {
+                    tool("text.bubble.fill", "letztes diktat prüfen", restoreDraft)
+                } else {
+                    ModeControl(typing: typing, compact: true)
+                }
+                AddressButton(offer: offer)
+                    .id(offer.document)
+                if let hide { tool("keyboard.chevron.compact.down", "tastatur ausblenden", hide) }
+            } else {
+                if typing.addressOffer != nil {
+                    tool("at", "e-mail-adresse anzeigen") { addressTools = false }
+                } else if let restoreDraft {
                     tool("text.bubble.fill", "letztes diktat prüfen", restoreDraft)
                 } else {
                     tool("rectangle.split.2x1", "tastatur ausrichten") { choosing = true }
                 }
                 RevisionButtons(typing: typing)
-                ModeControl(typing: typing, compact: true)
+                if typing.addressOffer != nil && restoreDraft == nil {
+                    tool("rectangle.split.2x1", "tastatur ausrichten") { choosing = true }
+                } else {
+                    ModeControl(typing: typing, compact: true)
+                }
                 if let original = typing.undoWord {
                     SpellingUndoButton(word: original) { typing.restoreSpelling() }
-                } else if typing.suggestions.isEmpty {
+                } else if typing.suggestions.isEmpty || typing.addressOffer != nil {
                     Spacer(minLength: 0)
                     tool("slider.horizontal.3", "anpassen") {
                         if let showOptions { showOptions() } else { quickSettings = true }
@@ -221,42 +260,6 @@ struct TypingBoard: View {
             Image(systemName: image).font(.body.weight(.medium))
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }.accessibilityLabel(label)
-    }
-}
-
-private struct QuickSettings: View {
-    @Bindable var typing: TypingSession
-    var dismiss: () -> Void
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text("tastatur").font(.headline)
-                Spacer()
-                Button(action: dismiss) {
-                    Image(systemName: "checkmark").frame(width: 44, height: 44)
-                }.accessibilityLabel("fertig")
-            }
-            ScrollView {
-                VStack(spacing: 10) {
-                    EntryPicker(entry: $typing.options.entry)
-                    Text(typing.options.entry.hint).font(.footnote).foregroundStyle(.secondary)
-                    Picker("größe", selection: $typing.options.size) {
-                        ForEach(KeySize.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }.pickerStyle(.segmented)
-                    Toggle("breitere tasten", isOn: $typing.options.compactAlphabet)
-                    Toggle("größere buchstaben", isOn: $typing.options.largerLetters)
-                    Toggle("zahlenreihe", isOn: $typing.options.numberRow)
-                    Toggle("tastenvorschau", isOn: $typing.options.previews)
-                    Toggle("tipphilfe", isOn: $typing.options.smartKeys)
-                    Toggle("korrektur bei leerzeichen", isOn: $typing.options.autoCorrect)
-                    Toggle("wortvorschläge", isOn: $typing.options.suggestions)
-                    Toggle("haptik", isOn: $typing.options.feedback)
-                }.padding(.bottom, 10)
-            }
-        }
-        .padding(.horizontal, 16)
-        .tint(Ink.violet)
     }
 }
 

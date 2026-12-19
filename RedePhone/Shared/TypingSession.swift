@@ -17,6 +17,8 @@ protocol TypingTarget: AnyObject {
 @MainActor @Observable
 final class TypingSession {
     weak var target: TypingTarget?
+    var offerAddress: () -> AddressOffer? = { nil }
+    var addressOffer: AddressOffer?
     let revision = TextRevision()
     var options = KeyboardOptions() {
         didSet {
@@ -166,11 +168,13 @@ final class TypingSession {
 
     func clearWord() {
         words.clear()
+        addressOffer = nil
         previousSpace = nil
     }
 
     func refresh() {
         guard !editing else { return }
+        addressOffer = offerAddress()
         let current = helpsTyping ? target?.wordContext : nil
         let prefix = current?.before ?? String((target?.beforeCursor ?? "").suffix(80))
         uppercase = options.capitals && shouldCapitalize(prefix)

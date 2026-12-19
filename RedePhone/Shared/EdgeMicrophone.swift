@@ -43,8 +43,8 @@ struct EdgeMicrophone<Keys: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let state = typing.edgeMovement
-        let moving = state.claimed
+        let state = typing.edgeMovement.downward ? EdgeMovement.resting : typing.edgeMovement
+        let moving = typing.edgeMovement.claimed
         GeometryReader { proxy in
             let width = proxy.size.width
             let span = split ? width * (1 - KeyMetrics.splitGapFraction) / 2 : width
@@ -69,7 +69,7 @@ struct EdgeMicrophone<Keys: View>: View {
             .animation(reduceMotion || state != .resting ? nil : .smooth(duration: 0.22), value: state)
         }
         .sensoryFeedback(.selection, trigger: moving) { _, next in
-            typing.options.feedback && next && !state.started
+            typing.options.feedback && next && !typing.edgeMovement.started
         }
         .onDisappear { typing.releaseEdge(locked: false) }
     }

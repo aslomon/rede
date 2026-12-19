@@ -15,6 +15,13 @@ struct KeyboardSettings: View {
       } footer: {
         Text(library.preferences.keyboard.entry.hint)
       }
+      Section {
+        NavigationLink {
+          KeyboardAddresses()
+        } label: {
+          Label("e-mail-adressen", systemImage: "at")
+        }
+      }
       layoutSection
       sizeSection
       keysSection
@@ -146,8 +153,10 @@ struct KeyboardSettings: View {
   private var gestureSection: some View {
     Section("gesten") {
       if library.preferences.keyboard.entry == .edge {
-        gesture("von rechts nach links wischen", "freihändig", symbol: "mic.fill")
-        gesture("zurückziehen", "abbrechen", symbol: "arrow.right")
+        gesture("leiste nach unten ziehen", "diktieren", symbol: "arrow.down")
+        gesture("alternativ von rechts wischen", "diktieren", symbol: "arrow.left")
+        gesture("am schloss loslassen", "freihändig", symbol: "lock")
+        gesture("zurückziehen", "abbrechen", symbol: "arrow.uturn.backward")
       } else {
         gesture("tastatur nach rechts", "tasten öffnen", symbol: "keyboard")
         gesture("loslassen", "diktat abschließen", symbol: "hand.tap")

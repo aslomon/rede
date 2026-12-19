@@ -15,6 +15,7 @@ final class KeyboardController: UIInputViewController, TypingTarget {
         super.viewDidLoad()
         hasDictationKey = true
         typing.target = self
+        typing.offerAddress = { [weak self] in self?.currentAddresses() }
         typing.onEdit = { [weak self] in self?.remote.finishWhenReady() }
         typing.startVoice = { [weak self] in self?.mic() }
         typing.endVoice = { [weak self] in self?.remote.finishWhenReady() }
@@ -98,7 +99,7 @@ final class KeyboardController: UIInputViewController, TypingTarget {
     override func textDidChange(_ textInput: (any UITextInput)?) { refresh() }
     override func selectionDidChange(_ textInput: (any UITextInput)?) { refresh() }
 
-    private func refresh() {
+    func refresh() {
         let proxy = textDocumentProxy
         typing.keyboardType = proxy.keyboardType ?? .default
         typing.returnKey = proxy.returnKeyType ?? .default

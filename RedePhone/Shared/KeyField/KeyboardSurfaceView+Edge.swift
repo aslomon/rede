@@ -7,6 +7,8 @@ public struct EdgeMovement: Equatable, Sendable {
   let claimed: Bool
   let ready: Bool
   let started: Bool
+  var downward = false
+  var leadingHalf = false
 
   static let resting = EdgeMovement(travel: 0, progress: 0, claimed: false, ready: false, started: false)
 }
@@ -28,6 +30,7 @@ struct EdgeTouch {
   var claimed = false
   var ready = false
   var started = false
+  var downward = false
 
   static func startWidth(span: CGFloat) -> CGFloat { min(205, max(124, span * 0.40)) }
 
@@ -43,13 +46,19 @@ struct EdgeTouch {
     abs(point.x - start.x) <= 15 && abs(point.y - start.y) <= 18
   }
 
-  func canClaimMargin(at point: CGPoint) -> Bool {
-    let travel = origin.x - point.x
-    return travel >= claim && travel >= abs(point.y - origin.y) * 0.58
+  mutating func chooseDirection(at point: CGPoint, sideAllowed: Bool, downAllowed: Bool) -> Bool {
+    let left = origin.x - point.x
+    let down = point.y - origin.y
+    if downAllowed, origin.y < 0, down >= claim, down >= abs(left) {
+      downward = true
+      return true
+    }
+    return sideAllowed && left >= claim && left >= abs(down) * 0.58
   }
 
   mutating func update(at point: CGPoint) -> Decision {
-    let travel = origin.x - point.x
+    let travel = downward ? point.y - origin.y : origin.x - point.x
+    if downward { claimed = true }
     if !claimed {
       let vertical = abs(point.y - origin.y)
       // A thumb can arrive obliquely from outside the display. Once it is moving
@@ -72,6 +81,12 @@ struct EdgeTouch {
   /// Pick up the gap at the start of an inside swipe. The grip then tracks
   /// absolute position, including on the way back through the unlock threshold.
   func action(at point: CGPoint) -> KeyAction {
+    if downward {
+      let distance = max(0, point.y - origin.y)
+      return .edgePull(EdgeMovement(travel: min(height, distance), progress: min(1, distance / reach),
+                                    claimed: claimed, ready: ready, started: started, downward: true,
+                                    leadingHalf: origin.x < (width - inset) / 2))
+    }
     let distance = max(0, origin.x - point.x)
     // The accessible trailing margin can extend past the visible keyboard.
     // Anchor those pulls to the grip so the lock stays visible in one-hand mode.

@@ -64,7 +64,7 @@ enum VoiceLink {
         return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: name)
     }()
 
-    enum Slot: String { case keyboard, control, status, adjustments, instructions, provider, rhythm }
+    enum Slot: String { case keyboard, control, status, adjustments, instructions, provider, rhythm, addresses }
     static func read<Value: Decodable>(_ slot: Slot) -> Value? {
         guard let url = directory?.appending(path: slot.rawValue),
               let data = try? Data(contentsOf: url) else { return nil }

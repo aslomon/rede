@@ -69,7 +69,7 @@ enum KeyLayoutBuilder {
       return (
         character(
           "@", weight: 0.9, alternates: KeyAlternates.options(for: "@", dedicatedUmlauts: true)),
-        period([])
+        period(KeyAlternates.domainSuffixes)
       )
     case .URL:
       return (

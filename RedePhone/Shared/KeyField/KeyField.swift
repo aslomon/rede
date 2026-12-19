@@ -119,7 +119,7 @@ struct KeyFieldRepresentable: UIViewRepresentable {
     view.prediction = prediction
     view.onAction = action
     view.apply(config)
-    context.environment.keyboardBorder?.field = view
+    connectBorder(to: view, context: context)
     return view
   }
 
@@ -129,7 +129,14 @@ struct KeyFieldRepresentable: UIViewRepresentable {
     view.prediction = prediction
     view.onAction = action
     view.apply(config)
-    context.environment.keyboardBorder?.field = view
+    connectBorder(to: view, context: context)
+  }
+
+  private func connectBorder(to view: KeyboardSurfaceView, context: Context) {
+    guard let border = context.environment.keyboardBorder else { return }
+    border.enabled = context.environment.isEnabled
+    border.toolbarPullEnabled = context.environment.toolbarPullEnabled
+    border.field = view
   }
 
   func sizeThatFits(_ proposal: ProposedViewSize, uiView: KeyboardSurfaceView, context: Context)
