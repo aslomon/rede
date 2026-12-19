@@ -3,6 +3,7 @@ import UIKit
 
 @MainActor @Observable
 final class WritingPad: TypingTarget {
+    let typingDocument: UUID? = UUID()
     let typing = TypingSession()
     weak var editor: UITextView?
     var text = ""

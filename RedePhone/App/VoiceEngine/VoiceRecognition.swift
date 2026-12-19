@@ -109,20 +109,12 @@ enum VoiceSpeech {
         guard recognizer.isAvailable else { throw VoiceEngineError.recognizerUnavailable }
     }
 
-    static func configure(_ request: SFSpeechRecognitionRequest, words: [String], partials: Bool) {
+    static func configure(_ request: SFSpeechRecognitionRequest, vocabulary: LocalSpeechVocabulary, partials: Bool) {
         request.requiresOnDeviceRecognition = true
         request.taskHint = .dictation
         request.shouldReportPartialResults = partials
         request.addsPunctuation = true
-        var seen = Set<String>()
-        var phrases: [String] = []
-        for word in words {
-            let phrase = word.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !phrase.isEmpty, seen.insert(phrase).inserted else { continue }
-            phrases.append(phrase)
-            if phrases.count == 100 { break }
-        }
-        request.contextualStrings = phrases
+        request.contextualStrings = vocabulary.contextualStrings
     }
 
     static func checkFile(_ file: URL) throws {

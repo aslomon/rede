@@ -64,6 +64,9 @@ struct KeyboardOptions: Codable, Equatable {
     var size = KeySize.regular
     var layout = ThumbLayout.automatic
     var suggestions = true
+    var smartKeys = true
+    var autoCorrect = true
+    var nextWords = false
     var capitals = true
     var doubleSpace = true
     var feedback = true
@@ -95,6 +98,9 @@ struct KeyboardOptions: Codable, Equatable {
         size = try values.decode(KeySize.self, forKey: .size)
         layout = try values.decode(ThumbLayout.self, forKey: .layout)
         suggestions = try values.decode(Bool.self, forKey: .suggestions)
+        smartKeys = try values.decodeIfPresent(Bool.self, forKey: .smartKeys) ?? suggestions
+        autoCorrect = try values.decodeIfPresent(Bool.self, forKey: .autoCorrect) ?? suggestions
+        nextWords = try values.decodeIfPresent(Bool.self, forKey: .nextWords) ?? false
         capitals = try values.decode(Bool.self, forKey: .capitals)
         doubleSpace = try values.decode(Bool.self, forKey: .doubleSpace)
         feedback = try values.decode(Bool.self, forKey: .feedback)

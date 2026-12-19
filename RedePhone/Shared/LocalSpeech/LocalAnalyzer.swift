@@ -24,7 +24,7 @@ public final class LocalAnalyzer {
 
     // Shared with the setup/finish extensions in sibling files.
     let language: String
-    let words: [String]
+    let vocabulary: LocalSpeechVocabulary
     let onPartial: (String) -> Void
     let onFailure: () -> Void
 
@@ -34,6 +34,7 @@ public final class LocalAnalyzer {
     var setupWaiters: [CheckedContinuation<Void, Never>] = []
     var failure: LocalAnalyzerError?
     var assembler: TranscriptAssembler
+    var transcriptText: String { vocabulary.restoreSpellings(in: assembler.fullText) }
     var pending: [AVAudioPCMBuffer] = []
     var pendingSeconds: Double = 0
     var receivedAudio = false
@@ -48,7 +49,7 @@ public final class LocalAnalyzer {
     public init(language: String, words: [String],
                 onPartial: @escaping (String) -> Void, onFailure: @escaping () -> Void) {
         self.language = language
-        self.words = words
+        self.vocabulary = LocalSpeechVocabulary(words: words, language: language)
         self.onPartial = onPartial
         self.onFailure = onFailure
         self.assembler = TranscriptAssembler(language: language)

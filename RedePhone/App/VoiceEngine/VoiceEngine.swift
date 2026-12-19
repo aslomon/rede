@@ -122,11 +122,13 @@ public final class VoiceEngine {
         try setup.checkCancellation()
 
         let request = SFSpeechURLRecognitionRequest(url: file)
-        VoiceSpeech.configure(request, words: words, partials: false)
+        let vocabulary = LocalSpeechVocabulary(words: words, language: language)
+        VoiceSpeech.configure(request, vocabulary: vocabulary, partials: false)
         let recognition = beginRecognition(request, with: recognizer)
         endSetup(setup)
         defer { releaseRecognition(recognition) }
-        return try await wait(for: recognition, upTo: .seconds(60))
+        let text = try await wait(for: recognition, upTo: .seconds(60))
+        return vocabulary.restoreSpellings(in: text)
     }
 
     private func beginSetup() throws -> VoicePermissionSetup {

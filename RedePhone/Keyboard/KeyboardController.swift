@@ -140,7 +140,8 @@ final class KeyboardController: UIInputViewController, TypingTarget {
             remote.moved()
             return
         }
-        guard let text = remote.consume(in: textDocumentProxy.documentIdentifier) else { return }
+        guard let document = typingDocument else { remote.moved(); return }
+        guard let text = remote.consume(in: document) else { return }
         let left = beforeCursor?.last
         let right = afterCursor?.first
         let separated = left.map { !$0.isWhitespace && !"([„".contains($0) } ?? false
@@ -157,19 +158,26 @@ final class KeyboardController: UIInputViewController, TypingTarget {
     }
 
     private func restore() {
+        guard let document = typingDocument else { return }
         rememberField()
-        remote.restore(in: textDocumentProxy.documentIdentifier)
+        remote.restore(in: document)
     }
 
     private func mic() {
-        if !remote.recording {
-            rememberField()
-        }
-        remote.toggle(access: hasFullAccess, document: textDocumentProxy.documentIdentifier,
+        if remote.recording { remote.finishWhenReady(); return }
+        guard let document = typingDocument else { return }
+        rememberField()
+        remote.toggle(access: hasFullAccess, document: document,
                       options: typing.options, cloudID: typing.cloudID,
                       field: WritingDestination(type: typing.keyboardType, action: typing.returnKey))
     }
 
+    var typingDocument: UUID? {
+        // UIKit can return nil between two fields during textDidChange. Read
+        // the public getter before Swift attempts its non-optional UUID bridge.
+        let getter = #selector(getter: UITextDocumentProxy.documentIdentifier)
+        return textDocumentProxy.perform(getter)?.takeUnretainedValue() as? UUID
+    }
     var beforeCursor: String? { textDocumentProxy.documentContextBeforeInput }
     var afterCursor: String? { textDocumentProxy.documentContextAfterInput }
     var hasSelection: Bool { !(textDocumentProxy.selectedText ?? "").isEmpty }
@@ -179,7 +187,7 @@ final class KeyboardController: UIInputViewController, TypingTarget {
     func nextKeyboard() { advanceToNextInputMode() }
 
     func revisionSource() -> RevisionSource? {
-        let document = textDocumentProxy.documentIdentifier
+        guard let document = typingDocument else { return nil }
         let before = beforeCursor
         let after = afterCursor
         let selected = textDocumentProxy.selectedText ?? ""
@@ -188,7 +196,7 @@ final class KeyboardController: UIInputViewController, TypingTarget {
         guard !text.isEmpty else { return nil }
         let label = selected.isEmpty ? "vor dem cursor" : "auswahl"
         return RevisionSource(text: text, label: label) { [weak self] value in
-            guard let self, textDocumentProxy.documentIdentifier == document,
+            guard let self, typingDocument == document,
                   beforeCursor == before, afterCursor == after,
                   (textDocumentProxy.selectedText ?? "") == selected else { return false }
             if selected.isEmpty {

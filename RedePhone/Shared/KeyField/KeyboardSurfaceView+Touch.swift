@@ -68,9 +68,11 @@ extension KeyboardSurfaceView {
     var session = TouchSession(start: point, startKey: index)
     // Rollover has committed the previous letter. Ask for the current word now,
     // without waiting for the next SwiftUI update. Holds use the physical key.
-    if page == .letters, geometry.keys[index].spec.isCased,
+    let spec = geometry.keys[index].spec
+    if page == .letters, spec.isCased || spec.kind == .character("."),
       !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning {
       session.currentKey = prediction().resolve(index, at: biased(point), in: geometry)
+      session.assistedLanding = session.currentKey != index
     }
     sessions[identifier] = session
     press(session.currentKey, for: identifier)
@@ -169,6 +171,14 @@ extension KeyboardSurfaceView {
   /// Release-over-adjacent: a sliding finger commits whichever typing key it ends on.
   /// The finger keeps its key until it is clearly past the edge (see `KeyGeometry.keyIndex(at:preferring:)`).
   private func retarget(_ identifier: ObjectIdentifier, _ session: TouchSession, to point: CGPoint) {
+    // Measure drift from the actual touchdown, even for a tap several points
+    // across the border. Once a slide takes over, only geometry applies.
+    if session.assistedLanding {
+      let pitch = geometry.keys[session.startKey].visual.width + geometry.metrics.gap
+      if abs(point.x - session.start.x) <= min(10, pitch * 0.28),
+        abs(point.y - session.start.y) <= min(11, geometry.rowHeight * 0.23) { return }
+      sessions[identifier]?.assistedLanding = false
+    }
     guard geometry.keys[session.startKey].spec.isTypingKey,
       geometry.keys[session.startKey].spec.kind != .space,
       let target = geometry.keyIndex(at: biased(point), preferring: session.currentKey),

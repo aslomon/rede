@@ -3,6 +3,7 @@ import Observation
 
 @MainActor
 protocol TypingTarget: AnyObject {
+    var typingDocument: UUID? { get }
     var beforeCursor: String? { get }
     var afterCursor: String? { get }
     var hasSelection: Bool { get }
@@ -20,6 +21,10 @@ final class TypingSession {
     var options = KeyboardOptions() {
         didSet {
             if oldValue.entry != options.entry { resetEntry() }
+            if oldValue.smartKeys != options.smartKeys || oldValue.suggestions != options.suggestions ||
+                oldValue.autoCorrect != options.autoCorrect ||
+                oldValue.nextWords != options.nextWords || oldValue.language != options.language ||
+                oldValue.terms != options.terms { refresh() }
         }
     }
 
@@ -44,7 +49,10 @@ final class TypingSession {
     var trailingClearance: CGFloat = 0
     var allowsSuggestions = true
     var uppercase = false
-    var suggestions: [String] = []
+    private let words = TypingWords()
+    private var editing = false
+    var suggestions: [String] { words.suggestions }
+    var undoWord: String? { words.undoWord }
     var choosingInput = KeyboardEntry.initial == .chooser
     var showingModes = false
     var pressedChoice: Bool?
@@ -96,7 +104,9 @@ final class TypingSession {
     var endVoice: () -> Void = {}
     var cancelVoice: () -> Void = {}
     var onEdit: () -> Void = {}
-    var voiceActive = false
+    var voiceActive = false {
+        didSet { if voiceActive != oldValue { refresh() } }
+    }
     var speechHeld = false
     var speechDirection = 0
     var speechTravel: CGFloat = 0
@@ -146,47 +156,25 @@ final class TypingSession {
         speechLocked = false
     }
 
-    private var fragment = ""
-    private var literalNextKey = false
-    private var plainWord = false
-
-    var letterPrediction: LetterPrediction {
-        guard plainWord, !literalNextKey, allowsSuggestions, options.suggestions,
-              !voiceActive, keyboardType == .default || keyboardType == .twitter else { return .none }
-        return LetterPrediction(prefix: fragment, language: options.language, candidates: suggestions)
+    private var previousSpace: Date?
+    private var helpsTyping: Bool {
+        allowsSuggestions && (options.smartKeys || options.suggestions || options.autoCorrect) && !voiceActive &&
+            (keyboardType == .default || keyboardType == .twitter)
     }
 
-    private let completions = WordCompletions()
-    private var previousSpace: Date?
-    private var completionTask: Task<Void, Never>?
+    var letterPrediction: LetterPrediction { helpsTyping ? words.prediction : .none }
 
     func clearWord() {
-        completionTask?.cancel()
-        suggestions = []
-        fragment = ""
-        plainWord = false
+        words.clear()
+        previousSpace = nil
     }
 
     func refresh() {
-        let previousFragment = fragment
-        let context = target?.beforeCursor
-        let prefix = String((context ?? "").suffix(80))
+        guard !editing else { return }
+        let current = helpsTyping ? target?.wordContext : nil
+        let prefix = current?.before ?? String((target?.beforeCursor ?? "").suffix(80))
         uppercase = options.capitals && shouldCapitalize(prefix)
-        clearWord()
-        guard allowsSuggestions, options.suggestions, target?.hasSelection == false,
-              keyboardType == .default || keyboardType == .twitter,
-              target?.afterCursor?.first?.isLetter != true else { return }
-        fragment = String(prefix.reversed().prefix { $0.isLetter }.reversed())
-        // A new word context outside an insertion can come from tapping in the host editor.
-        if fragment != previousFragment { literalNextKey = true }
-        let boundary = prefix.dropLast(fragment.count).last
-        plainWord = (1...40).contains(fragment.count) && (boundary?.isWhitespace ?? true)
-        guard (2...40).contains(fragment.count) else { return }
-        completionTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(65))
-            guard !Task.isCancelled, let self else { return }
-            suggestions = completions.candidates(for: fragment, language: options.language, terms: options.terms)
-        }
+        words.refresh(current, options: options)
     }
 
     private func shouldCapitalize(_ prefix: String) -> Bool {
@@ -204,23 +192,22 @@ final class TypingSession {
     }
 
     func choose(_ candidate: String) {
-        guard !voiceActive else { return }
-        guard let target, !target.hasSelection, suggestions.contains(candidate),
-              target.beforeCursor?.hasSuffix(fragment) == true, target.afterCursor?.first?.isLetter != true else {
-            refresh()
-            return
-        }
-        let original = fragment
-        if !candidate.hasPrefix(original) {
-            for _ in original { target.erase() }
-        }
-        let insertion = candidate.hasPrefix(original) ? String(candidate.dropFirst(original.count)) : candidate
-        target.type(insertion + (target.afterCursor?.first?.isWhitespace == true ? "" : " "))
-        previousSpace = nil
-        onEdit()
-        refresh()
+        applyWord { words.choose(candidate, target: $0) }
     }
 
+    func restoreSpelling() {
+        applyWord { words.restore(in: $0) }
+    }
+
+    private func applyWord(_ apply: (TypingTarget) -> Bool) {
+        guard helpsTyping, let target else { return }
+        editing = true
+        let applied = apply(target)
+        editing = false
+        previousSpace = nil
+        if applied { onEdit() }
+        refresh()
+    }
 }
 
 extension TypingSession {
@@ -251,17 +238,21 @@ extension TypingSession {
     }
 
     private func edit(_ action: KeyAction, target: TypingTarget, last: Date?) {
-        switch action {
-        case .insert(let string): insert(string, last: last, into: target)
-        case .delete: target.erase()
-        case .deleteWord: eraseWord(in: target)
-        case .move(let count): target.move(count)
-        default: return
+        editing = true
+        if !helpsTyping { words.clear() }
+        words.edit(action, target: target) {
+            switch action {
+            case .insert(let string): insert(string, last: last, into: target)
+            case .delete: target.erase()
+            case .deleteWord: eraseWord(in: target)
+            case .move(let count): target.move(count)
+            default: break
+            }
         }
+        if words.undoWord != nil { previousSpace = Date() }
+        editing = false
         onEdit()
         refresh()
-        // Editor callbacks may have refreshed the cursor synchronously during insertion.
-        if case .insert = action { literalNextKey = false } else { literalNextKey = true }
     }
 
     private func tapMicrophone() {

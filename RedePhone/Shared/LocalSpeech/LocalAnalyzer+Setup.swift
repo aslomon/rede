@@ -47,10 +47,10 @@ extension LocalAnalyzer {
     }
 
     private func prepare(_ analyzer: SpeechAnalyzer, format: AVAudioFormat) async throws {
-        if !words.isEmpty {
+        if !vocabulary.contextualStrings.isEmpty {
             // Vocabulary biasing is optional; a module that rejects it must not kill the session.
             let context = AnalysisContext()
-            context.contextualStrings[.general] = words
+            context.contextualStrings[.general] = vocabulary.contextualStrings
             try? await analyzer.setContext(context)
         }
         try await analyzer.prepareToAnalyze(in: format)
@@ -114,7 +114,7 @@ extension LocalAnalyzer {
         guard phase == .running || phase == .finishing else { return }
         assembler.apply(range: result.range, finalizedThrough: result.resultsFinalizationTime,
                         text: String(result.text.characters), isFinal: result.isFinal)
-        onPartial(assembler.fullText)
+        onPartial(transcriptText)
     }
 
     private func resultsFailed(_ error: Error) {

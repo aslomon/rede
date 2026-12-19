@@ -1,9 +1,13 @@
 import Foundation
 
-/// Only layout and dictation choices sync back. Vocabulary and app settings stay owned by rede.
+/// Sync keyboard controls only. Vocabulary and other app settings stay owned by rede.
 struct KeyboardAdjustments: Codable, Equatable {
     let entry: KeyboardEntry?
     let feedback: Bool?
+    let autoCorrect: Bool?
+    let nextWords: Bool?
+    let suggestions: Bool?
+    let smartKeys: Bool?
     let mode: WritingMode?
     let variants: Bool?
     let size: KeySize
@@ -16,6 +20,10 @@ struct KeyboardAdjustments: Codable, Equatable {
     init(_ options: KeyboardOptions) {
         entry = options.entry
         feedback = options.feedback
+        autoCorrect = options.autoCorrect
+        nextWords = options.nextWords
+        suggestions = options.suggestions
+        smartKeys = options.smartKeys
         mode = options.mode
         variants = options.variants
         size = options.size
@@ -44,6 +52,10 @@ extension KeyboardOptions {
         let change = pending.appearance
         entry = change.entry ?? entry
         feedback = change.feedback ?? feedback
+        autoCorrect = change.autoCorrect ?? autoCorrect
+        nextWords = change.nextWords ?? nextWords
+        suggestions = change.suggestions ?? suggestions
+        smartKeys = change.smartKeys ?? smartKeys
         mode = change.mode ?? mode
         variants = change.variants ?? variants
         size = change.size

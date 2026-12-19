@@ -23,6 +23,9 @@ struct KeyboardSettings: View {
       otherAppsSection
       editingSection
       gestureSection
+      Section {
+        NavigationLink("quellen der tipphilfe") { VocabularyCredits() }
+      }
     }.redeSheet().navigationTitle("tastatur")
   }
 
@@ -48,13 +51,9 @@ struct KeyboardSettings: View {
   private var keysSection: some View {
     Section("tasten") {
       Toggle("größere buchstaben", isOn: keyboard.largerLetters)
-      Toggle(isOn: keyboard.compactAlphabet) {
-        VStack(alignment: .leading, spacing: 2) {
-          Text("breitere tasten")
-          Text("10 statt 11 tasten pro reihe. umlaute durch hochwischen oder halten.")
-            .font(.footnote).foregroundStyle(.secondary)
-        }
-      }
+      describedToggle(
+        "breitere tasten", "10 statt 11 tasten pro reihe. umlaute durch hochwischen oder halten.",
+        isOn: keyboard.compactAlphabet)
       Toggle("zahlenreihe", isOn: keyboard.numberRow)
       Toggle("tastenvorschau", isOn: keyboard.previews)
     }
@@ -62,16 +61,30 @@ struct KeyboardSettings: View {
 
   private var writingSection: some View {
     Section("schreiben") {
-      Toggle(isOn: keyboard.suggestions) {
-        VStack(alignment: .leading, spacing: 2) {
-          Text("wortvorschläge & tipphilfe")
-          Text("bei einem tipp zwischen zwei tasten hilft der wortanfang. nach dem löschen zählt nur dein tipp.")
-            .font(.footnote).foregroundStyle(.secondary)
-        }
+      describedToggle(
+        "tipphilfe",
+        "am tastenrand zählt der wortanfang mit. in der mitte gilt immer der angezeigte buchstabe.",
+        isOn: keyboard.smartKeys)
+      describedToggle(
+        "korrektur bei leerzeichen",
+        "einmal löschen stellt deine ursprüngliche schreibweise wieder her.",
+        isOn: keyboard.autoCorrect)
+      Toggle("wortvorschläge", isOn: keyboard.suggestions)
+      if library.preferences.keyboard.suggestions {
+        Toggle("auch das nächste wort vorschlagen", isOn: keyboard.nextWords)
       }
       Toggle("groß am satzanfang", isOn: keyboard.capitals)
       Toggle("zweimal leer für punkt", isOn: keyboard.doubleSpace)
       Toggle("haptik", isOn: keyboard.feedback)
+    }
+  }
+
+  private func describedToggle(_ title: String, _ detail: String, isOn: Binding<Bool>) -> some View {
+    Toggle(isOn: isOn) {
+      VStack(alignment: .leading, spacing: 2) {
+        Text(title)
+        Text(detail).font(.footnote).foregroundStyle(.secondary)
+      }
     }
   }
 
@@ -145,6 +158,9 @@ struct KeyboardSettings: View {
       }
       Label("leertaste ziehen, um den cursor zu bewegen", systemImage: "arrow.left.and.right")
       Label("löschen halten oder kurz nach links wischen", systemImage: "delete.left")
+      if library.preferences.keyboard.autoCorrect {
+        Label("einmal löschen macht die korrektur rückgängig", systemImage: "arrow.uturn.backward")
+      }
       Label("umschalt zweimal tippen für großbuchstaben", systemImage: "capslock")
     }.font(.subheadline)
   }
@@ -155,5 +171,24 @@ struct KeyboardSettings: View {
     } label: {
       Label(action, systemImage: symbol)
     }
+  }
+}
+
+private struct VocabularyCredits: View {
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 14) {
+        Text("rede nutzt die häufigkeit von wörtern und buchstabenfolgen aus deutschen sätzen von Tatoeba.")
+        Text("die berechnung läuft auf deinem gerät. rede speichert dafür keine tasteneingaben.")
+        if let source = Bundle.main.url(forResource: "GermanVocabularyCredits", withExtension: "txt"),
+          let text = try? String(contentsOf: source, encoding: .utf8) {
+          Text(verbatim: text).font(.footnote).foregroundStyle(.secondary).textSelection(.enabled)
+        } else {
+          Text("Tatoeba · CC BY 2.0 France · die vollständige quellenliste konnte nicht geladen werden.")
+        }
+      }
+      .padding()
+    }
+    .navigationTitle("quellen der tipphilfe")
   }
 }

@@ -184,7 +184,9 @@ struct TypingBoard: View {
                 }
                 RevisionButtons(typing: typing)
                 ModeControl(typing: typing, compact: true)
-                if typing.suggestions.isEmpty {
+                if let original = typing.undoWord {
+                    SpellingUndoButton(word: original) { typing.restoreSpelling() }
+                } else if typing.suggestions.isEmpty {
                     Spacer(minLength: 0)
                     tool("slider.horizontal.3", "anpassen") {
                         if let showOptions { showOptions() } else { quickSettings = true }
@@ -202,9 +204,10 @@ struct TypingBoard: View {
     private var suggestions: some View {
         GeometryReader { proxy in
             HStack(spacing: 0) {
-                ForEach(typing.suggestions.prefix(max(1, Int(proxy.size.width / 74))), id: \.self) { word in
+                ForEach(typing.suggestions.prefix(max(1, Int(proxy.size.width / 100))), id: \.self) { word in
                     Button { typing.choose(word) } label: {
-                        Text(word).font(.subheadline).lineLimit(1).minimumScaleFactor(0.75)
+                        Text(word).font(.subheadline).lineLimit(1).minimumScaleFactor(0.86)
+                            .padding(.horizontal, 4)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .contentShape(Rectangle())
                     }
@@ -245,6 +248,9 @@ private struct QuickSettings: View {
                     Toggle("größere buchstaben", isOn: $typing.options.largerLetters)
                     Toggle("zahlenreihe", isOn: $typing.options.numberRow)
                     Toggle("tastenvorschau", isOn: $typing.options.previews)
+                    Toggle("tipphilfe", isOn: $typing.options.smartKeys)
+                    Toggle("korrektur bei leerzeichen", isOn: $typing.options.autoCorrect)
+                    Toggle("wortvorschläge", isOn: $typing.options.suggestions)
                     Toggle("haptik", isOn: $typing.options.feedback)
                 }.padding(.bottom, 10)
             }

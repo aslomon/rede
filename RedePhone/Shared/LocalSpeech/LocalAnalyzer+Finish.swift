@@ -39,7 +39,7 @@ extension LocalAnalyzer {
 
     private func outcome() throws -> String {
         if phase == .cancelled { throw LocalAnalyzerError.cancelled }
-        let text = assembler.fullText
+        let text = transcriptText
         if let failure { throw failure }
         if finalizeTimedOut {
             phase = .finished

@@ -14,7 +14,7 @@ protocol SpeechStream: AnyObject {
 @MainActor
 final class ContinuousSpeech {
     private let recognizer: SFSpeechRecognizer
-    private let words: [String]
+    private let vocabulary: LocalSpeechVocabulary
     private let capture: any SpeechStream
     private let partial: (String) -> Void
     private let failure: (String) -> Void
@@ -29,7 +29,7 @@ final class ContinuousSpeech {
     init(recognizer: SFSpeechRecognizer, words: [String], capture: any SpeechStream,
          partial: @escaping (String) -> Void, failure: @escaping (String) -> Void) {
         self.recognizer = recognizer
-        self.words = words
+        self.vocabulary = LocalSpeechVocabulary(words: words, language: recognizer.locale.identifier(.bcp47))
         self.capture = capture
         self.partial = partial
         self.failure = failure
@@ -40,7 +40,7 @@ final class ContinuousSpeech {
 
     private func makeRequest() -> SFSpeechAudioBufferRecognitionRequest {
         let request = SFSpeechAudioBufferRecognitionRequest()
-        VoiceSpeech.configure(request, words: words, partials: true)
+        VoiceSpeech.configure(request, vocabulary: vocabulary, partials: true)
         return request
     }
 
@@ -61,7 +61,7 @@ final class ContinuousSpeech {
         if let text = update.text, !text.isEmpty {
             let previous = segment.lastPartial
             segment.transcript.receive(text, stamps: update.stamps)
-            if previous != segment.lastPartial { partial(joined(segment.lastPartial)) }
+            if previous != segment.lastPartial { partial(vocabulary.restoreSpellings(in: joined(segment.lastPartial))) }
         }
         if update.isFinal && !segment.lastPartial.isEmpty {
             segment.complete(with: .success(segment.lastPartial))
@@ -100,7 +100,7 @@ final class ContinuousSpeech {
             let text = (try? await segment.wait(upTo: .seconds(3))) ?? segment.lastPartial
             guard let self, !Task.isCancelled, !cancelled, current === segment else { return }
             completed = joined(text)
-            if !completed.isEmpty { partial(completed) }
+            if !completed.isEmpty { partial(vocabulary.restoreSpellings(in: completed)) }
             handoff = nil
             recognize(next)
         }
@@ -129,7 +129,7 @@ final class ContinuousSpeech {
             tail = current.lastPartial
         }
         try Task.checkCancellation()
-        return joined(tail)
+        return vocabulary.restoreSpellings(in: joined(tail))
     }
 
     func cancel() {

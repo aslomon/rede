@@ -5,14 +5,18 @@ struct LetterPrediction: Equatable, Sendable {
   static let none = Self()
 
   private let context: GermanLetterContext?
+  private let likelihood: [Character: Int]
   private let completionScores: [Character: Int]
+  private let favorsSpace: Bool
 
   private init() {
     context = nil
+    likelihood = [:]
     completionScores = [:]
+    favorsSpace = false
   }
 
-  init(prefix: String, language: String, candidates: [String]) {
+  init(prefix: String, language: String, candidates: [String], favorsSpace: Bool = false) {
     let languageCode = language.split(maxSplits: 1) { $0 == "-" || $0 == "_" }.first
     guard languageCode?.lowercased() == "de", !prefix.isEmpty else {
       self = .none
@@ -20,15 +24,19 @@ struct LetterPrediction: Equatable, Sendable {
     }
 
     context = GermanLetterContext(prefix: prefix)
+    likelihood = GermanTouchWeights.shared.scores(for: prefix)
     completionScores = Self.completionScores(for: prefix, candidates: candidates)
+    self.favorsSpace = favorsSpace
   }
 
   /// The index and biased point come from the same raw hit test.
   func resolve(_ index: Int, at point: CGPoint, in geometry: KeyGeometry) -> Int {
     guard let context, geometry.keys.indices.contains(index) else { return index }
     let source = geometry.keys[index]
-    let horizontal = min(6, source.visual.width * 0.18)
-    let vertical = min(6, geometry.rowHeight * 0.14)
+    if favorsSpace, source.spec.kind == .character("."),
+      let space = adjacentSpace(to: source, at: point, in: geometry) { return space }
+    let horizontal = min(10, (source.visual.width + geometry.metrics.gap) * 0.28)
+    let vertical = min(11, geometry.rowHeight * 0.23)
     guard horizontal > 0, vertical > 0, source.hit.contains(point) else { return index }
 
     let nearX = min(point.x - source.hit.minX, source.hit.maxX - point.x) <= horizontal
@@ -47,10 +55,11 @@ struct LetterPrediction: Equatable, Sendable {
         : (nearY ? Self.verticalDepth(point, from: source, to: target, in: geometry) / vertical : .infinity)
       guard (0...1).contains(depth), let targetLetter = Self.letter(for: target) else { continue }
       let patternGain = context.score(targetLetter) - sourceScore
-      let gain = patternGain + completionScores[targetLetter, default: 0] - sourceCompletion
-      // Completions can be stale. When spelling offers little support, use only the very edge.
-      guard gain >= 3, patternGain >= 2 || depth <= 1.0 / 3 else { continue }
-      let score = CGFloat(gain) - 2.5 * depth
+      let wordGain = likelihood[targetLetter, default: 0] - likelihood[sourceLetter, default: 0]
+      let completionGain = completionScores[targetLetter, default: 0] - sourceCompletion
+      // The spatial cost grows towards the center. Only a strong prefix can
+      // expand a key the full distance, never an isolated system suggestion.
+      let score = support(wordGain, patternGain, completionGain, depth: depth)
       if score > best.score {
         runnerUp = best.score
         best = (other, score)
@@ -59,6 +68,26 @@ struct LetterPrediction: Equatable, Sendable {
       }
     }
     return best.score >= 2.5 && best.score - runnerUp >= 1 ? best.index : index
+  }
+
+  /// Only the seam shared by the period and space can count as a word break.
+  private func adjacentSpace(to source: PlacedKey, at point: CGPoint, in geometry: KeyGeometry) -> Int? {
+    guard source.hit.contains(point), source.visual.minY...source.visual.maxY ~= point.y,
+      point.x - source.hit.minX <= min(4, source.hit.width * 0.12) else { return nil }
+    return geometry.keys.firstIndex {
+      $0.row == source.row && $0.spec.kind == .space &&
+        abs($0.visual.maxX + geometry.metrics.gap - source.visual.minX) < 0.01
+    }
+  }
+
+  private func support(_ word: Int, _ pattern: Int, _ completion: Int, depth: CGFloat) -> CGFloat {
+    let grammar = max(-2, min(2, pattern))
+    let boost = max(-1, min(2, completion))
+    let combined = CGFloat(word) + CGFloat(grammar + boost) * 0.65
+    let local = CGFloat(pattern + boost) - 5.5 * depth
+    let statistical = combined - 6.0 * depth
+    if word <= -2 { return -.infinity }
+    return max(statistical, depth < 0.6 ? local : -.infinity)
   }
 
   private static func letter(for key: PlacedKey) -> Character? {
