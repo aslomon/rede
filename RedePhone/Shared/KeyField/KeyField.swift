@@ -119,6 +119,7 @@ struct KeyFieldRepresentable: UIViewRepresentable {
     view.prediction = prediction
     view.onAction = action
     view.apply(config)
+    context.environment.keyboardBorder?.field = view
     return view
   }
 
@@ -128,6 +129,7 @@ struct KeyFieldRepresentable: UIViewRepresentable {
     view.prediction = prediction
     view.onAction = action
     view.apply(config)
+    context.environment.keyboardBorder?.field = view
   }
 
   func sizeThatFits(_ proposal: ProposedViewSize, uiView: KeyboardSurfaceView, context: Context)

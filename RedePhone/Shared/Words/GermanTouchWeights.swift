@@ -26,7 +26,9 @@ struct GermanTouchWeights: Sendable {
         let exact = entries[start]
         let suffix = entries["~" + start.suffix(3)] ?? entries["~" + start.suffix(2)]
         guard let encoded = exact ?? suffix else { return [:] }
-        let discount = exact == nil ? 3 : start.count < 2 ? 2 : 0
+        // Even a single initial has a measured distribution. Discount only
+        // when a suffix from other words stands in for the actual prefix.
+        let discount = exact == nil ? 3 : 0
         var result: [Character: Int] = [:]
         var iterator = encoded.makeIterator()
         while let letter = iterator.next(), let value = iterator.next()?.wholeNumberValue {

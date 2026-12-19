@@ -31,13 +31,6 @@ struct EdgeTouch {
 
   static func startWidth(span: CGFloat) -> CGFloat { min(205, max(124, span * 0.40)) }
 
-  // The grip has no competing tap. On the keys leave a whole correction stroke
-  // plus a safety margin before audio can start, even with wide split keys.
-  static func lockDistance(span: CGFloat, source: Source, claim: CGFloat) -> CGFloat {
-    if source == .margin { return min(70, max(52, span * 0.15)) }
-    return max(claim + 12, min(88, max(64, span * 0.18)))
-  }
-
   private var previewDistance: CGFloat {
     switch source {
     case .margin: 0
@@ -93,37 +86,55 @@ struct EdgeTouch {
 }
 
 extension KeyboardSurfaceView {
+  var thumbSpan: CGFloat { config.split ? (fieldWidth + config.handleWidth) / 2 : fieldWidth }
+
+  func marginTouch(_ id: ObjectIdentifier, at point: CGPoint) -> EdgeTouch {
+    // The host may deliver only the last part of a swipe from outside its bounds.
+    // There is no competing key action on the grip itself.
+    let reach = min(50, max(38, thumbSpan * 0.10))
+    return EdgeTouch(id: id, origin: point, width: fieldWidth, inset: config.handleWidth,
+                     height: bounds.height, source: .margin, claim: 4, reach: reach)
+  }
+
   func considerEdgeTouch(_ touch: UITouch, at point: CGPoint) {
-    let span = config.split ? (fieldWidth + config.handleWidth) / 2 : fieldWidth
-    guard fieldWidth - point.x <= EdgeTouch.startWidth(span: span) else { return }
-    var claim: CGFloat = 4
-    var source = EdgeTouch.Source.margin
-    if point.x < keyWidth {
-      guard !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning,
-        let index = geometry.keyIndex(at: biased(point)) else { return }
-      let key = geometry.keys[index]
-      switch key.spec.kind {
-      case .character:
-        source = .letter
-        claim = max(43, min(82, key.hit.width * 1.18))
-      case .delete:
-        source = .delete
-        claim = 54
-      case .returnKey, .blank, .globe:
-        source = .action
-        claim = 19
-      default: return
-      }
+    guard fieldWidth - point.x <= EdgeTouch.startWidth(span: thumbSpan) else { return }
+    if point.x >= keyWidth {
+      edgeTouch = marginTouch(ObjectIdentifier(touch), at: point)
+      return
     }
-    let reach = EdgeTouch.lockDistance(span: span, source: source, claim: claim)
+    guard !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning,
+      let index = geometry.keyIndex(at: biased(point)) else { return }
+    let key = geometry.keys[index]
+    let claim: CGFloat
+    let source: EdgeTouch.Source
+    switch key.spec.kind {
+    case .character:
+      source = .letter
+      claim = max(43, min(82, key.hit.width * 1.18))
+    case .delete:
+      source = .delete
+      claim = 54
+    case .returnKey, .blank, .globe:
+      source = .action
+      claim = 19
+    default: return
+    }
+    // A clipped stroke can first appear on the last key. Preserve a whole
+    // neighboring-key slide and the short word-delete gesture before taking it.
+    let outer = keyWidth - point.x <= min(44, key.hit.width)
+    let reach = outer ? max(claim + 8, 50)
+      : max(claim + 12, min(88, max(64, thumbSpan * 0.18)))
     edgeTouch = EdgeTouch(
       id: ObjectIdentifier(touch), origin: point, width: fieldWidth, inset: config.handleWidth,
       height: bounds.height, source: source, claim: claim, reach: reach)
   }
 
   func moveEdgeTouch(_ touch: UITouch) -> Bool {
-    guard var edge = edgeTouch, edge.id == ObjectIdentifier(touch) else { return false }
-    let point = touch.location(in: self)
+    moveEdgeTouch(ObjectIdentifier(touch), to: touch.location(in: self))
+  }
+
+  func moveEdgeTouch(_ id: ObjectIdentifier, to point: CGPoint) -> Bool {
+    guard var edge = edgeTouch, edge.id == id else { return false }
     if !edge.claimed, let session = sessions[edge.id] {
       guard session.mode == .pending else {
         cancelEdgeTouch()

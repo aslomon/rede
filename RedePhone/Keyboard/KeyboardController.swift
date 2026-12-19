@@ -5,6 +5,7 @@ import UIKit
 final class KeyboardController: UIInputViewController, TypingTarget {
     private let typing = TypingSession()
     private let remote = RemoteVoice()
+    private let border = KeyboardBorder()
     private var remembered = KeyboardAdjustments(KeyboardOptions())
     private var height: NSLayoutConstraint?
     private var leadingInset: NSLayoutConstraint?
@@ -23,7 +24,8 @@ final class KeyboardController: UIInputViewController, TypingTarget {
         }
         remote.onResult = { [weak self] in self?.insertIfUnchanged() }
         remote.changed = { [weak self] in self?.sizeToFit() }
-        let root = ExtensionBoard(typing: typing, remote: remote,
+        border.install(on: view)
+        let root = ExtensionBoard(typing: typing, remote: remote, border: border,
                                   hide: { [weak self] in self?.dismissKeyboard() })
         let child = UIHostingController(rootView: root)
         // The remote keyboard can pass touches through fully transparent pixels
@@ -83,6 +85,7 @@ final class KeyboardController: UIInputViewController, TypingTarget {
     }
 
     override func viewWillDisappear(_ animated: Bool) {
+        border.cancel()
         typing.clearWord()
         typing.revision.close()
         remote.detach()
@@ -216,6 +219,7 @@ final class KeyboardController: UIInputViewController, TypingTarget {
     private struct ExtensionBoard: View {
         let typing: TypingSession
         let remote: RemoteVoice
+        let border: KeyboardBorder
         let hide: () -> Void
 
         private var board: TypingBoard {
@@ -228,6 +232,7 @@ final class KeyboardController: UIInputViewController, TypingTarget {
 
         var body: some View {
             board
+                .environment(\.keyboardBorder, border)
                 .background {
                     if let stream = remote.inputStream {
                         MicrophoneMeter(stream: stream)

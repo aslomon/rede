@@ -72,7 +72,9 @@ extension KeyboardSurfaceView {
     if page == .letters, spec.isCased || spec.kind == .character("."),
       !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning {
       session.currentKey = prediction().resolve(index, at: biased(point), in: geometry)
-      session.assistedLanding = session.currentKey != index
+      // Apply the same thumb-drift allowance on either side of a letter seam.
+      // A raw hit a fraction inside the right key should be just as stable.
+      session.stableLanding = spec.isCased || session.currentKey != index
     }
     sessions[identifier] = session
     press(session.currentKey, for: identifier)
@@ -173,11 +175,11 @@ extension KeyboardSurfaceView {
   private func retarget(_ identifier: ObjectIdentifier, _ session: TouchSession, to point: CGPoint) {
     // Measure drift from the actual touchdown, even for a tap several points
     // across the border. Once a slide takes over, only geometry applies.
-    if session.assistedLanding {
+    if session.stableLanding {
       let pitch = geometry.keys[session.startKey].visual.width + geometry.metrics.gap
       if abs(point.x - session.start.x) <= min(10, pitch * 0.28),
         abs(point.y - session.start.y) <= min(11, geometry.rowHeight * 0.23) { return }
-      sessions[identifier]?.assistedLanding = false
+      sessions[identifier]?.stableLanding = false
     }
     guard geometry.keys[session.startKey].spec.isTypingKey,
       geometry.keys[session.startKey].spec.kind != .space,
