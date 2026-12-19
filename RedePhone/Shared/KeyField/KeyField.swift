@@ -142,6 +142,7 @@ struct KeyFieldRepresentable: UIViewRepresentable {
   }
 
   static func dismantleUIView(_ view: KeyboardSurfaceView, coordinator: ()) {
+    if view.border?.field === view { view.border?.field = nil }
     view.cancelAllSessions()
   }
 }

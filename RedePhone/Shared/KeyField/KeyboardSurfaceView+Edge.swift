@@ -43,15 +43,20 @@ struct EdgeTouch {
     abs(point.x - start.x) <= 15 && abs(point.y - start.y) <= 18
   }
 
+  func canClaimMargin(at point: CGPoint) -> Bool {
+    let travel = origin.x - point.x
+    return travel >= claim && travel >= abs(point.y - origin.y) * 0.58
+  }
+
   mutating func update(at point: CGPoint) -> Decision {
     let travel = origin.x - point.x
     if !claimed {
       let vertical = abs(point.y - origin.y)
       // A thumb can arrive obliquely from outside the display. Once it is moving
       // left, keep following its horizontal position even if it curves up or down.
-      if source != .margin && (travel < -16 || vertical > max(18, travel * 1.75)) {
-        return .reject
-      }
+      if source != .margin && travel < -16 { return .reject }
+      // A vertical first sample is inconclusive. The alternate-key recognizer
+      // still has priority on upward flicks, and Return disarms on movement.
       let horizontal = previewing || (travel > 0 && travel >= vertical * 0.58)
       guard horizontal, travel >= claim else {
         if horizontal && travel >= previewDistance { previewing = true }
@@ -75,7 +80,7 @@ struct EdgeTouch {
     // it follows the finger after the first few points of travel.
     let start = previewDistance
     let pickup = min(1, max(0, (distance - start) / max(30, inside + 32)))
-    let travel = max(0, distance - start + (inside + 9 + start) * pickup)
+    let travel = max(0, distance - start + max(0, inside + 9 + start) * pickup)
     // Keep a neighboring-letter correction quiet. Reach full feedback at the
     // same physical lock point without jumping when the stroke is claimed.
     let response = source == .letter ? min(1, max(0, distance - start) / (reach - start)) : 1
@@ -90,10 +95,11 @@ extension KeyboardSurfaceView {
 
   func marginTouch(_ id: ObjectIdentifier, at point: CGPoint) -> EdgeTouch {
     // The host may deliver only the last part of a swipe from outside its bounds.
-    // There is no competing key action on the grip itself.
-    let reach = min(50, max(38, thumbSpan * 0.10))
+    // Keep normal tap drift on toolbar controls. Only the grip has no competing action.
+    let toolbar = point.y < 0
+    let reach = toolbar ? 56 : min(50, max(38, thumbSpan * 0.10))
     return EdgeTouch(id: id, origin: point, width: fieldWidth, inset: config.handleWidth,
-                     height: bounds.height, source: .margin, claim: 4, reach: reach)
+                     height: bounds.height, source: .margin, claim: toolbar ? 16 : 4, reach: reach)
   }
 
   func considerEdgeTouch(_ touch: UITouch, at point: CGPoint) {

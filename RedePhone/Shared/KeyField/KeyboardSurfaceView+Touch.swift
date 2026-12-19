@@ -36,13 +36,28 @@ extension KeyboardSurfaceView {
     }
   }
 
-  func handleBegan(_ touches: Set<UITouch>) {
-    if edgeTouch?.claimed == true { return }
-    // A thumb still finishing a letter must not block a pull by the other thumb.
-    // Only ordinary pending letters can roll over. Held keys keep their gestures.
-    let mayPull = touches.count == 1 && sessions.values.allSatisfy {
+  // Both entry paths can roll over a pending letter. Held keys keep their gestures.
+  var canBeginPull: Bool {
+    if let edgeTouch, edgeTouch.claimed || edgeTouch.source != .letter { return false }
+    return sessions.values.allSatisfy {
       $0.mode == .pending && geometry.keys[$0.startKey].spec.isCased
     }
+  }
+
+  func beginBorderPull(_ candidate: EdgeTouch) {
+    cancelEdgeTouch()
+    commitPendingTypingSessions()
+    edgeTouch = candidate
+  }
+
+  func handleBegan(_ touches: Set<UITouch>) {
+    if edgeTouch?.claimed == true { return }
+    // Inside the extension the root already tracks the grip, even if this raw
+    // view touch arrives after its first movement. The editor owns its own grip.
+    let touches = touches.filter { border?.owns($0) != true }
+    guard !touches.isEmpty else { return }
+    border?.yieldToTyping()
+    let mayPull = touches.count == 1 && canBeginPull
     if edgeTouch != nil { cancelEdgeTouch() }
     for touch in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
       // Committing a preceding space or a page toggle can change the number of keys.

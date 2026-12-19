@@ -36,6 +36,7 @@ final class KeyboardSurfaceView: UIView, UIInputViewAudioFeedback {
   var builtContext: KeyContext?
 
   var sessions: [ObjectIdentifier: TouchSession] = [:]
+  weak var border: KeyboardBorder?
   var edgeTouch: EdgeTouch?
   var fieldWidth: CGFloat { max(0, bounds.width - config.edgeMargin) }
   var keyWidth: CGFloat { max(0, fieldWidth - config.handleWidth) }
