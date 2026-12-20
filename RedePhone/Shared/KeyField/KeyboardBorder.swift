@@ -45,13 +45,13 @@ final class KeyboardBorder: NSObject, UIGestureRecognizerDelegate {
 
   func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
     guard enabled, stroke.contact == nil, let field, let root = stroke.view, field.window != nil,
-      field.isDescendant(of: root), field.config.handleWidth > 0, field.keyWidth > 0,
+      field.isDescendant(of: root), !field.config.showsMicrophone, field.keyWidth > 0,
       !field.config.recording, field.canBeginPull, !UIAccessibility.isVoiceOverRunning,
       !UIAccessibility.isSwitchControlRunning else { return false }
 
     let point = touch.location(in: field)
     guard field.acceptsBorderContact(at: point) else { return false }
-    let side = point.x >= field.fieldWidth - min(96, field.thumbSpan * 0.25)
+    let side = field.config.handleWidth > 0 && point.x >= field.fieldWidth - min(96, field.thumbSpan * 0.25)
     guard side || (point.y < 0 && toolbarPullEnabled) else { return false }
     stroke.beginTracking(touch, in: field, at: point, side: side, down: toolbarPullEnabled)
     return true

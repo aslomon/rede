@@ -16,14 +16,14 @@ struct KeyboardSizePreview: View {
                 ? min(reference, max(320, reference * 0.86)) : reference
             let alignment: Alignment = options.layout == .right ? .trailing : .leading
             let scale = min(proxy.size.width / reference, proxy.size.height / height)
-            let strip = options.entry == .edge ? MicrophoneStrip.width(for: width) : 0
+            let strip = options.sidePull ? MicrophoneStrip.width(for: width) : 0
             ZStack(alignment: .trailing) {
                 KeyField(uppercase: false, keyboardType: .default, returnKey: .default,
                          needsGlobe: true, split: false, recording: false, feedback: false,
                          largerLetters: options.largerLetters, numberRow: options.numberRow,
                          compactAlphabet: options.compactAlphabet, previews: options.previews,
                          showsMicrophone: options.entry == .chooser, handleWidth: strip) { _ in }
-                if options.entry == .edge {
+                if options.sidePull {
                     MicrophoneStrip().frame(width: strip)
                 }
             }

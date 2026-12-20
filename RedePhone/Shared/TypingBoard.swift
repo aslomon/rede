@@ -148,7 +148,7 @@ struct TypingBoard: View {
                         .contentShape(Rectangle())
                         .allowsHitTesting(!typing.speechHeld)
                         .overlay(alignment: .top) {
-                            if !choosing && message.isEmpty {
+                            if typing.options.topPull && !choosing && message.isEmpty {
                                 DictationGrip(split: split, engaged: typing.edgeMovement.downward)
                             }
                         }
@@ -187,10 +187,12 @@ struct TypingBoard: View {
                         showsMicrophone: options.entry == .chooser, handleWidth: handleWidth,
                         edgeMargin: edgeMargin, action: typing.handle)
             .predictingLetters { typing.letterPrediction }
-            .environment(\.toolbarPullEnabled, enabled && !choosing && message.isEmpty)
+            .environment(\.toolbarPullEnabled, options.topPull && enabled && !choosing && message.isEmpty)
     }
+}
 
-    @ViewBuilder private var rail: some View {
+private extension TypingBoard {
+    @ViewBuilder var rail: some View {
         HStack(spacing: 0) {
             if !message.isEmpty {
                 Text(message).font(.subheadline).lineLimit(2)
@@ -200,7 +202,7 @@ struct TypingBoard: View {
                 ThumbLayoutPicker(selection: Bindable(typing).options.layout)
                 tool("checkmark", "fertig") { choosing = false }
             } else if let offer = typing.addressOffer, !addressTools {
-                tool("ellipsis", "werkzeuge") { addressTools = true }
+                tool("ellipsis", "werkzeuge", leading: true) { addressTools = true }
                 if let restoreDraft {
                     tool("text.bubble.fill", "letztes diktat prüfen", restoreDraft)
                 } else {
@@ -211,11 +213,11 @@ struct TypingBoard: View {
                 if let hide { tool("keyboard.chevron.compact.down", "tastatur ausblenden", hide) }
             } else {
                 if typing.addressOffer != nil {
-                    tool("at", "e-mail-adresse anzeigen") { addressTools = false }
+                    tool("at", "e-mail-adresse anzeigen", leading: true) { addressTools = false }
                 } else if let restoreDraft {
-                    tool("text.bubble.fill", "letztes diktat prüfen", restoreDraft)
+                    tool("text.bubble.fill", "letztes diktat prüfen", leading: true, restoreDraft)
                 } else {
-                    tool("rectangle.split.2x1", "tastatur ausrichten") { choosing = true }
+                    tool("rectangle.split.2x1", "tastatur ausrichten", leading: true) { choosing = true }
                 }
                 RevisionButtons(typing: typing)
                 if typing.addressOffer != nil && restoreDraft == nil {
@@ -240,7 +242,7 @@ struct TypingBoard: View {
         .animation(motion, value: choosing)
     }
 
-    private var suggestions: some View {
+    var suggestions: some View {
         GeometryReader { proxy in
             HStack(spacing: 0) {
                 ForEach(typing.suggestions.prefix(max(1, Int(proxy.size.width / 100))), id: \.self) { word in
@@ -255,42 +257,16 @@ struct TypingBoard: View {
         }
     }
 
-    private func tool(_ image: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+    func tool(
+        _ image: String, _ label: String, leading: Bool = false, _ action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
             Image(systemName: image).font(.body.weight(.medium))
                 .frame(width: 44, height: 44).contentShape(Rectangle())
-        }.accessibilityLabel(label)
-    }
-}
-
-/// Keep the thumb clusters on either side of the actual fold, including asymmetric windows.
-struct KeySpace: Equatable {
-    var width: CGFloat
-    var offset: CGFloat = 0
-    var divided = false
-    var gutter: CGFloat = 12
-
-    init(_ geometry: GeometryProxy) {
-        width = geometry.size.width
-        #if compiler(>=6.4)
-        if #available(iOS 27.1, *),
-           let fold = geometry.reservedRegions(kind: .division).first(where: {
-               $0.isActive && $0.frame.height > $0.frame.width
-           }) {
-            divided = true
-            let left = fold.frame.midX
-            gutter = max(20, fold.frame.width + 8)
-            let right = width - left
-            let span = 2 * min(left, right)
-            if span >= 560 {
-                width = span
-                offset = left - span / 2
-            } else if max(left, right) >= 300 {
-                gutter = 12
-                offset = left >= right ? 0 : fold.frame.maxX
-                width = left >= right ? fold.frame.minX : width - offset
+        }.accessibilityLabel(label).accessibilityActions {
+            if leading && typing.options.topPull && !typing.options.sidePull {
+                Button("freihändig diktieren", action: typing.accessibleLock)
             }
         }
-        #endif
     }
 }

@@ -22,6 +22,7 @@ extension KeyboardSurfaceView {
   }
 
   func cancelAllSessions() {
+    lastLetterDown = nil
     cancelEdgeTouch()
     cancelSessions { _ in true }
   }
@@ -101,7 +102,7 @@ extension KeyboardSurfaceView {
   private func stillOnStartKey(_ session: TouchSession, _ liftPoint: CGPoint?) -> Bool {
     guard let liftPoint else { return false }
     // A quick swipe may arrive as a lift without any intermediate move events.
-    if config.handleWidth > 0, geometry.keys[session.startKey].spec.kind == .returnKey,
+    if !config.showsMicrophone, geometry.keys[session.startKey].spec.kind == .returnKey,
       !EdgeTouch.isActionTap(from: session.start, to: liftPoint) { return false }
     return geometry.keyIndex(at: biased(liftPoint), preferring: session.startKey) == session.startKey
   }

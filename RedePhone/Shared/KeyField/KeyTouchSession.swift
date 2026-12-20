@@ -19,6 +19,7 @@ struct TouchSession {
   var startKey: Int
   var currentKey: Int
   var stableLanding = false
+  var quickRollUntil: TimeInterval = 0
   var mode: Mode = .pending
   var lastX: CGFloat
   /// Newest x of the finger, kept so a hold that fires late still knows where the finger is.

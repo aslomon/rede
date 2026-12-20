@@ -22,6 +22,7 @@ final class TypingSession {
     let revision = TextRevision()
     var options = KeyboardOptions() {
         didSet {
+            if oldValue.dictationStart != options.dictationStart { releaseEdge(locked: false) }
             if oldValue.entry != options.entry { resetEntry() }
             if oldValue.smartKeys != options.smartKeys || oldValue.suggestions != options.suggestions ||
                 oldValue.autoCorrect != options.autoCorrect ||

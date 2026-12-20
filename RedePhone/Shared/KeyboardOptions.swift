@@ -37,13 +37,6 @@ enum KeyboardEntry: String, CaseIterable, Codable {
     case edge = "direkt"
 
     static let initial = KeyboardEntry.edge
-
-    var hint: String {
-        switch self {
-        case .chooser: "tastatur nach rechts ziehen. mikrofon halten oder für freihändig nach links ziehen."
-        case .edge: "zieh die leiste nach unten oder wisch von rechts nach links. beim schloss loslassen."
-        }
-    }
 }
 
 struct EntryPicker: View {
@@ -58,6 +51,7 @@ struct EntryPicker: View {
 
 struct KeyboardOptions: Codable, Equatable {
     var entry = KeyboardEntry.initial
+    var dictationStart = DictationStart.top
     var basis: UUID?
     var mode = WritingMode.automatic
     var variants = false
@@ -93,6 +87,7 @@ struct KeyboardOptions: Codable, Equatable {
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         entry = try values.decodeIfPresent(KeyboardEntry.self, forKey: .entry) ?? .initial
+        dictationStart = try values.decodeIfPresent(DictationStart.self, forKey: .dictationStart) ?? .top
         basis = try values.decodeIfPresent(UUID.self, forKey: .basis)
         mode = try values.decodeIfPresent(WritingMode.self, forKey: .mode) ?? .automatic
         variants = try values.decodeIfPresent(Bool.self, forKey: .variants) ?? false

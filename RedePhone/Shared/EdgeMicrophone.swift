@@ -11,7 +11,10 @@ extension TypingSession {
     }
 
     private func trackEdge(_ movement: EdgeMovement) {
-        guard options.entry == .edge else { return }
+        guard movement.downward ? options.topPull : options.sidePull else {
+            releaseEdge(locked: false)
+            return
+        }
         let opening = movement.started && !edgeMovement.started
         edgeMovement = movement
         if opening { beginHold() }
@@ -48,8 +51,8 @@ struct EdgeMicrophone<Keys: View>: View {
         GeometryReader { proxy in
             let width = proxy.size.width
             let span = split ? width * (1 - KeyMetrics.splitGapFraction) / 2 : width
-            let strip = MicrophoneStrip.width(for: width)
-            let margin = max(0, freeSide) + typing.trailingClearance
+            let strip = typing.options.sidePull ? MicrophoneStrip.width(for: width) : 0
+            let margin = strip > 0 ? max(0, freeSide) + typing.trailingClearance : 0
             let extent = min(span, strip + (reduceMotion ? 0 : state.travel))
             ZStack(alignment: .trailing) {
                 keys(strip, margin)
@@ -57,14 +60,16 @@ struct EdgeMicrophone<Keys: View>: View {
                     .padding(.leading, split ? strip : 0)
                     .opacity(reduceMotion ? 1 : 1 - state.progress * 0.52)
                     .accessibilityHidden(moving)
-                MicrophoneStrip(progress: state.progress, ready: state.ready, recording: state.started)
-                    .frame(width: extent)
-                    .allowsHitTesting(false)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("mikrofon")
-                    .accessibilityHint("freihändig diktieren")
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityAction { typing.accessibleLock() }
+                if strip > 0 {
+                    MicrophoneStrip(progress: state.progress, ready: state.ready, recording: state.started)
+                        .frame(width: extent)
+                        .allowsHitTesting(false)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("mikrofon")
+                        .accessibilityHint("freihändig diktieren")
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { typing.accessibleLock() }
+                }
             }
             .animation(reduceMotion || state != .resting ? nil : .smooth(duration: 0.22), value: state)
         }

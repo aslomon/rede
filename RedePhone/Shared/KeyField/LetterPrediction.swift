@@ -30,7 +30,7 @@ struct LetterPrediction: Equatable, Sendable {
   }
 
   /// The index and biased point come from the same raw hit test.
-  func resolve(_ index: Int, at point: CGPoint, in geometry: KeyGeometry) -> Int {
+  func resolve(_ index: Int, at point: CGPoint, in geometry: KeyGeometry, fast: Bool = false) -> Int {
     guard let context, geometry.keys.indices.contains(index) else { return index }
     let source = geometry.keys[index]
     if favorsSpace, source.spec.kind == .character("."),
@@ -54,7 +54,12 @@ struct LetterPrediction: Equatable, Sendable {
       // The spatial cost is a Gaussian log-likelihood ratio between the two glyph centers, so a tap
       // that leans towards the target's center is cheaper than one that only grazes its edge.
       let cost = max(0, spread.distance(from: point, to: target) - sourceDistance)
-      let score = support(wordGain, patternGain, completionGain, cost: cost, depth: depth)
+      // Soften the horizontal penalty only if the physical letter has no measured
+      // support and the prefix and spelling pattern agree on the same neighbor.
+      let agrees = wordGain >= 4 && likelihood[sourceLetter] == nil && patternGain >= 1
+        && completionGain >= 0 && (patternGain >= 2 || completionGain > 0)
+      let penalty = fast && source.row == target.row && agrees ? 0.75 * cost : cost
+      let score = support(wordGain, patternGain, completionGain, cost: penalty, depth: depth)
       if score > best.score {
         runnerUp = best.score
         best = (other, score)

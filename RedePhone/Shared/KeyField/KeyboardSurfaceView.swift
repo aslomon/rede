@@ -44,6 +44,7 @@ final class KeyboardSurfaceView: UIView, UIInputViewAudioFeedback {
   var heldShiftTouch: ObjectIdentifier?
   var shiftUsedWhileHeld = false
   var lastShiftTap: TimeInterval = 0
+  var lastLetterDown: TimeInterval?
   var isCursorMode = false
 
   let emojiPanel = EmojiPanelView()
@@ -90,6 +91,7 @@ final class KeyboardSurfaceView: UIView, UIInputViewAudioFeedback {
     let old = config
     if old.keyboardType != new.keyboardType || old.handleWidth != new.handleWidth
       || old.edgeMargin != new.edgeMargin || old.split != new.split || old.returnKey != new.returnKey {
+      lastLetterDown = nil
       cancelEdgeTouch()
     }
     config = new
@@ -111,8 +113,8 @@ final class KeyboardSurfaceView: UIView, UIInputViewAudioFeedback {
   }
 
   private func makeContext() -> KeyContext {
-    // Keep the existing alphabet breakpoint when the grip gets wider.
-    let width = keyWidth + max(0, config.handleWidth - 20)
+    // Changing the gesture must never add a column and make letters narrower.
+    let width = config.showsMicrophone ? keyWidth : fieldWidth - 20
     let alphabetic = page == .letters || page == .numbers || page == .symbols
     return KeyContext(
       keyboardType: config.keyboardType, returnKey: config.returnKey, needsGlobe: config.needsGlobe,

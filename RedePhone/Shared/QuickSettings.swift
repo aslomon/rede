@@ -16,7 +16,10 @@ struct QuickSettings: View {
             ScrollView {
                 VStack(spacing: 10) {
                     EntryPicker(entry: $typing.options.entry)
-                    Text(typing.options.entry.hint).font(.footnote).foregroundStyle(.secondary)
+                    if typing.options.entry == .edge {
+                        DictationStartPicker(selection: $typing.options.dictationStart)
+                    }
+                    Text(typing.options.entryHint).font(.footnote).foregroundStyle(.secondary)
                     Picker("größe", selection: $typing.options.size) {
                         ForEach(KeySize.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }.pickerStyle(.segmented)

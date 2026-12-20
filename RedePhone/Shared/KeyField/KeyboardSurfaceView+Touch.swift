@@ -75,18 +75,23 @@ extension KeyboardSurfaceView {
       guard let index = geometry.keyIndex(at: biased(point)),
         !geometry.keys[index].spec.isInert, accepts(geometry.keys[index].spec)
       else { continue }
-      begin(ObjectIdentifier(touch), at: point, key: index)
+      begin(ObjectIdentifier(touch), at: point, key: index, time: touch.timestamp)
     }
   }
 
-  private func begin(_ identifier: ObjectIdentifier, at point: CGPoint, key index: Int) {
+  private func begin(_ identifier: ObjectIdentifier, at point: CGPoint, key index: Int, time: TimeInterval) {
     var session = TouchSession(start: point, startKey: index)
     // Rollover has committed the previous letter. Ask for the current word now,
     // without waiting for the next SwiftUI update. Holds use the physical key.
     let spec = geometry.keys[index].spec
+    let previous = lastLetterDown
+    lastLetterDown = page == .letters && spec.isCased ? time : nil
     if page == .letters, spec.isCased || spec.kind == .character("."),
       !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning {
-      session.currentKey = prediction().resolve(index, at: biased(point), in: geometry)
+      let model = prediction()
+      let fast = spec.isCased && model != .none && previous.map { (0...0.21).contains(time - $0) } == true
+      if fast { session.quickRollUntil = time + 0.13 }
+      session.currentKey = model.resolve(index, at: biased(point), in: geometry, fast: fast)
       // Apply the same thumb-drift allowance on either side of a letter seam.
       // A raw hit a fraction inside the right key should be just as stable.
       session.stableLanding = spec.isCased || session.currentKey != index
@@ -144,7 +149,7 @@ extension KeyboardSurfaceView {
       let point = touch.location(in: self)
       sessions[identifier]?.latestX = point.x
       switch session.mode {
-      case .pending: movePending(identifier, session, to: point)
+      case .pending: movePending(identifier, session, to: point, time: touch.timestamp)
       case .callout: moveCallout(identifier, to: point)
       case .cursor: moveCursor(identifier, to: point)
       case .wordDelete: moveWordDelete(identifier, to: point)
@@ -156,13 +161,13 @@ extension KeyboardSurfaceView {
   }
 
   private func movePending(
-    _ identifier: ObjectIdentifier, _ session: TouchSession, to point: CGPoint
+    _ identifier: ObjectIdentifier, _ session: TouchSession, to point: CGPoint, time: TimeInterval
   ) {
     let spec = geometry.keys[session.startKey].spec
     let horizontal = point.x - session.start.x
     let vertical = point.y - session.start.y
     switch spec.kind {
-    case .returnKey where config.handleWidth > 0 && !EdgeTouch.isActionTap(from: session.start, to: point):
+    case .returnKey where !config.showsMicrophone && !EdgeTouch.isActionTap(from: session.start, to: point):
       // A second thumb can prevent edge recognition. A drag must still disarm
       // Send, even if it reverses and lifts exactly where it started.
       discardKey(identifier)
@@ -181,18 +186,22 @@ extension KeyboardSurfaceView {
       && -vertical > abs(horizontal) * 0.6:
       openCallout(identifier, viaHold: false, at: point)
     default:
-      retarget(identifier, session, to: point)
+      retarget(identifier, session, to: point, time: time)
     }
   }
 
   /// Release-over-adjacent: a sliding finger commits whichever typing key it ends on.
   /// The finger keeps its key until it is clearly past the edge (see `KeyGeometry.keyIndex(at:preferring:)`).
-  private func retarget(_ identifier: ObjectIdentifier, _ session: TouchSession, to point: CGPoint) {
+  private func retarget(
+    _ identifier: ObjectIdentifier, _ session: TouchSession, to point: CGPoint, time: TimeInterval
+  ) {
     // Measure drift from the actual touchdown, even for a tap several points
     // across the border. Once a slide takes over, only geometry applies.
     if session.stableLanding {
       let pitch = geometry.keys[session.startKey].visual.width + geometry.metrics.gap
-      if abs(point.x - session.start.x) <= min(10, pitch * 0.28),
+      // Allow a quick thumb roll after landing. A longer correction slide still retargets.
+      let drift = time < session.quickRollUntil ? min(13, pitch * 0.36) : min(10, pitch * 0.28)
+      if abs(point.x - session.start.x) <= drift,
         abs(point.y - session.start.y) <= min(11, geometry.rowHeight * 0.23) { return }
       sessions[identifier]?.stableLanding = false
     }

@@ -10,10 +10,13 @@ struct KeyboardSettings: View {
     Form {
       Section {
         EntryPicker(entry: keyboard.entry)
+        if library.preferences.keyboard.entry == .edge {
+          DictationStartPicker(selection: keyboard.dictationStart)
+        }
       } header: {
         Text("startansicht")
       } footer: {
-        Text(library.preferences.keyboard.entry.hint)
+        Text(library.preferences.keyboard.entryHint)
       }
       Section {
         NavigationLink {
@@ -153,8 +156,12 @@ struct KeyboardSettings: View {
   private var gestureSection: some View {
     Section("gesten") {
       if library.preferences.keyboard.entry == .edge {
-        gesture("leiste nach unten ziehen", "diktieren", symbol: "arrow.down")
-        gesture("alternativ von rechts wischen", "diktieren", symbol: "arrow.left")
+        if library.preferences.keyboard.topPull {
+          gesture("leiste nach unten ziehen", "diktieren", symbol: "arrow.down")
+        }
+        if library.preferences.keyboard.sidePull {
+          gesture("von rechts wischen", "diktieren", symbol: "arrow.left")
+        }
         gesture("am schloss loslassen", "freihändig", symbol: "lock")
         gesture("zurückziehen", "abbrechen", symbol: "arrow.uturn.backward")
       } else {

@@ -3,6 +3,7 @@ import Foundation
 /// Sync keyboard controls only. Vocabulary and other app settings stay owned by rede.
 struct KeyboardAdjustments: Codable, Equatable {
     let entry: KeyboardEntry?
+    let dictationStart: DictationStart?
     let feedback: Bool?
     let autoCorrect: Bool?
     let nextWords: Bool?
@@ -19,6 +20,7 @@ struct KeyboardAdjustments: Codable, Equatable {
 
     init(_ options: KeyboardOptions) {
         entry = options.entry
+        dictationStart = options.dictationStart
         feedback = options.feedback
         autoCorrect = options.autoCorrect
         nextWords = options.nextWords
@@ -51,6 +53,7 @@ extension KeyboardOptions {
         guard pending.baseline == basis, pending.appearance != KeyboardAdjustments(self) else { return false }
         let change = pending.appearance
         entry = change.entry ?? entry
+        dictationStart = change.dictationStart ?? dictationStart
         feedback = change.feedback ?? feedback
         autoCorrect = change.autoCorrect ?? autoCorrect
         nextWords = change.nextWords ?? nextWords
