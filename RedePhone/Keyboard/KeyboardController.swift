@@ -6,15 +6,16 @@ final class KeyboardController: UIInputViewController, TypingTarget {
     private let typing = TypingSession()
     private let remote = RemoteVoice()
     private let border = KeyboardBorder()
+    private var visibility: Task<Void, Never>?
     private var remembered = KeyboardAdjustments(KeyboardOptions())
     private var height: NSLayoutConstraint?
     private var leadingInset: NSLayoutConstraint?
     private var hosting: UIHostingController<ExtensionBoard>?
-
     override func viewDidLoad() {
         super.viewDidLoad()
         hasDictationKey = true
         typing.target = self
+        typing.lookback.onDiscard = { [weak self] in self?.remote.capture.discard() }
         typing.offerAddress = { [weak self] in self?.currentAddresses() }
         typing.onEdit = { [weak self] in self?.remote.finishWhenReady() }
         typing.startVoice = { [weak self] in self?.mic() }
@@ -51,7 +52,6 @@ final class KeyboardController: UIInputViewController, TypingTarget {
         constraint.isActive = true
         height = constraint
     }
-
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         typing.cloudID = hasFullAccess ? CloudPermit.currentID : nil
@@ -69,7 +69,6 @@ final class KeyboardController: UIInputViewController, TypingTarget {
         refresh()
         sizeToFit()
     }
-
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         // Keep the entire right edge touchable, including the space beside the camera.
@@ -84,8 +83,30 @@ final class KeyboardController: UIInputViewController, TypingTarget {
         sizeToFit()
         if typing.needsGlobe != needsInputModeSwitchKey { typing.needsGlobe = needsInputModeSwitchKey }
     }
-
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        visibility?.cancel()
+        visibility = Task { [weak self] in
+            self?.updateCapture()
+            while !Task.isCancelled && self != nil {
+                try? await Task.sleep(for: .milliseconds(380))
+                guard !Task.isCancelled, let self else { return }
+                let lead = typing.lookback
+                if lead.enabled || (lead.visible && LookbackPermission.current != nil) { updateCapture() }
+            }
+        }
+    }
+    private func updateCapture() {
+        guard visibility != nil else { return }
+        let visible = viewIfLoaded?.window != nil && viewIfLoaded?.window?.isHidden == false
+        let available = visible && textDocumentProxy.isSecureTextEntry != true
+        remote.capture.update(typing.lookback, access: available && hasFullAccess,
+                              document: available ? typingDocument : nil, idle: remote.idle)
+    }
     override func viewWillDisappear(_ animated: Bool) {
+        visibility?.cancel()
+        visibility = nil
+        typing.lookback.phase = .off
         border.cancel()
         typing.clearWord()
         typing.revision.close()
@@ -95,12 +116,14 @@ final class KeyboardController: UIInputViewController, TypingTarget {
         originalSelection = ""
         super.viewWillDisappear(animated)
     }
-
     override func textDidChange(_ textInput: (any UITextInput)?) { refresh() }
     override func selectionDidChange(_ textInput: (any UITextInput)?) { refresh() }
 
     func refresh() {
         let proxy = textDocumentProxy
+        if visibility != nil && remote.capture.moved(to: typingDocument, secure: proxy.isSecureTextEntry == true) {
+            updateCapture()
+        }
         typing.keyboardType = proxy.keyboardType ?? .default
         typing.returnKey = proxy.returnKeyType ?? .default
         typing.capitalization = proxy.autocapitalizationType ?? .sentences
@@ -169,13 +192,70 @@ final class KeyboardController: UIInputViewController, TypingTarget {
 
     private func mic() {
         if remote.recording { remote.finishWhenReady(); return }
-        guard let document = typingDocument else { return }
+        guard hasFullAccess else { return remote.requireAccess() }
+        guard let document = typingDocument else { return remote.capture.discard() }
         rememberField()
-        remote.toggle(access: hasFullAccess, document: document,
+        remote.toggle(document: document,
                       options: typing.options, cloudID: typing.cloudID,
-                      field: WritingDestination(type: typing.keyboardType, action: typing.returnKey))
+                      field: WritingDestination(type: typing.keyboardType, action: typing.returnKey),
+                      released: typing.lookback.releasing && textDocumentProxy.isSecureTextEntry != true)
     }
 
+    private struct ExtensionBoard: View {
+        let typing: TypingSession
+        let remote: RemoteVoice
+        let border: KeyboardBorder
+        let hide: () -> Void
+
+        private var board: TypingBoard {
+            let resume: (() -> Void)? = remote.hasDraft ? { restore() } : nil
+            return TypingBoard(typing: typing, speech: remote, message: remote.message,
+                        offer: remote.offer, preview: remote.preview, assistance: remote.guide,
+                        accept: accept, dismiss: remote.leave, hide: hide,
+                        restoreDraft: resume)
+        }
+
+        var body: some View {
+            board
+                .environment(\.keyboardBorder, border)
+                .background {
+                    if let stream = remote.inputStream {
+                        MicrophoneMeter(stream: stream)
+                            .id(ObjectIdentifier(stream))
+                            .allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
+                .overlay(alignment: .bottom) {
+                    if remote.hasDraft && typing.choosingInput && !typing.showingModes && remote.guide == nil {
+                        Button("letztes diktat prüfen", systemImage: "text.bubble") {
+                            (typing.target as? KeyboardController)?.restore()
+                        }
+                        .buttonStyle(.glass).controlSize(.large)
+                        .padding(.bottom, 46)
+                    }
+                }
+                .onChange(of: [typing.lookback.visible, remote.idle]) {
+                    (typing.target as? KeyboardController)?.updateCapture()
+                }
+                .onChange(of: typing.options) { _, new in
+                    (typing.target as? KeyboardController)?.updatePreferences(to: new)
+                }
+                .onChange(of: typing.choosingInput) {
+                    (typing.target as? KeyboardController)?.sizeToFit()
+                }
+        }
+
+        private func restore() {
+            (typing.target as? KeyboardController)?.restore()
+        }
+
+        private func accept() {
+            (typing.target as? KeyboardController)?.insertOffer()
+        }
+    }
+}
+
+extension KeyboardController {
     var typingDocument: UUID? {
         // UIKit can return nil between two fields during textDidChange. Read
         // the public getter before Swift attempts its non-optional UUID bridge.
@@ -214,62 +294,6 @@ final class KeyboardController: UIInputViewController, TypingTarget {
             }
             refresh()
             return true
-        }
-    }
-
-    private struct ExtensionBoard: View {
-        let typing: TypingSession
-        let remote: RemoteVoice
-        let border: KeyboardBorder
-        let hide: () -> Void
-
-        private var board: TypingBoard {
-            let resume: (() -> Void)? = remote.hasDraft ? { restore() } : nil
-            return TypingBoard(typing: typing, speech: remote, message: remote.message,
-                        offer: remote.offer, preview: remote.preview, assistance: remote.guide,
-                        accept: accept, dismiss: remote.leave, hide: hide,
-                        restoreDraft: resume)
-        }
-
-        var body: some View {
-            board
-                .environment(\.keyboardBorder, border)
-                .background {
-                    if let stream = remote.inputStream {
-                        MicrophoneMeter(stream: stream)
-                            .id(ObjectIdentifier(stream))
-                            .allowsHitTesting(false).accessibilityHidden(true)
-                    }
-                }
-                .task(id: remote.inputStream == nil && remote.display == nil) {
-                    guard remote.inputStream == nil, let owner = typing.target as? KeyboardController else { return }
-                    await Task.yield()
-                    guard !Task.isCancelled, owner.viewIfLoaded?.window != nil else { return }
-                    remote.prepareDirect(access: owner.hasFullAccess)
-                }
-                .overlay(alignment: .bottom) {
-                    if remote.hasDraft && typing.choosingInput && !typing.showingModes && remote.guide == nil {
-                        Button("letztes diktat prüfen", systemImage: "text.bubble") {
-                            (typing.target as? KeyboardController)?.restore()
-                        }
-                        .buttonStyle(.glass).controlSize(.large)
-                        .padding(.bottom, 46)
-                    }
-                }
-                .onChange(of: typing.options) { _, new in
-                    (typing.target as? KeyboardController)?.updatePreferences(to: new)
-                }
-                .onChange(of: typing.choosingInput) {
-                    (typing.target as? KeyboardController)?.sizeToFit()
-                }
-        }
-
-        private func restore() {
-            (typing.target as? KeyboardController)?.restore()
-        }
-
-        private func accept() {
-            (typing.target as? KeyboardController)?.insertOffer()
         }
     }
 }

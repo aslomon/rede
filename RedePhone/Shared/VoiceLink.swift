@@ -17,6 +17,7 @@ struct VoiceStatus: Codable, Equatable {
     enum Phase: String, Codable { case off, ready, listening, finishing, result, returned, failed }
     var session = UUID()
     var request: UUID?
+    var buffering: UUID?
     var phase = Phase.off
     var text = ""
     var original: String?
@@ -53,6 +54,7 @@ struct VoiceControl: Codable {
     var cloudID: UUID?
     var destination: WritingDestination?
     var selected: SpeechVersion?
+    var window: UUID?
     var created = Date()
 }
 
@@ -64,7 +66,10 @@ enum VoiceLink {
         return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: name)
     }()
 
-    enum Slot: String { case keyboard, control, status, adjustments, instructions, provider, rhythm, addresses }
+    enum Slot: String {
+        case keyboard, control, status, adjustments, instructions, provider, rhythm, addresses
+        case lookback, visibleKeyboard
+    }
     static func read<Value: Decodable>(_ slot: Slot) -> Value? {
         guard let url = directory?.appending(path: slot.rawValue),
               let data = try? Data(contentsOf: url) else { return nil }

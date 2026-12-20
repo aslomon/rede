@@ -103,6 +103,7 @@ final class TypingSession {
         pressedChoice = nil
         pendingTyping = false
     }
+    let lookback = KeyboardLookback()
     var startVoice: () -> Void = {}
     var endVoice: () -> Void = {}
     var cancelVoice: () -> Void = {}

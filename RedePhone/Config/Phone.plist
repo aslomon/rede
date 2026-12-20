@@ -43,7 +43,7 @@
 		<string>audio</string>
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Wenn du OpenAI aktivierst, sendet rede Diktat-Audio an OpenAI. rede nutzt das Mikrofon zum Diktieren. Wenn du das Tastatur-Mikrofon in rede startest, bleibt es bis zum Stopp oder Zeitablauf aktiv.</string>
+	<string>rede nutzt das Mikrofon zum Diktieren. Mit optionalem Vorlauf puffert die sichtbare Tastatur bis zu zwei Sekunden Ton. Mit OpenAI wird der Vorlauf beim Start des Diktats mitgesendet. Das manuell gestartete Tastatur-Mikrofon bleibt bis zum Stopp oder Zeitablauf aktiv.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Im lokalen Modus wandelt rede deine Sprache auf diesem iPhone in Text um.</string>
 </dict>

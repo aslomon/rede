@@ -29,7 +29,8 @@ struct ModelSettings: View {
       Button("abbrechen", role: .cancel) {}
     } message: {
       Text("""
-      bei jedem gestarteten diktat sendet rede audio, abschrift, feldtyp und modusanweisung an OpenAI. \
+      bei jedem diktat sendet rede audio, abschrift, feldtyp und modusanweisung an OpenAI. \
+      wenn du den vorlauf einschaltest, gehören bis zu zwei sekunden vor dem loslassen dazu. \
       in der app können name und stilhinweise dazukommen. dein schlüssel wird im gemeinsamen schlüsselbund \
       freigegeben. es können API-kosten entstehen, auch wenn du abbrichst. mit „lokal“ beendest du die freigabe.
       """)

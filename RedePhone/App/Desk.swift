@@ -46,6 +46,8 @@ struct Desk: View {
             return []
         } action: { sideStatus = $0 }
         .onGeometryChange(for: Bool.self) { $0.size.height < 500 } action: { landscape = $0 }
+        .modifier(EditorLookback(studio: studio, covered: showing != nil || importing || confirmUpload ||
+            clear || studio.proposal != nil || studio.showOnlineConsent || problem != nil))
         .sheet(item: $showing) { panel in
             SettingsSheet(studio: studio, panel: panel)
         }

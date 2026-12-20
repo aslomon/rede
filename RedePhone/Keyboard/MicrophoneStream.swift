@@ -7,6 +7,10 @@ import WebKit
 @MainActor
 final class MicrophoneStream: NSObject, SpeechStream, WKUIDelegate, WKScriptMessageHandler, WKNavigationDelegate {
     private let file: URL
+    private let history = AudioLookback()
+    private var waitingForLiveAudio = false
+    private var bufferedSince: Date?
+    var committedWindow: UUID?
     private var request: SpeechSink?
     private var active = false
     private var loaded = false
@@ -42,10 +46,26 @@ final class MicrophoneStream: NSObject, SpeechStream, WKUIDelegate, WKScriptMess
         meter.loadFileURL(file, allowingReadAccessTo: file)
     }
 
+    func buffer(_ window: UUID) {
+        guard !active else { return }
+        history.arm(window)
+        bufferedSince = Date()
+        activate()
+    }
+
     func beginForwarding(to request: SpeechSink) {
+        if let lead = history.take(committedWindow) { request.append(lead) }
+        committedWindow = nil
+        if let start = bufferedSince { bufferedSince = max(start, Date().addingTimeInterval(-AudioLookback.seconds)) }
         self.request = request
+        waitingForLiveAudio = true
+        activate()
+    }
+
+    private func activate() {
+        guard !active else { return }
         active = true
-        meter.configuration.userContentController.add(self, name: "microphone")
+        meter.configuration.userContentController.add(MeterReceiver(self), name: "microphone")
         startIfReady()
     }
 
@@ -56,7 +76,7 @@ final class MicrophoneStream: NSObject, SpeechStream, WKUIDelegate, WKScriptMess
     }
 
     private func startIfReady() {
-        guard loaded, active, !started, request != nil else { return }
+        guard loaded, active, !started else { return }
         started = true
         meter.evaluateJavaScript("beginCapture()") { [weak self] _, error in
             guard let self, active, error != nil else { return }
@@ -76,6 +96,9 @@ final class MicrophoneStream: NSObject, SpeechStream, WKUIDelegate, WKScriptMess
 
     func stopForwarding() {
         request = nil
+        history.arm(nil)
+        bufferedSince = nil
+        committedWindow = nil
         guard active else { return }
         active = false
         meter.configuration.userContentController.removeScriptMessageHandler(forName: "microphone")
@@ -118,16 +141,33 @@ final class MicrophoneStream: NSObject, SpeechStream, WKUIDelegate, WKScriptMess
               let samples = buffer.floatChannelData?[0] else { return onFailure() }
         buffer.frameLength = 2048
         bytes.copyBytes(to: UnsafeMutableRawBufferPointer(start: samples, count: bytes.count))
-        request?.append(buffer)
-        let first = lastBuffer == nil
-        lastBuffer = Date()
-        if first { onReady() }
+        guard let captured = values["captured"] as? Double, captured.isFinite else { return onFailure() }
+        let date = Date(timeIntervalSince1970: captured / 1000)
+        if let bufferedSince, date < bufferedSince { return }
+        if request == nil && abs(date.timeIntervalSinceNow) > 0.5 { return }
+        lastBuffer = date
+        guard let request else {
+            let duration = Double(buffer.frameLength) / rate
+            history.append(buffer, startingAt: AudioLookback.now + min(0, date.timeIntervalSinceNow) - duration)
+            return
+        }
+        request.append(buffer)
+        if waitingForLiveAudio { waitingForLiveAudio = false; onReady() }
         if let peak = values["peak"] as? Double, peak.isFinite, -lastLevel.timeIntervalSinceNow > 0.075 {
             lastLevel = Date()
             // Scale quietly spoken words and louder peaks into the same range as the host.
             level = Float(min(1, max(0, (20 * log10(max(peak, 0.0001)) + 48) / 46)))
             onLevel(CGFloat(level))
         }
+    }
+}
+
+/// The web view retains message handlers. Never let a discarded preload retain its microphone.
+@MainActor private final class MeterReceiver: NSObject, WKScriptMessageHandler {
+    weak var owner: MicrophoneStream?
+    init(_ owner: MicrophoneStream) { self.owner = owner }
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        owner?.userContentController(controller, didReceive: message)
     }
 }
 

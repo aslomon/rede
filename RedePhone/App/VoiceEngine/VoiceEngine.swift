@@ -42,7 +42,7 @@ public final class VoiceEngine {
         close()
     }
 
-    /// Opens the microphone. The tap discards data until start() begins a dictation.
+    /// Opens the microphone. Lookback additionally requires a visible, opted-in keyboard.
     public func prepare(language: String, words: [String], local: Bool = true) async throws {
         let setup = try beginSetup()
         defer { endSetup(setup) }
@@ -66,7 +66,22 @@ public final class VoiceEngine {
         liveWords = words
     }
 
-    func start(cloud: CloudPermit?) throws {
+    func buffer(_ window: UUID?) { capture?.buffer(window) }
+
+    /// A visible editor must never bring up a system permission dialog by itself.
+    func openEditorWindow(_ window: UUID, options: KeyboardOptions) throws {
+        guard setup == nil, recognition == nil, live == nil, capture == nil,
+              VoicePermissionSetup.granted else { throw VoiceEngineError.notReady }
+        let id = UUID()
+        capture = try VoiceAudioCapture(id: id) { [weak self] failure in
+            self?.audioFailed(failure, captureID: id)
+        }
+        liveLanguage = options.language
+        liveWords = options.terms
+        buffer(window)
+    }
+
+    func start(cloud: CloudPermit?, window: UUID? = nil) throws {
         guard setup == nil, recognition == nil, live == nil else { throw VoiceEngineError.busy }
         guard let capture, capture.isRunning, let liveLanguage else {
             throw VoiceEngineError.notReady
@@ -79,6 +94,7 @@ public final class VoiceEngine {
             releaseCapture()
             throw VoiceEngineError.speechPermission
         }
+        capture.committedWindow = window
         live = LiveSpeech(language: liveLanguage, words: liveWords, cloud: cloud, capture: capture,
                                 partial: onPartial, failure: onFailure)
     }

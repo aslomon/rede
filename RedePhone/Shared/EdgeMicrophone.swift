@@ -17,7 +17,10 @@ extension TypingSession {
         }
         let opening = movement.started && !edgeMovement.started
         edgeMovement = movement
-        if opening { beginHold() }
+        if opening {
+            lookback.pendingRelease = lookback.enabled || LookbackPermission.current != nil
+            if !lookback.pendingRelease { beginHold() }
+        }
         if movement.started && speechHeld {
             speechDirection = movement.ready ? -1 : 0
             speechTravel = -movement.progress
@@ -25,8 +28,18 @@ extension TypingSession {
     }
 
     func releaseEdge(locked: Bool) {
+        let claimed = edgeMovement.claimed
         let captured = edgeMovement.started && speechHeld
         edgeMovement = .resting
+        if lookback.pendingRelease {
+            lookback.pendingRelease = false
+            guard locked, lookback.visible else { return lookback.discard() }
+            lookback.releasing = true
+            defer { lookback.releasing = false }
+            accessibleLock()
+            return
+        }
+        if claimed && !locked && lookback.enabled { lookback.discard() }
         guard captured else { return }
         if locked {
             lockSpeech()

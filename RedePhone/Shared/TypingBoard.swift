@@ -66,6 +66,9 @@ struct TypingBoard: View {
         .sensoryFeedback(.impact(weight: .heavy, intensity: 1), trigger: typing.pressedChoice) { _, choice in
             typing.options.feedback && choice != nil
         }
+        .sensoryFeedback(.impact(weight: .medium), trigger: typing.edgeMovement.ready) { _, ready in
+            ready && typing.options.feedback && typing.lookback.pendingRelease
+        }
         .sensoryFeedback(.impact(weight: .medium), trigger: typing.speechDirection) { _, next in
             typing.options.feedback && next != 0
         }
@@ -152,6 +155,7 @@ struct TypingBoard: View {
                                 DictationGrip(split: split, engaged: typing.edgeMovement.downward)
                             }
                         }
+                        .modifier(LookbackIndicator(typing: typing))
                     let freeSide = typing.options.layout == .left && !space.divided ? space.width - width : 0
                     EdgeMicrophone(typing: typing, split: split, freeSide: freeSide) { strip, margin in
                         field(split: split, handleWidth: strip, edgeMargin: margin)
@@ -243,18 +247,7 @@ private extension TypingBoard {
     }
 
     var suggestions: some View {
-        GeometryReader { proxy in
-            HStack(spacing: 0) {
-                ForEach(typing.suggestions.prefix(max(1, Int(proxy.size.width / 100))), id: \.self) { word in
-                    Button { typing.choose(word) } label: {
-                        Text(word).font(.subheadline).lineLimit(1).minimumScaleFactor(0.86)
-                            .padding(.horizontal, 4)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .contentShape(Rectangle())
-                    }
-                }
-            }
-        }
+        BoardSuggestions(typing: typing)
     }
 
     func tool(
@@ -263,7 +256,9 @@ private extension TypingBoard {
         Button(action: action) {
             Image(systemName: image).font(.body.weight(.medium))
                 .frame(width: 44, height: 44).contentShape(Rectangle())
-        }.accessibilityLabel(label).accessibilityActions {
+        }.accessibilityLabel(label)
+        .accessibilityValue(leading ? typing.lookback.description : "")
+        .accessibilityActions {
             if leading && typing.options.topPull && !typing.options.sidePull {
                 Button("freihändig diktieren", action: typing.accessibleLock)
             }

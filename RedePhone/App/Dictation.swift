@@ -19,6 +19,8 @@ final class Dictation {
     private var cloud: CloudPermit?
     private var field = WritingDestination.standard
     let voice = VoiceEngine()
+    var editorWindow: UUID?
+    var editorGrant: UUID?
     let handoff = VoiceHandoff()
     private var preferences = WritingPreferences()
     private var job: Task<Void, Never>?
@@ -42,11 +44,12 @@ final class Dictation {
                 publish()
             }
         }
-        voice.onFailure = { [weak self] message in self?.fail(message) }
+        voice.onFailure = { [weak self] message in self?.captureFailed(message) }
         publish()
     }
     func prepare(_ settings: WritingPreferences, forKeyboard: Bool, cloudID: UUID? = nil) {
         guard !armed, phase == .idle else { return }
+        endEditorWindow()
         requestedStandby = forKeyboard
         preferences = settings
         problem = nil
@@ -68,6 +71,7 @@ final class Dictation {
     }
     func transcribe(_ file: URL, settings: WritingPreferences, cloudID: UUID?) {
         guard !armed, phase == .idle else { return }
+        endEditorWindow()
         phase = .importing
         launch { [self] in
             let granted = file.startAccessingSecurityScopedResource()
@@ -79,10 +83,18 @@ final class Dictation {
             onResult(settings.applyDictionary(text), provider)
         }
     }
-    func begin(_ cloudID: UUID?, field: WritingDestination) throws {
+    func takeEditorSession(_ settings: WritingPreferences) {
+        preferences = settings
+        if armed {
+            status = VoiceStatus()
+            publish()
+        }
+    }
+
+    func begin(_ cloudID: UUID?, field: WritingDestination, window: UUID? = nil) throws {
         self.field = field
         cloud = try CloudPermit.resolve(cloudID)
-        try voice.start(cloud: cloud)
+        try voice.start(cloud: cloud, window: window)
         partial = ""
         level = 0
         recordingSince = Date()
@@ -133,6 +145,8 @@ final class Dictation {
         publish()
     }
     func stop() {
+        editorWindow = nil
+        editorGrant = nil
         recoverInApp = false
         cloud = nil
         activeID = UUID()
@@ -165,6 +179,9 @@ final class Dictation {
         stop()
         if !consumed && !draft.isEmpty { onKeyboardText(draft, mode, true, generated) }
     }
+    private func captureFailed(_ message: String) {
+        if editorWindow != nil && phase == .idle { stop() } else { fail(message) }
+    }
     private func fail(_ message: String) {
         let failed = status
         let draft = partial
@@ -188,7 +205,7 @@ final class Dictation {
 
 @MainActor
 extension Dictation {
-    private func startMonitoring() {
+    func startMonitoring() {
         watch?.cancel()
         watch = Task { [weak self] in
             while !Task.isCancelled {
@@ -204,6 +221,7 @@ extension Dictation {
                 }
                 guard armed else { continue }
                 if let control: VoiceControl = VoiceLink.read(.control) { receive(control) }
+                refreshWindow()
                 guard armed else { return }
                 if status.expires <= Date() { expireReadiness() }
                 let interval = recording ? 0.24 : 1.0
@@ -211,6 +229,15 @@ extension Dictation {
             }
         }
     }
+    private func refreshWindow() {
+        guard status.phase == .ready, editorWindow == nil else { return }
+        let window = VisibleKeyboard.current(for: status.session)
+        guard status.buffering != window else { return }
+        voice.buffer(window)
+        status.buffering = window
+        publish()
+    }
+
     private func receive(_ control: VoiceControl) {
         guard control.session == status.session, control.created != previous,
               abs(control.created.timeIntervalSinceNow) < 3 || isAcknowledgement(control) else { return }
@@ -221,7 +248,10 @@ extension Dictation {
             status.wantsVariants = control.variants
             status.request = control.id
             do {
-                try begin(control.cloudID, field: control.destination ?? .standard)
+                let confirmed = control.window == VisibleKeyboard.current(for: status.session)
+                status.buffering = nil
+                try begin(control.cloudID, field: control.destination ?? .standard,
+                          window: confirmed ? control.window : nil)
             } catch { fail(error.localizedDescription) }
             return
         }
@@ -257,37 +287,14 @@ extension Dictation {
             stop()
         }
     }
-    func completeKeyboardResult(recover: Bool, selected: SpeechVersion? = nil) {
-        guard status.phase == .result else { return }
-        let generated = selected != .original && status.original != nil
-        onKeyboardText(status.value(for: selected), selected == .original ? .dictation : status.mode,
-                       recover, generated)
-        guard status.expires <= Date() else { readyAgain(); return }
-        let completed = status
-        stop()
-        if recover {
-            let response = VoiceStatus(session: completed.session, request: completed.request, phase: .returned,
-                                       expires: Date().addingTimeInterval(4), heartbeat: Date())
-            do { try VoiceLink.write(response, to: .status) } catch { problem = "tastatur nicht erreichbar." }
-        }
-    }
-    private func readyAgain() {
+    func readyAgain() {
         handoff.end()
         resultGrace = nil
         recoverInApp = false
         cloud = nil
         phase = .idle
         partial = ""
-        status.startedAt = nil
-        status.request = nil
-        status.mode = .dictation
-        status.original = nil
-        status.notice = nil
-        status.level = nil
-        status.alternate = nil
-        status.wantsVariants = nil
-        status.text = ""
-        status.phase = .ready
+        status = VoiceStatus(session: status.session, phase: .ready, expires: status.expires)
         publish()
     }
 }

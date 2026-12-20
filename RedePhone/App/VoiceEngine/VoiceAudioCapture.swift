@@ -12,6 +12,8 @@ final class VoiceAudioCapture: SpeechStream {
     private let session = AVAudioSession.sharedInstance()
     private let engine = AVAudioEngine()
     private let gate = VoiceAudioGate()
+    var committedWindow: UUID?
+    func buffer(_ window: UUID?) { gate.arm(window) }
     var level: Float { gate.level }
     private let onFailure: (VoiceEngineError) -> Void
     private var input: AVAudioInputNode?
@@ -69,7 +71,8 @@ final class VoiceAudioCapture: SpeechStream {
     }
 
     func beginForwarding(to request: SpeechSink) {
-        gate.begin(request)
+        gate.begin(request, window: committedWindow)
+        committedWindow = nil
     }
 
     func switchForwarding(to request: SpeechSink) {
@@ -86,6 +89,7 @@ final class VoiceAudioCapture: SpeechStream {
 
     func stop() {
         stopForwarding()
+        gate.arm(nil)
         observers.forEach { NotificationCenter.default.removeObserver($0) }
         observers.removeAll()
         if let input {
@@ -138,6 +142,7 @@ final class VoiceAudioCapture: SpeechStream {
 /// append() is quiescent for that request and the caller can end or cancel it.
 nonisolated private final class VoiceAudioGate: @unchecked Sendable {
     private let lock = NSLock()
+    private let history = AudioLookback()
     private var request: SpeechSink?
     private var startHostTime: UInt64 = 0
     private var peak: Float = 0
@@ -148,9 +153,22 @@ nonisolated private final class VoiceAudioGate: @unchecked Sendable {
         }
     }
 
-    func begin(_ request: SpeechSink) {
+    func arm(_ window: UUID?) {
         lock.withLock {
-            startHostTime = mach_absolute_time()
+            if request == nil { history.arm(window) }
+        }
+    }
+
+    func begin(_ request: SpeechSink, window: UUID?) {
+        lock.withLock {
+            let now = mach_absolute_time()
+            if let audio = history.take(window, at: AVAudioTime.seconds(forHostTime: now)) {
+                // The next tap may straddle release. It follows the last buffered block.
+                startHostTime = 0
+                request.append(audio)
+            } else {
+                startHostTime = now
+            }
             self.request = request
         }
     }
@@ -158,10 +176,13 @@ nonisolated private final class VoiceAudioGate: @unchecked Sendable {
     func append(_ buffer: AVAudioPCMBuffer, at time: AVAudioTime) {
         guard time.isHostTimeValid, buffer.frameLength > 0 else { return }
         lock.withLock {
-            // The time describes capture, so queued tap callbacks from the warm
-            // period and buffers that straddle the start are discarded as well.
+            guard let request else {
+                if history.id != nil {
+                    history.append(buffer, startingAt: AVAudioTime.seconds(forHostTime: time.hostTime))
+                }
+                return
+            }
             guard time.hostTime >= startHostTime else { return }
-            guard let request else { return }
             if let samples = buffer.floatChannelData?[0] {
                 var rms: Float = 0
                 vDSP_rmsqv(samples, vDSP_Stride(buffer.stride), &rms, vDSP_Length(buffer.frameLength))

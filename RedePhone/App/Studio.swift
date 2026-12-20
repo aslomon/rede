@@ -54,6 +54,10 @@ final class Studio {
             pad?.typing.options = options
             pad?.typing.refresh()
         }
+        pad.typing.lookback.onDiscard = { [weak self] in
+            guard let self else { return }
+            dictation.discardEditorWindow(visible: pad.typing.lookback.visible)
+        }
         pad.typing.startVoice = { [weak self] in self?.toggle(inline: true) }
         pad.typing.cancelVoice = { [weak self] in
             guard let self, !dictation.armed, !dictation.preparingStandby,
@@ -136,6 +140,11 @@ final class Studio {
         guard dictation.phase != .importing && dictation.phase != .finishing else { return }
         guard deferredText.isEmpty else { return }
         if !inline && (!pad.boardVisible || !pad.typing.choosingInput) { pad.showBoard() }
+        if inline && pad.typing.lookback.releasing && dictation.editorWindow != nil {
+            prepareInsertion()
+            dictation.commitEditorWindow(library.preferences, cloudID: library.cloudID)
+            return
+        }
         if dictation.armed { dictation.stop() }
         if dictation.phase == .idle {
             prepareInsertion()

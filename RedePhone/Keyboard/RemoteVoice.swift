@@ -6,14 +6,10 @@ import Speech
 final class RemoteVoice: SpeechSource {
     private(set) var direct: DirectDictation?
     private var level: CGFloat = 0
-    private(set) var prepared: MicrophoneStream?
-    var inputStream: MicrophoneStream? { direct?.stream ?? prepared }
+    let capture = KeyboardCapture()
+    var inputStream: MicrophoneStream? { direct?.stream ?? capture.prepared }
+    var idle: Bool { request == nil && guide == nil && offer.isEmpty }
 
-    func prepareDirect(access: Bool) {
-        guard access, inputStream == nil, request == nil, guide == nil else { return }
-        guard (VoiceLink.read(.status) as VoiceStatus?)?.current != true else { return }
-        prepared = MicrophoneStream(bundle: .main)
-    }
     private var completion: Task<Void, Never>?
     private var localDraft: VoiceStatus?
     private var savedChoice = SpeechVersion.first
@@ -60,8 +56,10 @@ final class RemoteVoice: SpeechSource {
         if session != nil && recording && !finishing { send(.configure) }
     }
 
-    func toggle(access: Bool, document: UUID, options: KeyboardOptions, cloudID: UUID?, field: WritingDestination) {
-        guard access else { return help(.fullAccess) }
+    func requireAccess() { help(.fullAccess) }
+
+    func toggle(document: UUID, options: KeyboardOptions, cloudID: UUID?,
+                field: WritingDestination, released: Bool) {
         if recording { return finishWhenReady() }
         guard request == nil else { return }
         self.document = document
@@ -72,12 +70,13 @@ final class RemoteVoice: SpeechSource {
         message = ""
         guide = nil
         guard let status: VoiceStatus = VoiceLink.read(.status), status.current else {
-            return startDirect(options)
+            return startDirect(options, document: document, released: released)
         }
         guard status.phase == .ready else { return notice("rede ist noch beschäftigt") }
         session = status.session
         changed()
-        send(.start)
+        let window = capture.takeHost(session: status.session, document: document, released: released)
+        send(.start, window: window)
         guard request != nil else { return }
         monitor = Task { [weak self] in
             let started = Date()
@@ -139,7 +138,7 @@ final class RemoteVoice: SpeechSource {
 }
 
 extension RemoteVoice {
-    private func startDirect(_ options: KeyboardOptions) {
+    private func startDirect(_ options: KeyboardOptions, document: UUID, released: Bool) {
         guard MicrophoneStream.authorized,
               cloudID != nil || SFSpeechRecognizer.authorizationStatus() == .authorized else {
             return help(.permissions)
@@ -148,11 +147,11 @@ extension RemoteVoice {
         do {
             cloud = try CloudPermit.resolve(cloudID)
         } catch { return notice(error.localizedDescription) }
+        let prepared = capture.takeDirect(document: document, released: released)
         guard let direct = DirectDictation(options: options, prepared: prepared, cloud: cloud, field: field) else {
             return help(.start)
         }
         self.direct = direct
-        prepared = nil
         direct.stream.onLevel = { [weak self] sample in self?.level = sample }
         direct.onReady = { [weak self] in self?.confirmStart(nil) }
         direct.onPartial = { [weak self] in self?.transcript = $0 }
@@ -183,6 +182,7 @@ extension RemoteVoice {
 
     private func directFailed() {
         guard let direct, offer.isEmpty else { return }
+        if transcript.isEmpty, direct.stream.lastBuffer == nil { return help(.start) }
         if transcript.isEmpty, cloudID != nil { return notice("OpenAI nicht erreichbar · schlüssel und netz prüfen") }
         guard !transcript.isEmpty else { return help(.start) }
         recording = false
@@ -226,12 +226,12 @@ extension RemoteVoice {
         return text
     }
 
-    private func send(_ operation: VoiceControl.Operation) {
+    private func send(_ operation: VoiceControl.Operation, window: UUID? = nil) {
         guard let request, let session else { return }
         do {
             let command = VoiceControl(id: request, session: session, operation: operation, mode: mode,
                                        variants: variants, cloudID: cloudID, destination: field,
-                                       selected: preview.selected)
+                                       selected: preview.selected, window: window)
             try VoiceLink.write(command, to: .control)
         } catch { notice("bitte vollzugriff prüfen") }
     }
@@ -253,7 +253,7 @@ extension RemoteVoice {
                 savedChoice = .first
             }
         }
-        prepared = nil
+        capture.discard()
         if request != nil { send(.recover) }
         reset()
     }
@@ -270,6 +270,7 @@ extension RemoteVoice {
     }
 
     private func reset() {
+        capture.discard()
         level = 0
         direct?.close()
         direct = nil

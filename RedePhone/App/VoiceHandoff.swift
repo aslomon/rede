@@ -51,4 +51,19 @@ extension Dictation {
             interrupt()
         }
     }
+
+    func completeKeyboardResult(recover: Bool, selected: SpeechVersion? = nil) {
+        guard status.phase == .result else { return }
+        let generated = selected != .original && status.original != nil
+        onKeyboardText(status.value(for: selected), selected == .original ? .dictation : status.mode,
+                       recover, generated)
+        guard status.expires <= Date() else { readyAgain(); return }
+        let completed = status
+        stop()
+        if recover {
+            let response = VoiceStatus(session: completed.session, request: completed.request, phase: .returned,
+                                       expires: Date().addingTimeInterval(4), heartbeat: Date())
+            do { try VoiceLink.write(response, to: .status) } catch { problem = "tastatur nicht erreichbar." }
+        }
+    }
 }

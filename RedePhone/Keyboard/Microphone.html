@@ -19,7 +19,7 @@ function fail() {
     if (!ended) send("failed");
     endMeter();
 }
-// Parsing this page never opens the microphone. Only native touch-down calls beginCapture.
+// Only the native controller may start capture after a gesture or explicit lookback consent.
 function beginCapture() {
     if (started || ended) return;
     started = true;
@@ -40,7 +40,7 @@ async function start() {
         let peak = 0;
         for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
         const bytes = new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength);
-        send({rate: audio.sampleRate, peak, pcm: btoa(String.fromCharCode(...bytes))});
+        send({rate: audio.sampleRate, peak, captured: Date.now(), pcm: btoa(String.fromCharCode(...bytes))});
     };
     input.connect(processor);
     processor.connect(audio.destination);

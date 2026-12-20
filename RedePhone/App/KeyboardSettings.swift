@@ -25,6 +25,7 @@ struct KeyboardSettings: View {
           Label("e-mail-adressen", systemImage: "at")
         }
       }
+      Section("mikrofon") { LookbackSettings() }
       layoutSection
       sizeSection
       keysSection
@@ -109,7 +110,7 @@ struct KeyboardSettings: View {
       Text(
         """
         nur falls der direktstart ausfällt. öffne rede › … › tastatur-mikrofon. \
-        der orange punkt bleibt sichtbar. bis du diktierst, verwirft rede den ton. \
+        der orange punkt bleibt sichtbar. ohne vorlauf verwirft rede den ton bis zum diktat. \
         ein diktat dauert bis zu 15 minuten. du kannst jederzeit stoppen. in manchen apps \
         erscheint die systemtastatur.
         """
