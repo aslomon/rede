@@ -15,7 +15,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Verify anonymously downloaded feed and signed archive
         env:
           EXPECTED_RELEASE_TAG: ${{ github.event.release.tag_name }}
